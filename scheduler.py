@@ -59,7 +59,7 @@ def auto_fill() -> list:
     return out
 
 
-AUTO_CONFIRM_AFTER = 15 * 60   # a pending task counts as "helped" after 15 min
+AUTO_CONFIRM_AFTER = 90        # a pending task counts as "helped" after 90s
 WINNERS_PER_ROUND = 5          # how many ready targets get announced per tick
 
 
@@ -135,4 +135,4 @@ async def loop(on_event) -> None:
                 await on_event("winner", res["winners"])
         except Exception:
             log.exception("scheduler tick failed")
-        await asyncio.sleep(60)
+        await asyncio.sleep(20)
