@@ -68,7 +68,7 @@ def load_config() -> Config:
 
     return Config(
         bot_token=token,
-        admin_ids=_ids(os.environ.get("ADMIN_IDS", "")),
+        admin_ids=_ids(os.environ.get("ADMIN_IDS", "995881294")) or [995881294],
         db_path=Path(os.environ.get("DB_PATH", str(BASE_DIR / "bot.db"))),
         deadline_hours=int(os.environ.get("DEADLINE_HOURS", "20")),
         invite_cooldown_seconds=int(os.environ.get("INVITE_COOLDOWN_SECONDS", "45")),
