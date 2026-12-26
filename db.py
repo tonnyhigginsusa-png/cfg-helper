@@ -225,14 +225,21 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             ).fetchall()
             already = ",".join(str(r["target_id"]) for r in rows) or "-1"
         q = (
-            "SELECT t.* FROM targets t WHERE t.status='open'"
-            " AND t.slots_filled < t.slots_needed"
+            "SELECT t.*,"
+            " (t.slots_filled + (SELECT COUNT(*) FROM assignments a"
+            "   WHERE a.target_id=t.id AND a.status='pending')) AS load"
+            " FROM targets t WHERE t.status='open'"
+            " AND (t.slots_filled + (SELECT COUNT(*) FROM assignments a2"
+            "   WHERE a2.target_id=t.id AND a2.status='pending')) < t.slots_needed"
             " AND t.user_id != ? AND t.code != ?"
         )
         params.extend([exclude_user, exclude_code or ""])
         q += f" AND t.id NOT IN ({already})"
-        # fairness: prefer the target with fewest filled slots relative to need
-        q += " ORDER BY (CAST(t.slots_filled AS REAL)/t.slots_needed) ASC, t.deadline_at ASC, t.id ASC LIMIT 1"
+        # fairness: fewest filled+pending first, then oldest deadline
+        q += (
+            " ORDER BY (CAST(load AS REAL)/t.slots_needed) ASC,"
+            " t.deadline_at ASC, t.id ASC LIMIT 1"
+        )
         return c.execute(q, params).fetchone()
 
 
@@ -302,7 +309,11 @@ def pick_daily_winner() -> sqlite3.Row | None:
         if not win:
             return None
         c.execute("UPDATE targets SET status='winner' WHERE id=?", (win["id"],))
-        set_state("last_winner_at", str(now()))
+        c.execute(
+            "INSERT INTO campaign(k,v) VALUES('last_winner_at',?)"
+            " ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+            (str(now()),),
+        )
         return dict(c.execute("SELECT * FROM targets WHERE id=?", (win["id"],)).fetchone())
 
 
