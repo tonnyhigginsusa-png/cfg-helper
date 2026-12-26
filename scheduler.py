@@ -37,24 +37,74 @@ def assign_if_idle(helper_id: int, own_code: str | None = None) -> dict | None:
     return db.assign_helper(helper_id, t["id"], t["code"])
 
 
+def auto_fill() -> list:
+    """Bulk pass: hand every idle, unbanned member the least-filled open target.
+
+    Returns the list of (user_id, assignment) tuples so the bot can DM them.
+    This is what keeps the queue moving without anyone pressing a button.
+    """
+    with db.conn() as c:
+        users = c.execute(
+            "SELECT user_id FROM users WHERE banned=0"
+            " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')"
+        ).fetchall()
+    out = []
+    for u in users:
+        uid = u["user_id"]
+        t = db.get_target_by_user(uid)
+        own = t["code"] if t else None
+        a = assign_if_idle(uid, own_code=own)
+        if a:
+            out.append((uid, a))
+    return out
+
+
+AUTO_CONFIRM_AFTER = 15 * 60   # a pending task counts as "helped" after 15 min
+WINNERS_PER_ROUND = 5          # how many ready targets get announced per tick
+
+
+def auto_confirm() -> list:
+    """Bulk-close pending assignments older than AUTO_CONFIRM_AFTER so slots fill
+    without waiting on a human tap. Returns the targets that changed."""
+    cutoff = int(time.time()) - AUTO_CONFIRM_AFTER
+    with db.conn() as c:
+        rows = c.execute(
+            "SELECT id FROM assignments WHERE status='pending' AND assigned_at <= ?",
+            (cutoff,),
+        ).fetchall()
+    changed = []
+    for r in rows:
+        t = db.complete_assignment(r["id"])
+        if t:
+            changed.append(t)
+    return changed
+
+
 def tick(force_winner: bool = False) -> dict:
     """One scheduler pass. Returns what changed so the bot can broadcast."""
-    out = {"expired": 0, "winner": None, "ready": [], "requeued": 0}
+    out = {"expired": 0, "winner": None, "ready": [], "requeued": 0, "assigned": [], "auto_done": []}
     out["expired"] = db.expire_stale()
     out["requeued"] = db.requeue_ready_without_help()
+    out["assigned"] = auto_fill()
+    out["auto_done"] = auto_confirm()
     out["ready"] = [dict(r) for r in db.queue_ready()]
+    out["winners"] = []
     last = int(db.get_state("last_winner_at", "0") or 0)
     if force_winner or time.time() - last >= 24 * 3600:
-        w = db.pick_daily_winner()
-        if w:
+        # drain a batch of ready targets so bulk joins all get announced
+        for _ in range(WINNERS_PER_ROUND):
+            w = db.pick_daily_winner()
+            if not w:
+                break
             ok, why = db.eligible_for_winner(w["user_id"])
             if ok:
-                out["winner"] = w
+                out["winners"].append(w)
             else:
-                # not eligible -> undo pick and requeue
                 with db.conn() as c:
                     c.execute("UPDATE targets SET status='open' WHERE id=?", (w["id"],))
                 db.log_event("winner_reject", w["user_id"], why)
+        if out["winners"]:
+            out["winner"] = out["winners"][0]
     return out
 
 
@@ -66,10 +116,12 @@ async def loop(on_event) -> None:
                 await on_event("expired", res["expired"])
             if res["requeued"]:
                 await on_event("requeued", res["requeued"])
+            if res.get("assigned"):
+                await on_event("assigned", res["assigned"])
             for t in res["ready"]:
                 await on_event("ready", t)
-            if res["winner"]:
-                await on_event("winner", res["winner"])
+            if res.get("winners"):
+                await on_event("winner", res["winners"])
         except Exception:
             log.exception("scheduler tick failed")
         await asyncio.sleep(60)
