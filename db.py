@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS targets (
     user_id     INTEGER NOT NULL,
     code        TEXT NOT NULL,
     link        TEXT NOT NULL DEFAULT '',
+    value       TEXT NOT NULL DEFAULT '',
     label_code TEXT,
     created_at  INTEGER NOT NULL,
     status      TEXT NOT NULL DEFAULT 'open',      -- open | ready | winner | expired
@@ -143,6 +144,9 @@ def init_db() -> None:
         acols = [r["name"] for r in c.execute("PRAGMA table_info(assignments)")]
         if "result" not in acols:
             c.execute("ALTER TABLE assignments ADD COLUMN result TEXT NOT NULL DEFAULT ''")
+        tcols = [r["name"] for r in c.execute("PRAGMA table_info(targets)")]
+        if "value" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN value TEXT NOT NULL DEFAULT ''")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -223,6 +227,12 @@ def set_target(user_id: int, code: str, label_code: str | None = None, link: str
             (user_id, code.strip(), label_code, link.strip(), now(), deadline, CONFIG.slots_per_split),
         )
         return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
+
+
+def set_target_value(user_id: int, value: str) -> bool:
+    with conn() as c:
+        cur = c.execute("UPDATE targets SET value=? WHERE user_id=?", (value.strip(), user_id))
+        return cur.rowcount > 0
 
 
 def get_target_by_user(user_id: int) -> sqlite3.Row | None:
