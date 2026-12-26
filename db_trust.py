@@ -315,3 +315,55 @@ def helps_by_user(user_id: int, limit: int = 10) -> list:
             " WHERE h.helper_id=? ORDER BY h.id DESC LIMIT ?",
             (user_id, limit),
         ).fetchall()
+
+
+# ───────────────────────────── help verification ─────────────────────────────
+
+
+def help_breakdown(target_id: int) -> dict:
+    """How many slots of this target came from a real tap vs a bot auto-confirm."""
+    with conn() as c:
+        rows = c.execute(
+            "SELECT source, COUNT(*) n FROM help_log WHERE target_id=? GROUP BY source",
+            (target_id,),
+        ).fetchall()
+    out = {"click": 0, "auto": 0}
+    for r in rows:
+        out[r["source"]] = int(r["n"])
+    out["total"] = out["click"] + out["auto"]
+    return out
+
+
+def verify_stats() -> dict:
+    """Global: how much help is user-confirmed vs auto."""
+    with conn() as c:
+        rows = c.execute("SELECT source, COUNT(*) n FROM help_log GROUP BY source").fetchall()
+    out = {"click": 0, "auto": 0}
+    for r in rows:
+        out[r["source"]] = int(r["n"])
+    out["total"] = out["click"] + out["auto"]
+    out["confirmed_pct"] = round(100 * out["click"] / out["total"]) if out["total"] else 0
+    return out
+
+
+def help_rows(target_id: int, limit: int = 20) -> list:
+    """Per-help detail rows for a target: who, when, how (click/auto)."""
+    with conn() as c:
+        return c.execute(
+            "SELECT h.*, u.username, u.first_name FROM help_log h"
+            " LEFT JOIN users u ON u.user_id=h.helper_id"
+            " WHERE h.target_id=? ORDER BY h.id DESC LIMIT ?",
+            (target_id, limit),
+        ).fetchall()
+
+
+def pending_rows(limit: int = 30) -> list:
+    """Assignments currently waiting for confirmation."""
+    with conn() as c:
+        return c.execute(
+            "SELECT a.id, a.helper_id, a.target_id, a.assigned_at, a.status,"
+            " u.username, u.first_name"
+            " FROM assignments a LEFT JOIN users u ON u.user_id=a.helper_id"
+            " WHERE a.status='pending' ORDER BY a.id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
