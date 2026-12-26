@@ -236,10 +236,14 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
         params.extend([exclude_user, exclude_code or ""])
         q += f" AND t.id NOT IN ({already})"
         # fairness: fewest filled+pending first, then oldest deadline
+        # urgency: targets inside their last 2h jump ahead of everything else,
+        # then spread by load, then oldest deadline first.
         q += (
-            " ORDER BY (CAST(load AS REAL)/t.slots_needed) ASC,"
+            " ORDER BY (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
+            " (CAST(load AS REAL)/t.slots_needed) ASC,"
             " t.deadline_at ASC, t.id ASC LIMIT 1"
         )
+        params.append(now() + 2 * 3600)
         return c.execute(q, params).fetchone()
 
 
@@ -341,18 +345,31 @@ def stats() -> dict:
 from db_trust import (  # noqa: E402,F401
     active_strikes,
     add_strike,
+    all_targets,
     all_users,
     ban_user,
     cheaters,
     clear_strikes,
+    delete_target,
+    demote_admin,
     eligible_for_winner,
+    expiry_digest,
+    expiry_of,
+    extend_deadline,
+    fmt_left,
+    force_ready,
+    helps_by_user,
     is_banned,
     leaderboard,
     log_event,
+    promote_admin,
     recent_log,
     requeue_ready_without_help,
+    reset_helps,
     stale_helpers,
     streak_bump,
+    target_by_id,
+    targets_expiring,
     today_str,
     unban_user,
     user_full,
