@@ -173,6 +173,15 @@ async def cb_verify(cb: CallbackQuery) -> None:
         lines.append("— none")
 
     rs = db.result_stats()
+    accts = db.account_rows(50)
+    ok_acc = sum(1 for a in accts if a["status"] == "ok")
+    lines += [
+        "──────────────",
+        "<b>CONNECTED TIKTOK ACCOUNTS</b>",
+        f"total: <b>{len(accts)}</b> · valid: <b>{ok_acc}</b>",
+    ]
+    for a in accts[:5]:
+        lines.append(f"• <code>{a['user_id']}</code> {_name(a)} · {a['status']} · {a['last_result'] or '—'}")
     lines += [
         "──────────────",
         "<b>TIKTOK ANSWER (reported by helper)</b>",
