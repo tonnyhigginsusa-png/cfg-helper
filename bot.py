@@ -54,9 +54,10 @@ class Form(StatesGroup):
 def kb_after_start() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Enter claim code", callback_data="enter_code")],
-            [InlineKeyboardButton(text="My status", callback_data="my_status")],
-            [InlineKeyboardButton(text="Get my next task", callback_data="next_help")],
+            [InlineKeyboardButton(text="1\ufe0f\u20e3 Enter my code", callback_data="enter_code")],
+            [InlineKeyboardButton(text="2\ufe0f\u20e3 My status", callback_data="my_status")],
+            [InlineKeyboardButton(text="3\ufe0f\u20e3 Get a task to help", callback_data="next_help")],
+            [InlineKeyboardButton(text="4\ufe0f\u20e3 Help / How it works", callback_data="howto")],
         ]
     )
 
@@ -64,19 +65,20 @@ def kb_after_start() -> InlineKeyboardMarkup:
 def kb_assignment(assignment_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="I clicked it", callback_data=f"done:{assignment_id}")],
-            [InlineKeyboardButton(text="Skip", callback_data=f"skip:{assignment_id}")],
+            [InlineKeyboardButton(text="\u2705 I did it (click here)", callback_data=f"done:{assignment_id}")],
+            [InlineKeyboardButton(text="\u23ed\ufe0f Skip this one", callback_data=f"skip:{assignment_id}")],
         ]
     )
 
 
 WELCOME = (
-    "<b>Community help bot</b>\n\n"
-    "Every member gets one claim code in the queue.\n"
-    "Helpers open it and tap the action — the code moves one step closer to the goal.\n"
-    "A target needs <b>{slots}</b> helpers to be ready, then it enters the daily draw.\n"
-    "One winner is picked every <b>{hours}h</b>.\n\n"
-    "Tap <b>Enter claim code</b> and send your code."
+    "<b>HOW IT WORKS — 4 easy steps</b>\n\n"
+    "1\ufe0f\u20e3 Tap <b>Enter my code</b> and send your claim code.\n"
+    "2\ufe0f\u20e3 You get a <b>task</b>: open the link, press the action, come back.\n"
+    "3\ufe0f\u20e3 Tap <b>I did it</b> on your task.\n"
+    "4\ufe0f\u20e3 Help others the same way — every {slots} helpers makes a target READY.\n\n"
+    "A winner is picked every <b>{hours}h</b>.\n\n"
+    "\u27a1\ufe0f Start now: tap <b>1\ufe0f\u20e3 Enter my code</b> below."
 )
 
 
@@ -98,8 +100,11 @@ async def on_start(msg: Message, state: FSMContext) -> None:
 async def cb_enter_code(cb: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Form.waiting_code)
     await cb.message.edit_text(
-        "Send me your <b>claim code</b> (letters and numbers).\n"
-        "Send /cancel to stop."
+        "<b>STEP 1 — send your code</b>\n\n"
+        "Send me your <b>claim code</b> (just the number/letters, e.g. <code>672888959</code>).\n\n"
+        "\u2022 It is the code from your share link\n"
+        "\u2022 Send it as a normal message\n"
+        "\u2022 Send /cancel to stop"
     )
     await cb.answer()
 
@@ -123,12 +128,30 @@ async def on_code(msg: Message, state: FSMContext) -> None:
     tgt = db.set_target(msg.from_user.id, code)
     await state.clear()
     await msg.answer(
-        f"Saved <code>{html.escape(code)}</code> as your target.\n"
-        f"Slot count: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b>.\n"
-        "Helpers will be assigned automatically. Stay active and help others back.",
+        "<b>STEP 1 done \u2705</b>\n\n"
+        f"Your code: <code>{html.escape(code)}</code>\n"
+        f"Progress: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b> helpers needed\n\n"
+        "<b>Now do STEP 2</b>\n"
+        "I will DM you a task: open the link, press the action, come back and tap <b>I did it</b>.",
         reply_markup=kb_after_start(),
     )
     await push_next_to(msg.from_user.id, msg.bot)
+
+
+@dp.callback_query(F.data == "howto")
+async def cb_howto(cb: CallbackQuery) -> None:
+    await cb.message.edit_text(
+        "<b>HOW IT WORKS</b>\n\n"
+        "1\ufe0f\u20e3 <b>Enter my code</b> — send your code once.\n"
+        "2\ufe0f\u20e3 You get a <b>task</b> in DM: open the link, press the action.\n"
+        "3\ufe0f\u20e3 Tap <b>I did it</b>. One click per task.\n"
+        "4\ufe0f\u20e3 Help others every day — when your code gets enough helpers it becomes READY.\n\n"
+        "\u2022 Skipping 3 times = auto-ban\n"
+        "\u2022 Clicking too fast (under 8s) = strike\n"
+        "\u2022 Stay helpful and your code wins the daily draw",
+        reply_markup=kb_after_start(),
+    )
+    await cb.answer()
 
 
 @dp.callback_query(F.data == "my_status")
@@ -140,10 +163,11 @@ async def cb_my_status(cb: CallbackQuery) -> None:
         await cb.answer()
         return
     lines = [
+        "<b>STEP 2 — your progress</b>",
         f"Your code: <code>{html.escape(t['code'])}</code>",
-        f"Slots: <b>{t['slots_filled']}/{t['slots_needed']}</b>",
+        f"Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>",
         f"Status: <b>{t['status']}</b>",
-        f"Deadline in: <b>{max(0, (t['deadline_at'] - int(time.time())) // 3600)}h</b>",
+        f"Time left: <b>{max(0, (t['deadline_at'] - int(time.time())) // 3600)}h</b>",
     ]
     if p:
         lines.append("\nYou have a pending task — check your DM.")
@@ -175,13 +199,12 @@ async def push_next_to(user_id: int, bot: Bot) -> bool:
 async def send_assignment(user_id: int, a: dict) -> None:
     code = a["code"]
     txt = (
-        "<b>New task</b>\n\n"
-        f"Open this code: <code>{html.escape(code)}</code>\n"
-        "1. Tap the link\n"
-        "2. Press the action once\n"
-        "3. Come back and hit <b>I clicked it</b>\n\n"
-        "One click per user per target — no spam.\n"
-        f"Link: {html.escape(link_engine.share_url(code))}"
+        "<b>STEP 2 — HELP SOMEONE</b>\n\n"
+        f"1\ufe0f\u20e3 Open this link:\n{html.escape(link_engine.share_url(code))}\n"
+        f"2\ufe0f\u20e3 Press the action once on the page\n"
+        "3\ufe0f\u20e3 Come back and tap <b>\u2705 I did it</b> below\n\n"
+        f"Code to help: <code>{html.escape(code)}</code>\n"
+        "One click only. No spam."
     )
     try:
         await bot.send_message(user_id, txt, reply_markup=kb_assignment(a["id"]))
