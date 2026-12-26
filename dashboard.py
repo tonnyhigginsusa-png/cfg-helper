@@ -184,12 +184,13 @@ async def cb_verify(cb: CallbackQuery) -> None:
         lines.append(f"• <code>{a['user_id']}</code> {_name(a)} · {a['status']} · {a['last_result'] or '—'}")
     lines += [
         "──────────────",
-        "<b>TIKTOK ANSWER (reported by helper)</b>",
-        f"✅ success: <b>{rs['success']}</b> · ❌ failed: <b>{rs['failed']}</b>",
-        "──────────────",
-        "⚠️ The bot cannot read TikTok's server. A slot is only truly",
-        "credited if the helper opened the link in the TikTok app while",
-        "signed in and the target's reward screen shows +1.",
+        "<b>WHAT THE BOT KNOWS</b>",
+        "• a slot = the helper pressed <b>I did it</b>",
+        "• the bot cannot read TikTok's server, so it",
+        "  cannot prove the TikTok-side result.",
+        "• cheat signals are automatic: fast taps,",
+        "  skips, duplicate links, never helping.",
+        f"✅ verified claims: <b>{rs['success']}</b> · ❌ <b>{rs['failed']}</b>",
     ]
     await _edit(cb, "\n".join(lines), reply_markup=kb_home())
     await _answer(cb)
