@@ -238,7 +238,7 @@ async def cb_my_status(cb: CallbackQuery) -> None:
 async def cb_next_help(cb: CallbackQuery) -> None:
     a = db.pending_assignment(cb.from_user.id)
     if a:
-        await send_assignment(cb.from_user.id, a)
+        await send_assignment(cb.from_user.id, a, cb.bot)
         await _answer(cb, "Sent your current task")
         return
     await push_next_to(cb.from_user.id, cb.bot)
@@ -251,11 +251,11 @@ async def push_next_to(user_id: int, bot: Bot) -> bool:
     a = scheduler.assign_if_idle(user_id, own_code=own)
     if not a:
         return False
-    await send_assignment(user_id, a)
+    await send_assignment(user_id, a, bot)
     return True
 
 
-async def send_assignment(user_id: int, a: dict) -> None:
+async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
     code = a["code"]
     link_url = ""
     with db.conn() as c:
@@ -512,7 +512,7 @@ async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
         if kind == "assigned":
             for uid, a in payload:
-                await send_assignment(uid, a)
+                await send_assignment(uid, a, bot)
             return
         if kind == "expiring":
             for t in payload:
