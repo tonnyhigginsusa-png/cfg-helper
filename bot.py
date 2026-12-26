@@ -165,10 +165,12 @@ async def on_code(msg: Message, state: FSMContext) -> None:
     tgt = db.set_target(msg.from_user.id, code, link=link_url)
     await state.clear()
     shown = link_url if link_url else code
+    left = int(tgt["deadline_at"]) - int(time.time())
     await msg.answer(
         "<b>STEP 1 done \u2705</b>\n\n"
         f"Saved: <code>{html.escape(shown)}</code>\n"
-        f"Progress: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b> helpers needed\n\n"
+        f"Progress: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b> helpers needed\n"
+        f"Expires in: <b>{db.fmt_left(left)}</b>\n\n"
         "<b>Now do STEP 2</b>\n"
         "I will DM you a task: open the link, press the action, come back and tap <b>I did it</b>.",
         reply_markup=kb_after_start(),
@@ -210,13 +212,19 @@ async def cb_my_status(cb: CallbackQuery) -> None:
         await _answer(cb, )
         return
     shown = (t["link"] or "").strip() or t["code"]
+    left = int(t["deadline_at"]) - int(time.time())
+    bar = "\u25b0" * int(t["slots_filled"]) + "\u25b1" * max(0, int(t["slots_needed"]) - int(t["slots_filled"]))
     lines = [
-        "<b>STEP 2 — your progress</b>",
-        f"Your link: <code>{html.escape(shown)}</code>",
-        f"Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>",
-        f"Status: <b>{t['status']}</b>",
-        f"Time left: <b>{max(0, (t['deadline_at'] - int(time.time())) // 3600)}h</b>",
+        "<b>YOUR TARGET</b>",
+        f"\u2022 link: <code>{html.escape(shown)}</code>",
+        f"\u2022 helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}",
+        f"\u2022 status: <b>{t['status']}</b>",
+        f"\u2022 expires in: <b>{db.fmt_left(left)}</b>",
     ]
+    if t["status"] == "ready":
+        lines.append("\n\u2705 You are in the daily draw. Hold on.")
+    elif t["status"] == "expired":
+        lines.append("\n\u26a0\ufe0f Expired. Send your link again to re-enter.")
     if p:
         lines.append("\nYou have a pending task — check your DM.")
     await _edit(cb, "\n".join(lines), reply_markup=kb_after_start())
@@ -405,7 +413,38 @@ async def cmd_help(msg: Message) -> None:
 async def cmd_admin(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
         return
-    await msg.answer(dashboard.overview_text(), reply_markup=dashboard.kb_main())
+    await msg.answer(dashboard.build_overview(), reply_markup=dashboard.kb_home())
+
+
+@dp.message(Command("users"))
+async def cmd_users(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    rows = db.all_users(limit=50)
+    if not rows:
+        await msg.answer("No users yet.")
+        return
+    lines = [f"<b>Users</b> ({len(rows)})"]
+    for r in rows[:40]:
+        star = " ★" if r["is_admin"] else ""
+        ban = " ⛔" if r["banned"] else ""
+        lines.append(f"• <code>{r['user_id']}</code> {html.escape(r['username'] or r['first_name'] or '-')}{star}{ban} — {r['helps_done']} helps")
+    await msg.answer("\n".join(lines))
+
+
+@dp.message(Command("targets"))
+async def cmd_targets(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    rows = db.all_targets(limit=40)
+    if not rows:
+        await msg.answer("No targets yet.")
+        return
+    lines = [f"<b>Targets</b> ({len(rows)})"]
+    for r in rows[:30]:
+        left = db.fmt_left(int(r['deadline_at']) - int(time.time()))
+        lines.append(f"• <code>{html.escape(r['code'])}</code> {r['slots_filled']}/{r['slots_needed']} · {r['status']} · {left}")
+    await msg.answer("\n".join(lines))
 
 
 @dp.message(Command("ban"))
@@ -465,6 +504,20 @@ async def scheduler_events(bot: Bot) -> None:
         if kind == "assigned":
             for uid, a in payload:
                 await send_assignment(uid, a)
+            return
+        if kind == "expiring":
+            for t in payload:
+                left = db.fmt_left(int(t["deadline_at"]) - int(time.time()))
+                txt = (
+                    "<b>\u23f0 Time is running out</b>\n\n"
+                    f"Your code <code>{html.escape(t['code'])}</code> expires in <b>{left}</b>.\n"
+                    "Every helper who joins moves you closer to READY.\n"
+                    "Help others back so the queue keeps moving."
+                )
+                try:
+                    await bot.send_message(t["user_id"], txt)
+                except Exception:
+                    pass
             return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
