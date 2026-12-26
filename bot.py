@@ -69,15 +69,28 @@ AUTO_BAN_STRIKES = 3
 
 class Form(StatesGroup):
     waiting_code = State()
+    waiting_value = State()
 
 
 def kb_after_start() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="1\ufe0f\u20e3 Enter my code", callback_data="enter_code")],
+            [InlineKeyboardButton(text="1\ufe0f\u20e3 Enter my link", callback_data="enter_code")],
             [InlineKeyboardButton(text="2\ufe0f\u20e3 My status", callback_data="my_status")],
             [InlineKeyboardButton(text="3\ufe0f\u20e3 Get a task to help", callback_data="next_help")],
-            [InlineKeyboardButton(text="4\ufe0f\u20e3 Help / How it works", callback_data="howto")],
+            [InlineKeyboardButton(text="4\ufe0f\u20e3 My TikTok (connect)", callback_data="connect_help")],
+            [InlineKeyboardButton(text="5\ufe0f\u20e3 Leaderboard", callback_data="lb")],
+            [InlineKeyboardButton(text="6\ufe0f\u20e3 How it works", callback_data="howto")],
+        ]
+    )
+
+
+def kb_status() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="💰 Set total value", callback_data="set_value")],
+            [InlineKeyboardButton(text="🔄 Refresh", callback_data="my_status")],
+            [InlineKeyboardButton(text="« Menu", callback_data="menu")],
         ]
     )
 
@@ -93,12 +106,12 @@ def kb_assignment(assignment_id: int) -> InlineKeyboardMarkup:
 
 WELCOME = (
     "<b>HOW IT WORKS — 4 easy steps</b>\n\n"
-    "1\ufe0f\u20e3 Tap <b>Enter my code</b> and send your claim code.\n"
+    "1\ufe0f\u20e3 Tap <b>1\ufe0f\u20e3 Enter my link</b> and send your TikTok invite link.\n"
     "2\ufe0f\u20e3 You get a <b>task</b>: open the link, press the action, come back.\n"
     "3\ufe0f\u20e3 Tap <b>I did it</b> on your task.\n"
     "4\ufe0f\u20e3 Help others the same way — every {slots} helpers makes a target READY.\n\n"
     "A winner is picked every <b>{hours}h</b>.\n\n"
-    "\u27a1\ufe0f Start now: tap <b>1\ufe0f\u20e3 Enter my code</b> below."
+    "\u27a1\ufe0f Start now: tap <b>1\ufe0f\u20e3 Enter my link</b> below."
 )
 
 
@@ -217,22 +230,52 @@ async def cb_my_status(cb: CallbackQuery) -> None:
         return
     shown = (t["link"] or "").strip() or t["code"]
     left = int(t["deadline_at"]) - int(time.time())
+    hh, mm = divmod(max(0, left), 3600)
+    mm, ss = divmod(mm, 60)
     bar = "\u25b0" * int(t["slots_filled"]) + "\u25b1" * max(0, int(t["slots_needed"]) - int(t["slots_filled"]))
+    val = (t["value"] or "").strip() or "—"
     lines = [
-        "<b>YOUR TARGET</b>",
-        f"\u2022 link: <code>{html.escape(shown)}</code>",
-        f"\u2022 helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}",
-        f"\u2022 status: <b>{t['status']}</b>",
-        f"\u2022 expires in: <b>{db.fmt_left(left)}</b>",
+        "<b>YOUR REWARD</b>",
+        f"\u2022 Total value: <b>{html.escape(val)}</b>",
+        f"\u2022 Ends in: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>",
+        f"\u2022 Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}",
+        f"\u2022 Status: <b>{t['status']}</b>",
+        f"\u2022 Link: <code>{html.escape(shown)}</code>",
     ]
     if t["status"] == "ready":
         lines.append("\n\u2705 You are in the daily draw. Hold on.")
     elif t["status"] == "expired":
         lines.append("\n\u26a0\ufe0f Expired. Send your link again to re-enter.")
+    if not (t["value"] or "").strip():
+        lines.append("\nSend your total value with /value 99.41 to show it here.")
     if p:
         lines.append("\nYou have a pending task — check your DM.")
-    await _edit(cb, "\n".join(lines), reply_markup=kb_after_start())
+    await _edit(cb, "\n".join(lines), reply_markup=kb_status())
     await _answer(cb, )
+
+
+@dp.callback_query(F.data == "menu")
+async def cb_menu(cb: CallbackQuery) -> None:
+    await _edit(cb, WELCOME.format(slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours), reply_markup=kb_after_start())
+    await _answer(cb, )
+
+
+@dp.callback_query(F.data == "set_value")
+async def cb_set_value(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(Form.waiting_value)
+    await _edit(cb, "Send the <b>total value</b> you see in TikTok (e.g. <code>99.41</code>).", reply_markup=kb_after_start())
+    await _answer(cb, )
+
+
+@dp.message(Form.waiting_value)
+async def on_value(msg: Message, state: FSMContext) -> None:
+    v = (msg.text or "").strip().lstrip("$").strip()
+    if not v:
+        await msg.answer("Send a value like 99.41 or /cancel.")
+        return
+    db.set_target_value(msg.from_user.id, v)
+    await state.clear()
+    await msg.answer(f"💰 Total value saved: <b>{html.escape(v)}</b>", reply_markup=kb_after_start())
 
 
 @dp.callback_query(F.data == "next_help")
@@ -452,6 +495,49 @@ async def on_raw_session(msg: Message) -> None:
         )
     else:
         await msg.answer(f"⚠️ Saved but TikTok rejected the session ({html.escape(str(info.get('error')))}).")
+
+
+@dp.message(Command("value"))
+async def cmd_value(msg: Message) -> None:
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await msg.answer("Send your total value like this: <code>/value 99.41</code>")
+        return
+    ok = db.set_target_value(msg.from_user.id, parts[1].strip())
+    if ok:
+        await msg.answer(f"💰 Total value saved: <b>{html.escape(parts[1].strip())}</b>")
+    else:
+        await msg.answer("Set your link first (tap 1️⃣ Enter my link).")
+
+
+@dp.callback_query(F.data == "connect_help")
+async def cb_connect_help(cb: CallbackQuery) -> None:
+    await _edit(
+        cb,
+        "<b>Connect your TikTok</b>\n\n"
+        "1\ufe0f\u20e3 Open TikTok in a browser, log in\n"
+        "2\ufe0f\u20e3 Copy your <code>sessionid</code> cookie\n"
+        "3\ufe0f\u20e3 Send: <code>/connect sessionid=...</code>\n\n"
+        "The bot stores it and shows your TikTok account.\n"
+        "You can also just send the sessionid alone.",
+        reply_markup=kb_after_start(),
+    )
+    await _answer(cb, )
+
+
+@dp.callback_query(F.data == "lb")
+async def cb_lb_public(cb: CallbackQuery) -> None:
+    rows = db.leaderboard(10)
+    if not rows:
+        await _edit(cb, "<b>Leaderboard</b>\n\nEmpty for now.", reply_markup=kb_after_start())
+        await _answer(cb, )
+        return
+    lines = ["<b>🏆 Top helpers</b>\n"]
+    for i, r in enumerate(rows, 1):
+        nm = html.escape(r["username"] or r["first_name"] or str(r["user_id"]))
+        lines.append(f"{i}. {nm} — <b>{r['helps_done']}</b> helps")
+    await _edit(cb, "\n".join(lines), reply_markup=kb_after_start())
+    await _answer(cb, )
 
 
 @dp.message(Command("id"))
