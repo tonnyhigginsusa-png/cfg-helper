@@ -1,0 +1,52 @@
+name: community-help-bot
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: community-help-bot
+  cancel-in-progress: true
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r requirements.txt
+      - name: Run bot (auto-restarts until the 6h cap)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
+          DEADLINE_HOURS: ${{ vars.DEADLINE_HOURS || '20' }}
+          SLOTS_PER_SPLIT: ${{ vars.SLOTS_PER_SPLIT || '3' }}
+          X_HOST: ${{ secrets.X_HOST }}
+          X_PATH: ${{ secrets.X_PATH }}
+          X_MODE_K: ${{ secrets.X_MODE_K }}
+          X_MODE_V: ${{ secrets.X_MODE_V }}
+          X_PAGE_K: ${{ secrets.X_PAGE_K }}
+          X_PAGE_V: ${{ secrets.X_PAGE_V }}
+          X_SCHEME: ${{ secrets.X_SCHEME }}
+          X_DHOST: ${{ secrets.X_DHOST }}
+          DB_PATH: bot.db
+        run: |
+          for i in $(seq 1 240); do
+            python bot.py && break
+            echo "restarting in 5s..."
+            sleep 5
+          done
+      - name: Upload DB artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-db
+          path: bot.db
+          retention-days: 7
