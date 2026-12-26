@@ -37,6 +37,7 @@ import dashboard
 import db
 import link_engine
 import scheduler
+import tt_session
 from config import CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -425,8 +426,32 @@ async def cmd_connect(msg: Message) -> None:
             "The cookie is stored only for this bot and used to try the help click.",
         )
         return
-    db.set_account(msg.from_user.id, parts[1].strip())
-    await msg.answer("Account saved. Status: <b>unverified</b>.")
+    sid = parts[1].strip().split("=", 1)[-1]
+    db.set_account(msg.from_user.id, sid)
+    info = await asyncio.to_thread(tt_session.check_session, sid)
+    if info.get("ok"):
+        await msg.answer(
+            f"✅ <b>Connected</b> — TikTok account: <b>{html.escape(info['screen_name'] or info['user_id'])}</b>"
+            f"\nuser_id: <code>{info['user_id']}</code>"
+        )
+    else:
+        await msg.answer(f"⚠️ Saved but TikTok rejected the session ({html.escape(str(info.get('error')))}).")
+
+
+@dp.message(F.text.regexp(r"^\s*(?:sessionid\s*=\s*)?[0-9a-fA-F]{24,64}\s*$"))
+async def on_raw_session(msg: Message) -> None:
+    """A bare hex token = a TikTok sessionid: save it without needing /connect."""
+    raw = (msg.text or "").strip()
+    token = raw.split("=", 1)[1].strip() if "=" in raw else raw
+    db.set_account(msg.from_user.id, token)
+    info = await asyncio.to_thread(tt_session.check_session, token)
+    if info.get("ok"):
+        await msg.answer(
+            f"✅ <b>Connected</b> — TikTok account: <b>{html.escape(info['screen_name'] or info['user_id'])}</b>"
+            f"\nuser_id: <code>{info['user_id']}</code>"
+        )
+    else:
+        await msg.answer(f"⚠️ Saved but TikTok rejected the session ({html.escape(str(info.get('error')))}).")
 
 
 @dp.message(Command("id"))
