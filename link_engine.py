@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 
 import httpx
 
@@ -37,6 +37,47 @@ def normalize_code(raw: str) -> str:
 
 def valid_code(raw: str) -> bool:
     return bool(CODE_RE.match(normalize_code(raw)))
+
+
+LINK_HINT_RE = re.compile(r"(?:tiktok\.com|vm\.tiktok\.com|vm\.tiktok|douyin\.com|v\.dl|\\w+://)", re.I)
+EMBED_RE = re.compile(r"share_invite_code(?:%3D|=)([A-Za-z0-9_-]{4,40})", re.I)
+QUERY_CODE_RE = re.compile(r"[?&](?:invite_code|share_invite_code|inviteCode)=([A-Za-z0-9_-]{4,40})", re.I)
+
+
+def looks_like_link(text: str) -> bool:
+    t = text or ""
+    return "http" in t.lower() or "tiktok.com" in t.lower() or "vm.tiktok" in t.lower() or "/d/1/" in t
+
+
+def code_from_text(text: str) -> str | None:
+    """Pull a code out of a pasted link, or accept a bare code.
+
+    Handles:
+      * share-page URLs with ?invite_code=...
+      * redirect links (tiktok.com/d/1/XXXX/) — caller follows the redirect
+      * page bodies that embed share_invite_code%3D...
+      * a plain code
+    """
+    t = (text or "").strip()
+    if not t:
+        return None
+    # bare code
+    if not looks_like_link(t) and valid_code(t):
+        return normalize_code(t)
+    # query params first
+    m = QUERY_CODE_RE.search(t)
+    if m:
+        return m.group(1)
+    # embedded (url-encoded) inside the pasted URL
+    m = EMBED_RE.search(t)
+    if m:
+        return m.group(1)
+    # urlencoded form
+    tu = unquote(t)
+    m = QUERY_CODE_RE.search(tu) or EMBED_RE.search(tu)
+    if m:
+        return m.group(1)
+    return None
 
 
 def share_url(code: str, region: str = "US") -> str:
@@ -82,6 +123,31 @@ class LinkResolver:
             return VerifyResult(True, code)
         except httpx.HTTPError as exc:
             return VerifyResult(False, code, reason=f"net:{type(exc).__name__}")
+
+    async def extract_from_link(self, text: str) -> VerifyResult:
+        """Given a link or bare code, return the resolved code."""
+        code = code_from_text(text)
+        if code:
+            return VerifyResult(True, code)
+        # need a network fetch: follow redirects and look for the code
+        if not looks_like_link(text):
+            return VerifyResult(False, "", reason="bad_input")
+        url = text.strip()
+        if not url.lower().startswith("http"):
+            url = "https://" + url
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as cli:
+                r = await cli.get(url, headers={"user-agent": UA})
+            body = r.text
+            # check final url + body for share_invite_code
+            for blob in (str(r.url), body):
+                for rx in (QUERY_CODE_RE, EMBED_RE):
+                    m = rx.search(blob)
+                    if m:
+                        return VerifyResult(True, m.group(1))
+            return VerifyResult(False, "", reason="no_code_in_link")
+        except httpx.HTTPError as exc:
+            return VerifyResult(False, "", reason=f"net:{type(exc).__name__}")
 
     async def close(self) -> None:
         return None
