@@ -74,7 +74,7 @@ def auto_confirm() -> list:
         ).fetchall()
     changed = []
     for r in rows:
-        t = db.complete_assignment(r["id"])
+        t = db.complete_assignment(r["id"], source="auto")
         if t:
             changed.append(t)
     return changed
