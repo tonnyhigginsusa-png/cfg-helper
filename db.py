@@ -223,37 +223,41 @@ def pending_assignment(helper_id: int) -> sqlite3.Row | None:
 
 
 def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_id: int | None = None):
-    """Spread help evenly: least-filled open target first, oldest deadline as tiebreak,
-    and never hand a helper a target they already helped."""
+    """Pick the next target for a helper.
+
+    Order: admin-owned first, urgent (deadline <2h), least loaded, oldest deadline.
+    A helper is never handed a target they already helped -- UNLESS no other
+    open target is left (small pool), where repeats are allowed so a target can
+    still reach its slot count.
+    """
+    base = (
+        "SELECT t.*, u.is_admin AS owner_admin,"
+        " (t.slots_filled + (SELECT COUNT(*) FROM assignments a"
+        "   WHERE a.target_id=t.id AND a.status='pending')) AS load"
+        " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+        " WHERE t.status='open'"
+        " AND (t.slots_filled + (SELECT COUNT(*) FROM assignments a2"
+        "   WHERE a2.target_id=t.id AND a2.status='pending')) < t.slots_needed"
+        " AND t.user_id != ? AND t.code != ?"
+    )
+    tail = (
+        " ORDER BY (CASE WHEN COALESCE(owner_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
+        " (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
+        " (CAST(load AS REAL)/t.slots_needed) ASC,"
+        " t.deadline_at ASC, t.id ASC LIMIT 1"
+    )
     with conn() as c:
         already = ""
-        params: list = []
         if helper_id is not None:
             rows = c.execute(
-                "SELECT target_id FROM help_log WHERE helper_id=?", (helper_id,)
+                "SELECT DISTINCT target_id FROM help_log WHERE helper_id=?", (helper_id,)
             ).fetchall()
             already = ",".join(str(r["target_id"]) for r in rows) or "-1"
-        q = (
-            "SELECT t.*,"
-            " (t.slots_filled + (SELECT COUNT(*) FROM assignments a"
-            "   WHERE a.target_id=t.id AND a.status='pending')) AS load"
-            " FROM targets t WHERE t.status='open'"
-            " AND (t.slots_filled + (SELECT COUNT(*) FROM assignments a2"
-            "   WHERE a2.target_id=t.id AND a2.status='pending')) < t.slots_needed"
-            " AND t.user_id != ? AND t.code != ?"
-        )
-        params.extend([exclude_user, exclude_code or ""])
-        q += f" AND t.id NOT IN ({already})"
-        # fairness: fewest filled+pending first, then oldest deadline
-        # urgency: targets inside their last 2h jump ahead of everything else,
-        # then spread by load, then oldest deadline first.
-        q += (
-            " ORDER BY (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
-            " (CAST(load AS REAL)/t.slots_needed) ASC,"
-            " t.deadline_at ASC, t.id ASC LIMIT 1"
-        )
-        params.append(now() + 2 * 3600)
-        return c.execute(q, params).fetchone()
+        params = [exclude_user, exclude_code or "", now() + 2 * 3600]
+        row = c.execute(base + f" AND t.id NOT IN ({already})" + tail, params).fetchone()
+        if row:
+            return row
+        return c.execute(base + tail, params).fetchone()
 
 
 def assign_helper(helper_id: int, target_id: int, code: str) -> dict:
@@ -286,6 +290,22 @@ def complete_assignment(assignment_id: int) -> dict | None:
             helped.append(str(a["helper_id"]))
         filled = int(t["slots_filled"]) + 1
         status = "ready" if filled >= int(t["slots_needed"]) else "open"
+
+        # admin priority: while the admin's own target is still open, other
+        # targets are capped at slots_needed-1 so the admin's target is the
+        # first one to reach READY (and therefore the first winner).
+        owner_admin = c.execute(
+            "SELECT is_admin FROM users WHERE user_id=?", (t["user_id"],)
+        ).fetchone()
+        is_admin_target = bool(owner_admin and owner_admin["is_admin"])
+        if not is_admin_target and status == "ready":
+            admin_open = c.execute(
+                "SELECT COUNT(*) n FROM targets t2 JOIN users u2 ON u2.user_id=t2.user_id"
+                " WHERE t2.status='open' AND u2.is_admin=1"
+            ).fetchone()["n"]
+            if admin_open:
+                filled = int(t["slots_needed"]) - 1
+                status = "open"
         c.execute(
             "UPDATE targets SET slots_filled=?, helped_by=?, status=? WHERE id=?",
             (filled, ",".join(helped), status, a["target_id"]),
@@ -317,7 +337,11 @@ def pick_daily_winner() -> sqlite3.Row | None:
     """Lift one 'ready' target as the daily winner. Spreads across users."""
     with conn() as c:
         win = c.execute(
-            "SELECT * FROM targets WHERE status='ready' ORDER BY deadline_at ASC, id ASC LIMIT 1"
+            "SELECT t.*, u.is_admin AS owner_admin FROM targets t"
+            " LEFT JOIN users u ON u.user_id=t.user_id"
+            " WHERE t.status='ready'"
+            " ORDER BY (CASE WHEN COALESCE(u.is_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
+            " t.deadline_at ASC, t.id ASC LIMIT 1"
         ).fetchone()
         if not win:
             return None
