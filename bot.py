@@ -20,6 +20,7 @@ import time
 from aiogram import Bot, Dispatcher, F
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.client.default import DefaultBotProperties
+from aiogram.types import LinkPreviewOptions
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
@@ -105,6 +106,7 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     await state.clear()
     u = msg.from_user
     is_new = db.register_user(u.id, u.username, u.first_name)
+    db.ensure_admin(u.id)
     promoted = db.claim_first_admin(u.id)
     txt = WELCOME.format(slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours)
     if is_new:
@@ -135,6 +137,7 @@ async def on_cancel(msg: Message, state: FSMContext) -> None:
 
 @dp.message(Form.waiting_code)
 async def on_code(msg: Message, state: FSMContext) -> None:
+    db.ensure_admin(msg.from_user.id)
     raw = (msg.text or "").strip()
     code = None
     link_url = ""
@@ -409,6 +412,12 @@ async def cmd_help(msg: Message) -> None:
     )
 
 
+@dp.message(F.text.regexp(r"https?://|tiktok\.com|/d/1/"))
+async def on_any_link(msg: Message, state: FSMContext) -> None:
+    """No button needed: paste a link anywhere and the bot takes it from here."""
+    await on_code(msg, state)
+
+
 @dp.message(Command("admin"))
 async def cmd_admin(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
@@ -541,7 +550,13 @@ async def on_error(event) -> bool:
 async def main() -> None:
     db.init_db()
     dp.include_router(dashboard.router)
-    bot = Bot(CONFIG.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    bot = Bot(
+        CONFIG.bot_token,
+        default=DefaultBotProperties(
+            parse_mode=ParseMode.HTML,
+            link_preview_is_disabled=True,
+        ),
+    )
     asyncio.create_task(scheduler_events(bot))
     log.info("bot starting")
     await dp.start_polling(bot)
