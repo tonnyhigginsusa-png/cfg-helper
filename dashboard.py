@@ -172,7 +172,11 @@ async def cb_verify(cb: CallbackQuery) -> None:
     else:
         lines.append("— none")
 
+    rs = db.result_stats()
     lines += [
+        "──────────────",
+        "<b>TIKTOK ANSWER (reported by helper)</b>",
+        f"✅ success: <b>{rs['success']}</b> · ❌ failed: <b>{rs['failed']}</b>",
         "──────────────",
         "⚠️ The bot cannot read TikTok's server. A slot is only truly",
         "credited if the helper opened the link in the TikTok app while",
