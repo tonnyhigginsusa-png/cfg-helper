@@ -121,7 +121,7 @@ async def on_cancel(msg: Message, state: FSMContext) -> None:
 async def on_code(msg: Message, state: FSMContext) -> None:
     raw = (msg.text or "").strip()
     code = None
-    link = ""
+    link_url = ""
     if link_engine.looks_like_link(raw):
         # Try to pull the code straight out; otherwise fetch + fall back to a stable id
         res = await link.extract_from_link(raw)
@@ -130,7 +130,7 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         else:
             # link didn't expose a code (server rotates) — keep the link as-is
             code = _link_key(raw)
-        link = raw
+        link_url = raw
     else:
         code = link_engine.normalize_code(raw)
         if not link_engine.valid_code(code):
@@ -146,9 +146,9 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         if not res.ok:
             await msg.answer(f"Could not verify that code ({html.escape(res.reason or 'unknown')}). Try again or /cancel.")
             return
-    tgt = db.set_target(msg.from_user.id, code, link=link)
+    tgt = db.set_target(msg.from_user.id, code, link=link_url)
     await state.clear()
-    shown = link if link else code
+    shown = link_url if link_url else code
     await msg.answer(
         "<b>STEP 1 done \u2705</b>\n\n"
         f"Saved: <code>{html.escape(shown)}</code>\n"
@@ -230,12 +230,12 @@ async def push_next_to(user_id: int, bot: Bot) -> bool:
 
 async def send_assignment(user_id: int, a: dict) -> None:
     code = a["code"]
-    link = ""
+    link_url = ""
     with db.conn() as c:
         row = c.execute("SELECT link FROM targets WHERE id=?", (a["target_id"],)).fetchone()
         if row:
-            link = (row["link"] or "").strip()
-    url = link or link_engine.share_url(code)
+            link_url = (row["link"] or "").strip()
+    url = link_url or link_engine.share_url(code)
     txt = (
         "<b>STEP 2 — HELP SOMEONE</b>\n\n"
         f"1\ufe0f\u20e3 Open this link:\n{html.escape(url)}\n"
