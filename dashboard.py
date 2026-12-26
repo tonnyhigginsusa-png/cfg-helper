@@ -1,19 +1,19 @@
-"""Admin console — one message, many views, full control.
+"""Admin console — clear, verified, complete.
 
-Every view is a callback namespace so the same message keeps editing itself:
+Views (all edit the same message):
 
-  adm:home                 main menu
-  adm:ov                   overview + expiry digest + quick actions
-  adm:tg:open|ready|winner|expired   targets browser
-  adm:us                   users browser
-  adm:ch                   cheaters
-  adm:lb                   leaderboard
-  adm:pe                   pending / stale helpers
-  adm:lg                   event log
-  adm:u:<id>               user card  (ban/unban/clear/msg/promote/demote/reset)
-  adm:t:<id>               target card (extend/force-ready/delete)
-  adm:admins               admin list + promote
-  adm:noop                 dead buttons
+  adm:home              main menu
+  adm:ov                plain overview + verification summary
+  adm:vf                verification: real taps vs bot auto-confirm, pending
+  adm:tg:<status>       targets (open / ready / winner / expired / all)
+  adm:t:<id>            target card: slots, helps, per-help source, admin actions
+  adm:us                users
+  adm:u:<id>            user card: stats, target, actions
+  adm:ch                cheaters
+  adm:lb                leaderboard
+  adm:pe                pending / stale helpers
+  adm:lg                event log
+  adm:admins            admin list
 """
 
 from __future__ import annotations
@@ -55,67 +55,71 @@ async def _edit(cb: CallbackQuery, text: str, reply_markup=None) -> None:
 
 
 def _name(r) -> str:
-    return html.escape(str(r["username"] or r["first_name"] or r["user_id"])) if r["username"] or r["first_name"] else str(r["user_id"])
+    n = r["username"] or r["first_name"]
+    return html.escape(str(n)) if n else str(r["user_id"])
 
 
-# ───────────────────────────── menus ─────────────────────────────
+def _src_label(n_click: int, n_auto: int) -> str:
+    """Human label for how much of the help is real."""
+    if n_click == 0 and n_auto == 0:
+        return "no help yet"
+    if n_auto == 0:
+        return f"✅ {n_click} real click(s)"
+    if n_click == 0:
+        return f"⚠️ 0 real clicks · {n_auto} bot auto-filled (not verified)"
+    return f"✅ {n_click} real click(s) · ⚠️ {n_auto} auto (not verified)"
+
+
+# ───────────────────────────── menu ─────────────────────────────
 
 
 def kb_home() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_b("📊 Overview", "adm:ov"), _b("🎯 Targets", "adm:tg:open")],
-            [_b("👥 Users", "adm:us"), _b("🏆 Leaderboard", "adm:lb")],
-            [_b("🚫 Cheaters", "adm:ch"), _b("⏳ Pending", "adm:pe")],
-            [_b("🧾 Log", "adm:lg"), _b("🛡 Admins", "adm:admins")],
-            [_b("🔄 Refresh", "adm:ov")],
+            [_b("📊 Status", "adm:ov"), _b("✅ Verification", "adm:vf")],
+            [_b("🎯 Targets", "adm:tg:open"), _b("👥 Users", "adm:us")],
+            [_b("🏆 Leaderboard", "adm:lb"), _b("🚫 Cheaters", "adm:ch")],
+            [_b("⏳ Pending", "adm:pe"), _b("🧾 Log", "adm:lg")],
+            [_b("🛡 Admins", "adm:admins"), _b("🔄 Refresh", "adm:ov")],
         ]
     )
 
 
-def kb_back(nav: str = "adm:home") -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[_b("« Menu", nav), _b("🔄", "adm:ov")]])
-
-
-# ───────────────────────────── overview ─────────────────────────────
+# ───────────────────────────── status ─────────────────────────────
 
 
 def build_overview() -> str:
     s = db.stats()
+    v = db.verify_stats()
     d = db.expiry_digest()
     last_win = db.get_state("last_winner_at", "0") or "0"
-    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(int(last_win))) if int(last_win) else "never"
-    return (
-        "<b>ADMIN CONSOLE</b>\n"
-        "──────────────────────────\n"
-        f"👥 users         <b>{s['users']}</b>\n"
-        f"🎯 open targets  <b>{s['open']}</b>\n"
-        f"✅ ready         <b>{s['ready']}</b>\n"
-        f"🏆 winners       <b>{s['winners']}</b>\n"
-        f"🤝 helps total   <b>{s['helps']}</b>\n"
-        "──────────────────────────\n"
-        "<b>EXPIRY WATCH</b>\n"
-        f"🔴 expired      <b>{d['expired']}</b>\n"
-        f"🟠 &lt; 1h         <b>{d['under1h']}</b>\n"
-        f"🟡 &lt; 6h         <b>{d['under6h']}</b>\n"
-        f"🟢 &lt; 24h        <b>{d['under24h']}</b>\n"
-        f"⚪ later        <b>{d['later']}</b>\n"
-        "──────────────────────────\n"
-        f"last winner: <b>{when}</b>"
-    )
+    when = time.strftime("%d %b %H:%M", time.localtime(int(last_win))) if int(last_win) else "never"
+
+    lines = [
+        "<b>STATUS</b>",
+        "──────────────",
+        f"👥 users            <b>{s['users']}</b>",
+        f"🎯 open targets     <b>{s['open']}</b>",
+        f"✅ ready            <b>{s['ready']}</b>",
+        f"🏆 winners          <b>{s['winners']}</b>",
+        f"🤝 helps counted    <b>{s['helps']}</b>",
+        "──────────────",
+        "<b>IS HELP REAL?</b>",
+        f"✅ real taps        <b>{v['click']}</b>",
+        f"⚠️ auto-filled      <b>{v['auto']}</b>",
+        f"→ confirmed         <b>{v['confirmed_pct']}%</b>",
+        "──────────────",
+        "<b>EXPIRY</b>",
+        f"🔴 expired <b>{d['expired']}</b> · 🟠 &lt;1h <b>{d['under1h']}</b>"
+        f" · 🟡 &lt;6h <b>{d['under6h']}</b> · 🟢 &lt;24h <b>{d['under24h']}</b>",
+        "──────────────",
+        f"last winner: <b>{when}</b>",
+    ]
+    return "\n".join(lines)
 
 
 def overview_text() -> str:
     return build_overview()
-
-
-@router.callback_query(F.data == "adm:home")
-async def cb_home(cb: CallbackQuery) -> None:
-    if not admin_only(cb.from_user.id):
-        await _answer(cb, "admin only", True)
-        return
-    await _edit(cb, "<b>ADMIN CONSOLE</b>\nPick a section:", reply_markup=kb_home())
-    await _answer(cb)
 
 
 @router.callback_query(F.data == "adm:ov")
@@ -124,6 +128,57 @@ async def cb_overview(cb: CallbackQuery) -> None:
         await _answer(cb, "admin only", True)
         return
     await _edit(cb, build_overview(), reply_markup=kb_home())
+    await _answer(cb)
+
+
+@router.callback_query(F.data == "adm:home")
+async def cb_home(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await _edit(cb, build_overview(), reply_markup=kb_home())
+    await _answer(cb)
+
+
+# ───────────────────────────── verification ─────────────────────────────
+
+
+@router.callback_query(F.data == "adm:vf")
+async def cb_verify(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    v = db.verify_stats()
+    lines = [
+        "<b>VERIFICATION</b>",
+        "──────────────",
+        "What counts as help:",
+        "• <b>✅ real tap</b> — the member pressed <b>I did it</b>",
+        "• <b>⚠️ auto</b> — the bot filled it after 90s",
+        "──────────────",
+        f"real taps: <b>{v['click']}</b>",
+        f"auto-filled: <b>{v['auto']}</b>",
+        f"real share: <b>{v['confirmed_pct']}%</b>",
+        "──────────────",
+        "<b>WAITING FOR CONFIRM</b>",
+    ]
+    rows = db.pending_rows(15)
+    if rows:
+        for r in rows[:10]:
+            lines.append(
+                f"• <code>{r['helper_id']}</code> {_name(r)} → target {r['target_id']}"
+                f" ({db.fmt_left(int(r['assigned_at']) + 90 - int(time.time()))} left)"
+            )
+    else:
+        lines.append("— none")
+
+    lines += [
+        "──────────────",
+        "⚠️ The bot cannot read TikTok's server. A slot is only truly",
+        "credited if the helper opened the link in the TikTok app while",
+        "signed in and the target's reward screen shows +1.",
+    ]
+    await _edit(cb, "\n".join(lines), reply_markup=kb_home())
     await _answer(cb)
 
 
@@ -142,7 +197,12 @@ async def cb_targets(cb: CallbackQuery) -> None:
             cb,
             f"<b>Targets — {status}</b>\n\nNothing here.",
             reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[[_b("« Menu", "adm:home")]]
+                inline_keyboard=[
+                    [_b("🎯 Open", "adm:tg:open"), _b("✅ Ready", "adm:tg:ready"),
+                     _b("🏆 Won", "adm:tg:winner")],
+                    [_b("⏰ Expired", "adm:tg:expired"), _b("🗂 All", "adm:tg:all")],
+                    [_b("« Menu", "adm:home")],
+                ]
             ),
         )
         await _answer(cb)
@@ -151,12 +211,14 @@ async def cb_targets(cb: CallbackQuery) -> None:
     kb = []
     for r in rows:
         left = int(r["deadline_at"]) - int(time.time())
+        hb = db.help_breakdown(r["id"])
         lines.append(
             f"• <code>{r['user_id']}</code> {_name(r)} — {r['slots_filled']}/{r['slots_needed']}"
-            f" · {db.fmt_left(left)} · <code>{html.escape(r['code'])}</code>"
+            f" · {db.fmt_left(left)} · <code>{html.escape(r['code'][:14])}</code>"
+            f" · {_src_label(hb['click'], hb['auto'])}"
         )
-        kb.append([_b(f"🎯 {r['code']} ({r['slots_filled']}/{r['slots_needed']})", f"adm:t:{r['id']}")])
-    kb.append([_b("📂 Open", "adm:tg:open"), _b("✅ Ready", "adm:tg:ready"), _b("🏆 Won", "adm:tg:winner")])
+        kb.append([_b(f"🎯 {r['code'][:16]} · {r['slots_filled']}/{r['slots_needed']}", f"adm:t:{r['id']}")])
+    kb.append([_b("🎯 Open", "adm:tg:open"), _b("✅ Ready", "adm:tg:ready"), _b("🏆 Won", "adm:tg:winner")])
     kb.append([_b("⏰ Expired", "adm:tg:expired"), _b("🗂 All", "adm:tg:all"), _b("« Menu", "adm:home")])
     await _edit(cb, "\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
     await _answer(cb)
@@ -173,16 +235,25 @@ async def cb_target(cb: CallbackQuery) -> None:
         await _answer(cb, "gone", True)
         return
     left = int(t["deadline_at"]) - int(time.time())
+    hb = db.help_breakdown(tid)
     lines = [
         f"<b>TARGET {tid}</b>",
+        "──────────────",
         f"owner: <code>{t['user_id']}</code>",
         f"code: <code>{html.escape(t['code'])}</code>",
-        f"link: <code>{html.escape((t['link'] or '—')[:80])}</code>",
-        f"slots: <b>{t['slots_filled']}/{t['slots_needed']}</b>",
-        f"status: <b>{t['status']}</b>",
+        f"link: <code>{html.escape((t['link'] or '—')[:90])}</code>",
+        f"slots: <b>{t['slots_filled']}/{t['slots_needed']}</b> · <b>{t['status']}</b>",
         f"expires: <b>{db.fmt_left(left)}</b>",
-        f"helped by: <code>{html.escape(t['helped_by'] or '—')}</code>",
+        f"help: {_src_label(hb['click'], hb['auto'])}",
     ]
+    rows = db.help_rows(tid, 10)
+    if rows:
+        lines.append("──────────────")
+        lines.append("<b>WHO HELPED</b>")
+        for r in rows:
+            mark = "✅" if r["source"] == "click" else "⚠️"
+            when = time.strftime("%H:%M", time.localtime(r["created_at"]))
+            lines.append(f"{mark} <code>{r['helper_id']}</code> {_name(r)} · {when} · {r['source']}")
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [_b("⏫ Extend +12h", f"adm:text:{tid}"), _b("⚡ Force ready", f"adm:tfr:{tid}")],
@@ -203,8 +274,7 @@ async def cb_extend(cb: CallbackQuery) -> None:
     db.extend_deadline(tid, 12)
     db.log_event("extend", None, f"target {tid} +12h")
     await _answer(cb, "+12h granted")
-    cb2 = cb.model_copy(update={"data": f"adm:t:{tid}"})
-    await cb_target(cb2)
+    await cb_target(cb.model_copy(update={"data": f"adm:t:{tid}"}))
 
 
 @router.callback_query(F.data.startswith("adm:tfr:"))
@@ -216,8 +286,7 @@ async def cb_force_ready(cb: CallbackQuery) -> None:
     db.force_ready(tid)
     db.log_event("force_ready", None, f"target {tid}")
     await _answer(cb, "Marked ready")
-    cb2 = cb.model_copy(update={"data": f"adm:t:{tid}"})
-    await cb_target(cb2)
+    await cb_target(cb.model_copy(update={"data": f"adm:t:{tid}"}))
 
 
 @router.callback_query(F.data.startswith("adm:tdel:"))
@@ -242,16 +311,16 @@ async def cb_users(cb: CallbackQuery) -> None:
         return
     rows = db.all_users(limit=40)
     if not rows:
-        await _edit(cb, "<b>Users</b>\n\nNobody has joined yet.", reply_markup=kb_home())
+        await _edit(cb, "<b>👥 Users</b>\n\nNobody has joined yet.", reply_markup=kb_home())
         await _answer(cb)
         return
-    lines = [f"<b>Users who joined</b> ({len(rows)})\n"]
+    lines = [f"<b>👥 Users</b> ({len(rows)})\n"]
     kb = []
     for r in rows:
         star = " ★" if r["is_admin"] else ""
         ban = " ⛔" if r["banned"] else ""
         lines.append(
-            f"• <code>{r['user_id']}</code> {_name(r)}{star}{ban} — helps <b>{r['helps_done']}</b>"
+            f"• <code>{r['user_id']}</code> {_name(r)}{star}{ban} — {r['helps_done']} helps"
         )
         kb.append([_b(f"{_name(r)}{star}{ban} · {r['user_id']}", f"adm:u:{r['user_id']}")])
     kb.append([_b("« Menu", "adm:home")])
@@ -272,27 +341,25 @@ async def cb_user(cb: CallbackQuery) -> None:
     u, t, strikes = info["user"], info["target"], info["strikes"]
     lines = [
         f"<b>USER {uid}</b>",
+        "──────────────",
         f"name: {_name(u)}",
         f"joined: {time.strftime('%d %b %Y', time.localtime(u['joined_at']))}",
         f"helps: <b>{u['helps_done']}</b> (today {u['helps_today']})",
-        f"strikes: <b>{strikes}</b>",
-        f"banned: <b>{'YES' if u['banned'] else 'no'}</b>",
-        f"admin: <b>{'YES' if u['is_admin'] or uid in CONFIG.admin_ids else 'no'}</b>",
+        f"strikes: <b>{strikes}</b> · banned: <b>{'YES' if u['banned'] else 'no'}</b>",
+        f"admin: <b>{'YES' if (u['is_admin'] or uid in CONFIG.admin_ids) else 'no'}</b>",
     ]
     if t:
         left = int(t["deadline_at"]) - int(time.time())
+        hb = db.help_breakdown(t["id"])
         lines += [
             "──────────────",
             f"🎯 code: <code>{html.escape(t['code'])}</code>",
             f"slots: <b>{t['slots_filled']}/{t['slots_needed']}</b> · <b>{t['status']}</b>",
             f"expires: <b>{db.fmt_left(left)}</b>",
+            f"help: {_src_label(hb['click'], hb['auto'])}",
         ]
     else:
         lines += ["──────────────", "🎯 no target set"]
-    recent = db.helps_by_user(uid, 5)
-    if recent:
-        lines.append("──────────────")
-        lines.append("recent helps: " + ", ".join(html.escape(r["code"]) for r in recent))
 
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -301,7 +368,10 @@ async def cb_user(cb: CallbackQuery) -> None:
                 _b("🧹 Clear strikes", f"adm:clr:{uid}"),
             ],
             [
-                _b("⭐ Promote" if not (u["is_admin"] or uid in CONFIG.admin_ids) else "☆ Demote", f"adm:adm:{uid}:{0 if (u['is_admin'] or uid in CONFIG.admin_ids) else 1}"),
+                _b(
+                    "☆ Demote" if (u["is_admin"] or uid in CONFIG.admin_ids) else "⭐ Promote",
+                    f"adm:adm:{uid}:{0 if (u['is_admin'] or uid in CONFIG.admin_ids) else 1}",
+                ),
                 _b("♻️ Reset helps", f"adm:rho:{uid}"),
             ],
             [_b("✉️ Message", f"adm:msg:{uid}")],
@@ -319,10 +389,7 @@ async def cb_ban(cb: CallbackQuery) -> None:
         return
     _, _, uid_s, val_s = cb.data.split(":")
     uid, val = int(uid_s), int(val_s)
-    if val == 1:
-        db.ban_user(uid, "admin")
-    else:
-        db.unban_user(uid, "admin")
+    db.ban_user(uid, "admin") if val == 1 else db.unban_user(uid, "admin")
     await _answer(cb, "Banned" if val else "Unbanned")
     await cb_user(cb.model_copy(update={"data": f"adm:u:{uid}"}))
 
@@ -432,14 +499,17 @@ async def cb_pending(cb: CallbackQuery) -> None:
     if not admin_only(cb.from_user.id):
         await _answer(cb, "admin only", True)
         return
-    rows = db.stale_helpers()
+    rows = db.pending_rows(15)
     if not rows:
         await _edit(cb, "<b>⏳ Pending</b>\n\nNobody is sitting on a task.", reply_markup=kb_home())
         await _answer(cb)
         return
-    lines = ["<b>⏳ Stale helpers</b>\n"]
-    for r in rows[:15]:
-        lines.append(f"• <code>{r['user_id']}</code> {_name(r)} — last help {r['last_help_at'] or 0}")
+    lines = ["<b>⏳ Pending assignments</b>\n"]
+    for r in rows[:12]:
+        lines.append(
+            f"• <code>{r['helper_id']}</code> {_name(r)} → target <code>{r['target_id']}</code>"
+            f" · {db.fmt_left(int(r['assigned_at']) + 90 - int(time.time()))} left"
+        )
     await _edit(cb, "\n".join(lines), reply_markup=kb_home())
     await _answer(cb)
 
@@ -476,11 +546,10 @@ async def cb_admins(cb: CallbackQuery) -> None:
     rows = db.all_users(limit=200)
     admins = [r for r in rows if r["is_admin"] or r["user_id"] in CONFIG.admin_ids]
     lines = ["<b>🛡 Admins</b>\n"]
-    if admins:
-        for r in admins:
-            lines.append(f"• <code>{r['user_id']}</code> {_name(r)}")
-    else:
-        lines.append("— none in DB (only CONFIG.admin_ids)")
+    for r in admins:
+        lines.append(f"• <code>{r['user_id']}</code> {_name(r)}")
+    if not admins:
+        lines.append("— none")
     lines.append(f"\nCONFIG admin ids: <code>{', '.join(map(str, CONFIG.admin_ids)) or '—'}</code>")
     kb = [[_b("👥 Users", "adm:us"), _b("« Menu", "adm:home")]]
     await _edit(cb, "\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
