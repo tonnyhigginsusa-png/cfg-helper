@@ -136,6 +136,22 @@ def set_state(k: str, v: str) -> None:
         )
 
 
+def is_admin(user_id: int) -> bool:
+    with conn() as c:
+        r = c.execute("SELECT is_admin FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(r and r["is_admin"])
+
+
+def claim_first_admin(user_id: int) -> bool:
+    """If no admin exists yet, promote this user. Returns True if promoted."""
+    with conn() as c:
+        r = c.execute("SELECT 1 FROM users WHERE is_admin=1 LIMIT 1").fetchone()
+        if r:
+            return False
+        c.execute("UPDATE users SET is_admin=1 WHERE user_id=?", (user_id,))
+        return True
+
+
 def register_user(user_id: int, username: str | None, first_name: str | None) -> bool:
     with conn() as c:
         exists = c.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone()
