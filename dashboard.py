@@ -35,9 +35,10 @@ def _btn(text: str, data: str) -> InlineKeyboardButton:
 def kb_main() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [ _btn("Overview", "adm:overview"), _btn("Cheaters", "adm:cheaters") ],
-            [ _btn("Leaderboard", "adm:lb"), _btn("Pending", "adm:pending") ],
-            [ _btn("Log", "adm:log"), _btn("Refresh", "adm:overview") ],
+            [ _btn("Overview", "adm:overview"), _btn("Users", "adm:users") ],
+            [ _btn("Cheaters", "adm:cheaters"), _btn("Leaderboard", "adm:lb") ],
+            [ _btn("Pending", "adm:pending"), _btn("Log", "adm:log") ],
+            [ _btn("Refresh", "adm:overview") ],
         ]
     )
 
@@ -77,6 +78,31 @@ async def cb_overview(cb: CallbackQuery) -> None:
         await cb.answer("admin only", show_alert=True)
         return
     await cb.message.edit_text(overview_text(), reply_markup=kb_main())
+    await cb.answer()
+
+
+@router.callback_query(F.data == "adm:users")
+async def cb_users(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await cb.answer("admin only", show_alert=True)
+        return
+    rows = db.all_users(limit=30)
+    if not rows:
+        await cb.message.edit_text("<b>Users</b>\n\nNobody has joined yet.", reply_markup=kb_main())
+        await cb.answer()
+        return
+    lines = [f"<b>Users who joined</b> ({len(rows)})\n"]
+    kb = []
+    for r in rows:
+        nm = html.escape(r["username"] or r["first_name"] or str(r["user_id"]))
+        star = " ★" if r["is_admin"] else ""
+        ban = " [banned]" if r["banned"] else ""
+        lines.append(
+            f"\u2022 <code>{r['user_id']}</code> {nm}{star}{ban} — helps <b>{r['helps_done']}</b>"
+        )
+        kb.append([_btn(f"{nm}{star}{ban} ({r['user_id']})", f"adm:user:{r['user_id']}")])
+    kb.append([_btn("\u00ab Back", "adm:overview")])
+    await cb.message.edit_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(inline_keyboard=kb))
     await cb.answer()
 
 
