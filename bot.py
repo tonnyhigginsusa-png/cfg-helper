@@ -85,9 +85,12 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     await state.clear()
     u = msg.from_user
     is_new = db.register_user(u.id, u.username, u.first_name)
+    promoted = db.claim_first_admin(u.id)
     txt = WELCOME.format(slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours)
     if is_new:
         txt += "\n\n<i>Welcome. You are registered.</i>"
+    if promoted:
+        txt += "\n\n<b>You are the first admin.</b> Send /admin for the panel."
     await msg.answer(txt, reply_markup=kb_after_start())
 
 
@@ -282,7 +285,7 @@ async def cmd_status(msg: Message) -> None:
 
 @dp.message(Command("stats"))
 async def cmd_stats(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     s = db.stats()
     await msg.answer(
@@ -293,7 +296,7 @@ async def cmd_stats(msg: Message) -> None:
 
 @dp.message(Command("winner"))
 async def cmd_winner(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     w = db.pick_daily_winner()
     if not w:
@@ -303,6 +306,11 @@ async def cmd_winner(msg: Message) -> None:
         f"<b>Winner selected</b>\nUser: <code>{w['user_id']}</code>\n"
         f"Code: <code>{html.escape(w['code'])}</code>"
     )
+
+
+@dp.message(Command("id"))
+async def cmd_id(msg: Message) -> None:
+    await msg.answer(f"Your Telegram ID: <code>{msg.from_user.id}</code>")
 
 
 @dp.message(Command("help"))
@@ -318,14 +326,14 @@ async def cmd_help(msg: Message) -> None:
 
 @dp.message(Command("admin"))
 async def cmd_admin(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     await msg.answer(dashboard.overview_text(), reply_markup=dashboard.kb_main())
 
 
 @dp.message(Command("ban"))
 async def cmd_ban(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     parts = (msg.text or "").split()
     if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
@@ -342,7 +350,7 @@ async def cmd_ban(msg: Message) -> None:
 
 @dp.message(Command("unban"))
 async def cmd_unban(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     parts = (msg.text or "").split()
     if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
@@ -355,7 +363,7 @@ async def cmd_unban(msg: Message) -> None:
 
 @dp.message(Command("broadcast"))
 async def cmd_broadcast(msg: Message) -> None:
-    if msg.from_user.id not in CONFIG.admin_ids:
+    if not db.is_admin(msg.from_user.id):
         return
     parts = (msg.text or "").split(maxsplit=1)
     if len(parts) < 2:
