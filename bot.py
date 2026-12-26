@@ -28,6 +28,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
     CallbackQuery,
+    FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -37,6 +38,7 @@ import dashboard
 import db
 import link_engine
 import scheduler
+import tt_qr
 import tt_session
 from config import CONFIG
 
@@ -78,7 +80,7 @@ def kb_after_start() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="1\ufe0f\u20e3 Enter my link", callback_data="enter_code")],
             [InlineKeyboardButton(text="2\ufe0f\u20e3 My status", callback_data="my_status")],
             [InlineKeyboardButton(text="3\ufe0f\u20e3 Get a task to help", callback_data="next_help")],
-            [InlineKeyboardButton(text="4\ufe0f\u20e3 My TikTok (connect)", callback_data="connect_help")],
+            [InlineKeyboardButton(text="4\ufe0f\u20e3 Connect TikTok (QR)", callback_data="qr_connect")],
             [InlineKeyboardButton(text="5\ufe0f\u20e3 Leaderboard", callback_data="lb")],
             [InlineKeyboardButton(text="6\ufe0f\u20e3 How it works", callback_data="howto")],
         ]
@@ -105,13 +107,14 @@ def kb_assignment(assignment_id: int) -> InlineKeyboardMarkup:
 
 
 WELCOME = (
-    "<b>HOW IT WORKS — 4 easy steps</b>\n\n"
-    "1\ufe0f\u20e3 Tap <b>1\ufe0f\u20e3 Enter my link</b> and send your TikTok invite link.\n"
+    "<b>GET STARTED — 5 steps</b>\n\n"
+    "0\ufe0f\u20e3 Tap <b>4\ufe0f\u20e3 Connect TikTok (QR)</b> → scan the QR with your TikTok app.\n"
+    "1\ufe0f\u20e3 Tap <b>1\ufe0f\u20e3 Enter my link</b> and send your invite link.\n"
     "2\ufe0f\u20e3 You get a <b>task</b>: open the link, press the action, come back.\n"
     "3\ufe0f\u20e3 Tap <b>I did it</b> on your task.\n"
-    "4\ufe0f\u20e3 Help others the same way — every {slots} helpers makes a target READY.\n\n"
+    "4\ufe0f\u20e3 Help others — every {slots} helpers makes a target READY.\n\n"
     "A winner is picked every <b>{hours}h</b>.\n\n"
-    "\u27a1\ufe0f Start now: tap <b>1\ufe0f\u20e3 Enter my link</b> below."
+    "\u27a1\ufe0f Start now: tap <b>4\ufe0f\u20e3 Connect TikTok (QR)</b> below."
 )
 
 
@@ -235,10 +238,10 @@ async def cb_my_status(cb: CallbackQuery) -> None:
     bar = "\u25b0" * int(t["slots_filled"]) + "\u25b1" * max(0, int(t["slots_needed"]) - int(t["slots_filled"]))
     val = (t["value"] or "").strip() or "—"
     lines = [
-        "<b>YOUR REWARD</b>",
-        f"\u2022 Total value: <b>{html.escape(val)}</b>",
-        f"\u2022 Ends in: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>",
-        f"\u2022 Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}",
+        "<b>YOUR QUEUE</b>",
+        f"\u2022 Total value: <b>{html.escape(val)}</b>" + (" (set by you)" if (t["value"] or "").strip() else ""),
+        f"\u2022 Queue deadline in: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>",
+        f"\u2022 Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}  (real taps only)",
         f"\u2022 Status: <b>{t['status']}</b>",
         f"\u2022 Link: <code>{html.escape(shown)}</code>",
     ]
@@ -510,6 +513,43 @@ async def cmd_value(msg: Message) -> None:
         await msg.answer("Set your link first (tap 1️⃣ Enter my link).")
 
 
+async def _qr_flow(bot: Bot, uid: int) -> None:
+    loop = asyncio.get_running_loop()
+    qr_path = f"/tmp/opencode/qr_{uid}.png"
+    ready = asyncio.Event()
+    fut = loop.run_in_executor(None, lambda: tt_qr.run_qr_login(qr_path, lambda p: loop.call_soon_threadsafe(ready.set)))
+    try:
+        await asyncio.wait_for(ready.wait(), 40)
+        await bot.send_photo(uid, FSInputFile(qr_path), caption="Scan this QR with the TikTok app → confirm login.")
+    except Exception:
+        await bot.send_message(uid, "Could not open QR login. Try /connect sessionid=... instead.")
+    sid = None
+    try:
+        sid = await fut
+    except Exception:
+        pass
+    if sid:
+        db.set_account(uid, sid)
+        info = await asyncio.to_thread(tt_session.check_session, sid)
+        name = html.escape(info.get("screen_name") or "") if info.get("ok") else ""
+        await bot.send_message(uid, f"✅ TikTok connected: <b>{name}</b>" if name else "✅ TikTok connected.")
+    else:
+        await bot.send_message(uid, "QR expired. Tap 4️⃣ again to retry.")
+
+
+@dp.callback_query(F.data == "qr_connect")
+async def cb_qr_connect(cb: CallbackQuery) -> None:
+    await _answer(cb, "Opening QR login…")
+    await cb.message.answer("Opening TikTok QR login…")
+    asyncio.create_task(_qr_flow(cb.bot, cb.from_user.id))
+
+
+@dp.message(Command("qr"))
+async def cmd_qr(msg: Message) -> None:
+    await msg.answer("Opening TikTok QR login…")
+    asyncio.create_task(_qr_flow(msg.bot, msg.from_user.id))
+
+
 @dp.callback_query(F.data == "connect_help")
 async def cb_connect_help(cb: CallbackQuery) -> None:
     await _edit(
@@ -640,6 +680,18 @@ async def cmd_broadcast(msg: Message) -> None:
         return
     await broadcast(msg.bot, html.escape(parts[1]))
     await msg.answer("Broadcast sent.")
+
+
+@dp.message(Command("auto"))
+async def cmd_auto(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    parts = (msg.text or "").split()
+    if len(parts) < 2 or parts[1] not in ("on", "off"):
+        await msg.answer("Usage: /auto on|off")
+        return
+    db.set_state("auto_confirm", "1" if parts[1] == "on" else "0")
+    await msg.answer(f"Auto-confirm is <b>{parts[1]}</b>. " + ("Slots can fill without a click." if parts[1]=="on" else "Slots only count real taps."))
 
 
 async def broadcast(bot: Bot, text: str) -> None:
