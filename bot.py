@@ -18,6 +18,7 @@ import logging
 import time
 
 from aiogram import Bot, Dispatcher, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
@@ -43,6 +44,21 @@ log = logging.getLogger("bot")
 
 dp = Dispatcher(storage=MemoryStorage())
 link = link_engine.LinkResolver()
+
+
+async def _answer(cb: CallbackQuery, text: str | None = None, show_alert: bool = False) -> None:
+    try:
+        await cb.answer(text, show_alert=show_alert)
+    except TelegramBadRequest:
+        pass
+
+
+async def _edit(cb: CallbackQuery, text: str, reply_markup=None) -> None:
+    try:
+        await cb.message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc):
+            raise
 
 FAST_CLICK_SECONDS = 8
 SKIP_STREAK_LIMIT = 3
@@ -101,14 +117,14 @@ async def on_start(msg: Message, state: FSMContext) -> None:
 @dp.callback_query(F.data == "enter_code")
 async def cb_enter_code(cb: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Form.waiting_code)
-    await cb.message.edit_text(
+    await _edit(cb, 
         "<b>STEP 1 — send your link</b>\n\n"
         "Send me your <b>invite link</b> (tiktok.com/d/1/...) or the code.\n\n"
         "\u2022 Copy the link from the share button\n"
         "\u2022 Send it as a normal message\n"
         "\u2022 Send /cancel to stop"
     )
-    await cb.answer()
+    await _answer(cb, )
 
 
 @dp.message(Command("cancel"))
@@ -171,7 +187,7 @@ def _link_key(link: str) -> str:
 
 @dp.callback_query(F.data == "howto")
 async def cb_howto(cb: CallbackQuery) -> None:
-    await cb.message.edit_text(
+    await _edit(cb, 
         "<b>HOW IT WORKS</b>\n\n"
         "1\ufe0f\u20e3 <b>Enter my code</b> — send your link (or code) once.\n"
         "2\ufe0f\u20e3 You get a <b>task</b> in DM: open the link, press the action.\n"
@@ -182,7 +198,7 @@ async def cb_howto(cb: CallbackQuery) -> None:
         "\u2022 Stay helpful and your code wins the daily draw",
         reply_markup=kb_after_start(),
     )
-    await cb.answer()
+    await _answer(cb, )
 
 
 @dp.callback_query(F.data == "my_status")
@@ -190,8 +206,8 @@ async def cb_my_status(cb: CallbackQuery) -> None:
     t = db.get_target_by_user(cb.from_user.id)
     p = db.pending_assignment(cb.from_user.id)
     if not t:
-        await cb.message.edit_text("You have no target yet. Tap <b>Enter claim code</b>.", reply_markup=kb_after_start())
-        await cb.answer()
+        await _edit(cb, "You have no target yet. Tap <b>Enter claim code</b>.", reply_markup=kb_after_start())
+        await _answer(cb, )
         return
     shown = (t["link"] or "").strip() or t["code"]
     lines = [
@@ -203,8 +219,8 @@ async def cb_my_status(cb: CallbackQuery) -> None:
     ]
     if p:
         lines.append("\nYou have a pending task — check your DM.")
-    await cb.message.edit_text("\n".join(lines), reply_markup=kb_after_start())
-    await cb.answer()
+    await _edit(cb, "\n".join(lines), reply_markup=kb_after_start())
+    await _answer(cb, )
 
 
 @dp.callback_query(F.data == "next_help")
@@ -212,10 +228,10 @@ async def cb_next_help(cb: CallbackQuery) -> None:
     a = db.pending_assignment(cb.from_user.id)
     if a:
         await send_assignment(cb.from_user.id, a)
-        await cb.answer("Sent your current task")
+        await _answer(cb, "Sent your current task")
         return
     await push_next_to(cb.from_user.id, cb.bot)
-    await cb.answer("Checked the queue")
+    await _answer(cb, "Checked the queue")
 
 
 async def push_next_to(user_id: int, bot: Bot) -> bool:
@@ -253,17 +269,17 @@ async def send_assignment(user_id: int, a: dict) -> None:
 @dp.callback_query(F.data.startswith("done:"))
 async def cb_done(cb: CallbackQuery) -> None:
     if db.is_banned(cb.from_user.id):
-        await cb.answer("You are banned.", show_alert=True)
+        await _answer(cb, "You are banned.", show_alert=True)
         return
     aid = int(cb.data.split(":")[1])
     a = db.pending_assignment(cb.from_user.id)
     if not a or a["id"] != aid:
-        await cb.answer("Not your task.", show_alert=True)
+        await _answer(cb, "Not your task.", show_alert=True)
         return
     elapsed = int(time.time()) - a["assigned_at"]
     if elapsed < FAST_CLICK_SECONDS:
         n = db.add_strike(cb.from_user.id, "too_fast", f"{elapsed}s")
-        await cb.answer("Too fast — a real click takes at least 8s.", show_alert=True)
+        await _answer(cb, "Too fast — a real click takes at least 8s.", show_alert=True)
         if n == 2:
             try:
                 await cb.bot.send_message(cb.from_user.id, "Warning: another suspicious action and you will be auto-banned.")
@@ -274,14 +290,14 @@ async def cb_done(cb: CallbackQuery) -> None:
         return
     row = db.complete_assignment(aid)
     if not row:
-        await cb.answer("Already handled.", show_alert=True)
+        await _answer(cb, "Already handled.", show_alert=True)
         return
     db.streak_bump(cb.from_user.id)
-    await cb.message.edit_text(
+    await _edit(cb, 
         f"<b>Confirmed.</b> Thanks for helping <code>{html.escape(row.get('code',''))}</code>.\n"
         "Your next task is coming down.",
     )
-    await cb.answer("Nice")
+    await _answer(cb, "Nice")
     if row["status"] == "ready":
         ok, why = db.eligible_for_winner(row["user_id"])
         if not ok:
@@ -294,16 +310,16 @@ async def cb_done(cb: CallbackQuery) -> None:
 @dp.callback_query(F.data.startswith("skip:"))
 async def cb_skip(cb: CallbackQuery) -> None:
     if db.is_banned(cb.from_user.id):
-        await cb.answer("You are banned.", show_alert=True)
+        await _answer(cb, "You are banned.", show_alert=True)
         return
     aid = int(cb.data.split(":")[1])
     a = db.pending_assignment(cb.from_user.id)
     if not a or a["id"] != aid:
-        await cb.answer("Not your task.", show_alert=True)
+        await _answer(cb, "Not your task.", show_alert=True)
         return
     db.skip_assignment(aid)
     n = db.add_strike(cb.from_user.id, "skipped", "skip")
-    await cb.message.edit_text("Skipped. Send <b>Get my next task</b> to continue.")
+    await _edit(cb, "Skipped. Send <b>Get my next task</b> to continue.")
     if n == 2:
         try:
             await cb.bot.send_message(cb.from_user.id, "Warning: skipping again will get you auto-banned.")
@@ -315,9 +331,9 @@ async def cb_skip(cb: CallbackQuery) -> None:
             await cb.bot.send_message(cb.from_user.id, "You have been auto-banned for skipping.")
         except Exception:
             pass
-        await cb.answer("Auto-banned for skipping too often.")
+        await _answer(cb, "Auto-banned for skipping too often.")
     else:
-        await cb.answer(f"Skipped ({n}/{AUTO_BAN_STRIKES}).")
+        await _answer(cb, f"Skipped ({n}/{AUTO_BAN_STRIKES}).")
     await push_next_to(cb.from_user.id, cb.bot)
 
 
@@ -446,15 +462,27 @@ async def broadcast(bot: Bot, text: str) -> None:
 
 async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
+        if kind == "assigned":
+            for uid, a in payload:
+                await send_assignment(uid, a)
+            return
         if kind == "winner":
-            txt = (
-                "<b>Daily winner</b>\n\n"
-                f"Code <code>{html.escape(payload['code'])}</code> is the chosen one today.\n"
-                "Open it and root for them."
-            )
-            await broadcast(bot, txt)
+            names = payload if isinstance(payload, list) else [payload]
+            for w in names:
+                txt = (
+                    "<b>Daily winner</b>\n\n"
+                    f"Code <code>{html.escape(w['code'])}</code> is the chosen one today.\n"
+                    "Open it and root for them."
+                )
+                await broadcast(bot, txt)
 
     await scheduler.loop(on_event)
+
+
+@dp.errors()
+async def on_error(event) -> bool:
+    log.exception("handler error: %s", event.exception if hasattr(event, "exception") else event)
+    return True
 
 
 async def main() -> None:
