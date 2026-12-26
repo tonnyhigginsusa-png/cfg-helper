@@ -304,9 +304,14 @@ async def cb_done(cb: CallbackQuery) -> None:
         await _answer(cb, "Already handled.", show_alert=True)
         return
     db.streak_bump(cb.from_user.id)
-    await _edit(cb, 
-        f"<b>Confirmed.</b> Thanks for helping <code>{html.escape(row.get('code',''))}</code>.\n"
-        "Your next task is coming down.",
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="✅ TikTok said success", callback_data=f"res:{aid}:ok")],
+        [InlineKeyboardButton(text="❌ TikTok said failed", callback_data=f"res:{aid}:fail")],
+    ])
+    await _edit(cb,
+        f"<b>One last thing.</b>\n\nWhat did TikTok show after you opened "
+        f"<code>{html.escape(row.get('code',''))}</code>?\n\nTap the true one.",
+        reply_markup=kb,
     )
     await _answer(cb, "Nice")
     if row["status"] == "ready":
@@ -316,6 +321,20 @@ async def cb_done(cb: CallbackQuery) -> None:
         else:
             await notify_ready(cb.bot, row)
     await push_next_to(cb.from_user.id, cb.bot)
+
+
+@dp.callback_query(F.data.startswith("res:"))
+async def cb_result(cb: CallbackQuery) -> None:
+    parts = cb.data.split(":")
+    aid = int(parts[1])
+    ok = parts[2] == "ok"
+    db.set_result(aid, "success" if ok else "failed")
+    await _edit(cb,
+        "✅ <b>Recorded as success.</b>" if ok else "❌ <b>Recorded as failed.</b>",
+    )
+    await _answer(cb, "Saved")
+    if ok:
+        await push_next_to(cb.from_user.id, cb.bot)
 
 
 @dp.callback_query(F.data.startswith("skip:"))
@@ -394,6 +413,20 @@ async def cmd_winner(msg: Message) -> None:
         f"<b>Winner selected</b>\nUser: <code>{w['user_id']}</code>\n"
         f"Code: <code>{html.escape(w['code'])}</code>"
     )
+
+
+@dp.message(Command("connect"))
+async def cmd_connect(msg: Message) -> None:
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        await msg.answer(
+            "<b>Connect your TikTok account</b>\n\n"
+            "Send: <code>/connect sessionid=...</code>\n"
+            "The cookie is stored only for this bot and used to try the help click.",
+        )
+        return
+    db.set_account(msg.from_user.id, parts[1].strip())
+    await msg.answer("Account saved. Status: <b>unverified</b>.")
 
 
 @dp.message(Command("id"))
