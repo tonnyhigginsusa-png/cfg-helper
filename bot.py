@@ -12,6 +12,7 @@ Flow:
 from __future__ import annotations
 
 import asyncio
+import re
 import html
 import logging
 import time
@@ -37,6 +38,7 @@ import scheduler
 from config import CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("bot")
 
 dp = Dispatcher(storage=MemoryStorage())
@@ -100,9 +102,9 @@ async def on_start(msg: Message, state: FSMContext) -> None:
 async def cb_enter_code(cb: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Form.waiting_code)
     await cb.message.edit_text(
-        "<b>STEP 1 — send your code</b>\n\n"
-        "Send me your <b>claim code</b> (just the number/letters, e.g. <code>672888959</code>).\n\n"
-        "\u2022 It is the code from your share link\n"
+        "<b>STEP 1 — send your link</b>\n\n"
+        "Send me your <b>invite link</b> (tiktok.com/d/1/...) or the code.\n\n"
+        "\u2022 Copy the link from the share button\n"
         "\u2022 Send it as a normal message\n"
         "\u2022 Send /cancel to stop"
     )
@@ -117,19 +119,39 @@ async def on_cancel(msg: Message, state: FSMContext) -> None:
 
 @dp.message(Form.waiting_code)
 async def on_code(msg: Message, state: FSMContext) -> None:
-    code = link_engine.normalize_code(msg.text or "")
-    if not link_engine.valid_code(code):
-        await msg.answer("That code looks off. It should be 4–40 letters/numbers. Try again or /cancel.")
-        return
-    res = await link.verify_code(code)
-    if not res.ok:
-        await msg.answer(f"Could not verify that code ({html.escape(res.reason or 'unknown')}). Try again or /cancel.")
-        return
-    tgt = db.set_target(msg.from_user.id, code)
+    raw = (msg.text or "").strip()
+    code = None
+    link = ""
+    if link_engine.looks_like_link(raw):
+        # Try to pull the code straight out; otherwise fetch + fall back to a stable id
+        res = await link.extract_from_link(raw)
+        if res.ok and res.code:
+            code = res.code
+        else:
+            # link didn't expose a code (server rotates) — keep the link as-is
+            code = _link_key(raw)
+        link = raw
+    else:
+        code = link_engine.normalize_code(raw)
+        if not link_engine.valid_code(code):
+            await msg.answer(
+                "That doesn't look like a link or a code.\n\n"
+                "Send either:\n"
+                "• your <b>invite link</b> (tiktok.com/d/1/...)\n"
+                "• or your <b>invite code</b> (numbers only, e.g. 672888959)\n\n"
+                "Try again or /cancel.",
+            )
+            return
+        res = await link.verify_code(code)
+        if not res.ok:
+            await msg.answer(f"Could not verify that code ({html.escape(res.reason or 'unknown')}). Try again or /cancel.")
+            return
+    tgt = db.set_target(msg.from_user.id, code, link=link)
     await state.clear()
+    shown = link if link else code
     await msg.answer(
         "<b>STEP 1 done \u2705</b>\n\n"
-        f"Your code: <code>{html.escape(code)}</code>\n"
+        f"Saved: <code>{html.escape(shown)}</code>\n"
         f"Progress: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b> helpers needed\n\n"
         "<b>Now do STEP 2</b>\n"
         "I will DM you a task: open the link, press the action, come back and tap <b>I did it</b>.",
@@ -138,11 +160,20 @@ async def on_code(msg: Message, state: FSMContext) -> None:
     await push_next_to(msg.from_user.id, msg.bot)
 
 
+def _link_key(link: str) -> str:
+    """Stable short key from a link when the promo code isn't exposed in the page."""
+    import hashlib
+    m = re.search(r"/d/1/([A-Za-z0-9_-]{4,40})", link)
+    base = m.group(1) if m else link
+    h = hashlib.sha1(base.encode()).hexdigest()[:12]
+    return f"L{h}"
+
+
 @dp.callback_query(F.data == "howto")
 async def cb_howto(cb: CallbackQuery) -> None:
     await cb.message.edit_text(
         "<b>HOW IT WORKS</b>\n\n"
-        "1\ufe0f\u20e3 <b>Enter my code</b> — send your code once.\n"
+        "1\ufe0f\u20e3 <b>Enter my code</b> — send your link (or code) once.\n"
         "2\ufe0f\u20e3 You get a <b>task</b> in DM: open the link, press the action.\n"
         "3\ufe0f\u20e3 Tap <b>I did it</b>. One click per task.\n"
         "4\ufe0f\u20e3 Help others every day — when your code gets enough helpers it becomes READY.\n\n"
@@ -162,9 +193,10 @@ async def cb_my_status(cb: CallbackQuery) -> None:
         await cb.message.edit_text("You have no target yet. Tap <b>Enter claim code</b>.", reply_markup=kb_after_start())
         await cb.answer()
         return
+    shown = (t["link"] or "").strip() or t["code"]
     lines = [
         "<b>STEP 2 — your progress</b>",
-        f"Your code: <code>{html.escape(t['code'])}</code>",
+        f"Your link: <code>{html.escape(shown)}</code>",
         f"Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>",
         f"Status: <b>{t['status']}</b>",
         f"Time left: <b>{max(0, (t['deadline_at'] - int(time.time())) // 3600)}h</b>",
@@ -198,12 +230,18 @@ async def push_next_to(user_id: int, bot: Bot) -> bool:
 
 async def send_assignment(user_id: int, a: dict) -> None:
     code = a["code"]
+    link = ""
+    with db.conn() as c:
+        row = c.execute("SELECT link FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        if row:
+            link = (row["link"] or "").strip()
+    url = link or link_engine.share_url(code)
     txt = (
         "<b>STEP 2 — HELP SOMEONE</b>\n\n"
-        f"1\ufe0f\u20e3 Open this link:\n{html.escape(link_engine.share_url(code))}\n"
+        f"1\ufe0f\u20e3 Open this link:\n{html.escape(url)}\n"
         f"2\ufe0f\u20e3 Press the action once on the page\n"
         "3\ufe0f\u20e3 Come back and tap <b>\u2705 I did it</b> below\n\n"
-        f"Code to help: <code>{html.escape(code)}</code>\n"
+        f"Code: <code>{html.escape(code)}</code>\n"
         "One click only. No spam."
     )
     try:
