@@ -95,7 +95,8 @@ def tick(force_winner: bool = False) -> dict:
         db.set_state("last_expiry_warn_hour", hour_key)
     out["requeued"] = db.requeue_ready_without_help()
     out["assigned"] = auto_fill()
-    out["auto_done"] = auto_confirm()
+    # auto-confirm is OFF by default: a slot must be a real "I did it" tap.
+    out["auto_done"] = auto_confirm() if db.get_state("auto_confirm", "0") == "1" else []
     out["ready"] = [dict(r) for r in db.queue_ready()]
     out["winners"] = []
     last = int(db.get_state("last_winner_at", "0") or 0)
