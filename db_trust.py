@@ -179,3 +179,139 @@ def user_full(user_id: int) -> dict | None:
             "SELECT COUNT(*) n FROM strikes WHERE user_id=? AND active=1", (user_id,)
         ).fetchone()["n"]
         return {"user": dict(u), "target": dict(t) if t else None, "strikes": int(s)}
+
+
+# ───────────────────────────── expiry intelligence ─────────────────────────────
+
+
+def expiry_of(target) -> int:
+    """Seconds left on a target (negative = past due)."""
+    return int(target["deadline_at"]) - now()
+
+
+def targets_expiring(within_hours: int = 3, limit: int = 50) -> list:
+    """Targets that will expire inside the window and are still not ready."""
+    cut = now() + within_hours * 3600
+    with conn() as c:
+        return c.execute(
+            "SELECT t.*, u.username, u.first_name FROM targets t"
+            " LEFT JOIN users u ON u.user_id=t.user_id"
+            " WHERE t.status='open' AND t.deadline_at <= ? AND t.deadline_at > ?"
+            " ORDER BY t.deadline_at ASC LIMIT ?",
+            (cut, now(), limit),
+        ).fetchall()
+
+
+def expiry_digest() -> dict:
+    """Counts by urgency bucket for the dashboard."""
+    with conn() as c:
+        rows = c.execute(
+            "SELECT status, deadline_at FROM targets WHERE status IN ('open','ready')"
+        ).fetchall()
+    out = {"expired": 0, "under1h": 0, "under6h": 0, "under24h": 0, "later": 0}
+    t = now()
+    for r in rows:
+        left = int(r["deadline_at"]) - t
+        if left <= 0:
+            out["expired"] += 1
+        elif left < 3600:
+            out["under1h"] += 1
+        elif left < 6 * 3600:
+            out["under6h"] += 1
+        elif left < 24 * 3600:
+            out["under24h"] += 1
+        else:
+            out["later"] += 1
+    return out
+
+
+def fmt_left(seconds: int) -> str:
+    """Human 'time left' string."""
+    if seconds <= 0:
+        return "expired"
+    h = seconds // 3600
+    m = (seconds % 3600) // 60
+    if h >= 24:
+        return f"{h // 24}d {h % 24}h"
+    if h:
+        return f"{h}h {m}m"
+    return f"{m}m"
+
+
+def extend_deadline(target_id: int, hours: int = 12) -> int | None:
+    """Give a target more time. Returns the new deadline_at."""
+    with conn() as c:
+        c.execute(
+            "UPDATE targets SET deadline_at = deadline_at + ? WHERE id=?",
+            (hours * 3600, target_id),
+        )
+        r = c.execute("SELECT deadline_at FROM targets WHERE id=?", (target_id,)).fetchone()
+        return int(r["deadline_at"]) if r else None
+
+
+def force_ready(target_id: int) -> bool:
+    """Admin shortcut: fill a target's remaining slots so it enters the draw."""
+    with conn() as c:
+        t = c.execute("SELECT * FROM targets WHERE id=?", (target_id,)).fetchone()
+        if not t:
+            return False
+        c.execute(
+            "UPDATE targets SET slots_filled=slots_needed, status='ready' WHERE id=?",
+            (target_id,),
+        )
+        return True
+
+
+def delete_target(target_id: int) -> bool:
+    with conn() as c:
+        c.execute("DELETE FROM assignments WHERE target_id=?", (target_id,))
+        cur = c.execute("DELETE FROM targets WHERE id=?", (target_id,))
+        return cur.rowcount > 0
+
+
+def promote_admin(user_id: int) -> None:
+    with conn() as c:
+        c.execute("UPDATE users SET is_admin=1 WHERE user_id=?", (user_id,))
+    log_event("promote", user_id, "")
+
+
+def demote_admin(user_id: int) -> None:
+    with conn() as c:
+        c.execute("UPDATE users SET is_admin=0 WHERE user_id=?", (user_id,))
+    log_event("demote", user_id, "")
+
+
+def reset_helps(user_id: int) -> None:
+    with conn() as c:
+        c.execute("UPDATE users SET helps_done=0, helps_today=0 WHERE user_id=?", (user_id,))
+
+
+def target_by_id(target_id: int):
+    with conn() as c:
+        return c.execute("SELECT * FROM targets WHERE id=?", (target_id,)).fetchone()
+
+
+def all_targets(status: str | None = None, limit: int = 50) -> list:
+    with conn() as c:
+        if status:
+            return c.execute(
+                "SELECT t.*, u.username, u.first_name FROM targets t"
+                " LEFT JOIN users u ON u.user_id=t.user_id"
+                " WHERE t.status=? ORDER BY t.deadline_at ASC LIMIT ?",
+                (status, limit),
+            ).fetchall()
+        return c.execute(
+            "SELECT t.*, u.username, u.first_name FROM targets t"
+            " LEFT JOIN users u ON u.user_id=t.user_id"
+            " ORDER BY t.deadline_at ASC LIMIT ?",
+            (limit,),
+        ).fetchall()
+
+
+def helps_by_user(user_id: int, limit: int = 10) -> list:
+    with conn() as c:
+        return c.execute(
+            "SELECT h.created_at, h.code FROM help_log h"
+            " WHERE h.helper_id=? ORDER BY h.id DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
