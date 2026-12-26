@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS targets (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL,
     code        TEXT NOT NULL,
+    link        TEXT NOT NULL DEFAULT '',
     label_code TEXT,
     created_at  INTEGER NOT NULL,
     status      TEXT NOT NULL DEFAULT 'open',      -- open | ready | winner | expired
@@ -120,6 +121,10 @@ def conn():
 def init_db() -> None:
     with conn() as c:
         c.executescript(SCHEMA)
+        # migration: add link column if an older db predates it
+        cols = [r["name"] for r in c.execute("PRAGMA table_info(targets)")]
+        if "link" not in cols:
+            c.execute("ALTER TABLE targets ADD COLUMN link TEXT NOT NULL DEFAULT ''")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -174,21 +179,21 @@ def get_user(user_id: int) -> sqlite3.Row | None:
         return c.execute("SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
 
 
-def set_target(user_id: int, code: str, label_code: str | None = None) -> dict:
-    """Create or update the user's own target (the code they want helped)."""
+def set_target(user_id: int, code: str, label_code: str | None = None, link: str = "") -> dict:
+    """Create or update the user's own target (the code/link they want helped)."""
     with conn() as c:
         cur = c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
         if cur:
             c.execute(
-                "UPDATE targets SET code=?, label_code=? WHERE user_id=?",
-                (code.strip(), label_code, user_id),
+                "UPDATE targets SET code=?, label_code=?, link=? WHERE user_id=?",
+                (code.strip(), label_code, link.strip(), user_id),
             )
             return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
         deadline = now() + CONFIG.deadline_hours * 3600
         c.execute(
-            "INSERT INTO targets(user_id,code,label_code,created_at,deadline_at,slots_needed)"
-            " VALUES(?,?,?,?,?,?)",
-            (user_id, code.strip(), label_code, now(), deadline, CONFIG.slots_per_split),
+            "INSERT INTO targets(user_id,code,label_code,link,created_at,deadline_at,slots_needed)"
+            " VALUES(?,?,?,?,?,?,?)",
+            (user_id, code.strip(), label_code, link.strip(), now(), deadline, CONFIG.slots_per_split),
         )
         return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
 
