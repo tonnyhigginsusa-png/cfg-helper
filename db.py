@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS assignments (
     code        TEXT NOT NULL,
     assigned_at INTEGER NOT NULL,
     status      TEXT NOT NULL DEFAULT 'pending',   -- pending | done | skipped
+    result      TEXT NOT NULL DEFAULT '',          -- success | failed
     done_at     INTEGER NOT NULL DEFAULT 0
 );
 
@@ -66,6 +67,16 @@ CREATE TABLE IF NOT EXISTS help_log (
     code        TEXT NOT NULL,
     source      TEXT NOT NULL DEFAULT 'click',
     created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS accounts (
+    user_id     INTEGER PRIMARY KEY,
+    platform    TEXT NOT NULL DEFAULT 'tt',
+    session     TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL DEFAULT 'unverified',
+    added_at    INTEGER NOT NULL,
+    last_try_at INTEGER NOT NULL DEFAULT 0,
+    last_result TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS campaign (
@@ -129,6 +140,9 @@ def init_db() -> None:
         hcols = [r["name"] for r in c.execute("PRAGMA table_info(help_log)")]
         if "source" not in hcols:
             c.execute("ALTER TABLE help_log ADD COLUMN source TEXT NOT NULL DEFAULT 'auto'")
+        acols = [r["name"] for r in c.execute("PRAGMA table_info(assignments)")]
+        if "result" not in acols:
+            c.execute("ALTER TABLE assignments ADD COLUMN result TEXT NOT NULL DEFAULT ''")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -315,6 +329,54 @@ def complete_assignment(assignment_id: int, source: str = "click") -> dict | Non
             (filled, ",".join(helped), status, a["target_id"]),
         )
         return dict(c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone())
+
+
+def set_account(user_id: int, session: str) -> None:
+    with conn() as c:
+        c.execute(
+            "INSERT INTO accounts(user_id, session, status, added_at) VALUES(?,?,?,?)"
+            " ON CONFLICT(user_id) DO UPDATE SET session=excluded.session,"
+            " status='unverified', added_at=excluded.added_at",
+            (user_id, session.strip(), "unverified", now()),
+        )
+
+
+def get_account(user_id: int):
+    with conn() as c:
+        return c.execute("SELECT * FROM accounts WHERE user_id=?", (user_id,)).fetchone()
+
+
+def set_account_result(user_id: int, result: str) -> None:
+    with conn() as c:
+        c.execute(
+            "UPDATE accounts SET status=?, last_try_at=?, last_result=? WHERE user_id=?",
+            ("ok" if result == "success" else "failed", now(), result, user_id),
+        )
+
+
+def account_rows(limit: int = 50) -> list:
+    with conn() as c:
+        return c.execute(
+            "SELECT a.*, u.username, u.first_name FROM accounts a"
+            " LEFT JOIN users u ON u.user_id=a.user_id ORDER BY a.added_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+
+
+def set_result(assignment_id: int, result: str) -> None:
+    with conn() as c:
+        c.execute("UPDATE assignments SET result=? WHERE id=?", (result, assignment_id))
+
+
+def result_stats() -> dict:
+    with conn() as c:
+        rows = c.execute(
+            "SELECT result, COUNT(*) n FROM assignments WHERE result != '' GROUP BY result"
+        ).fetchall()
+    out = {"success": 0, "failed": 0}
+    for r in rows:
+        out[r["result"]] = int(r["n"])
+    return out
 
 
 def skip_assignment(assignment_id: int) -> None:
