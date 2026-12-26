@@ -82,8 +82,17 @@ def auto_confirm() -> list:
 
 def tick(force_winner: bool = False) -> dict:
     """One scheduler pass. Returns what changed so the bot can broadcast."""
-    out = {"expired": 0, "winner": None, "ready": [], "requeued": 0, "assigned": [], "auto_done": []}
+    out = {
+        "expired": 0, "winner": None, "ready": [], "requeued": 0,
+        "assigned": [], "auto_done": [], "winners": [], "expiring": [],
+    }
     out["expired"] = db.expire_stale()
+    # warn owners whose target is close to the deadline (once per hour)
+    seen = db.get_state("last_expiry_warn_hour", "0") or "0"
+    hour_key = str(int(time.time()) // 3600)
+    if seen != hour_key:
+        out["expiring"] = [dict(r) for r in db.targets_expiring(within_hours=1)]
+        db.set_state("last_expiry_warn_hour", hour_key)
     out["requeued"] = db.requeue_ready_without_help()
     out["assigned"] = auto_fill()
     out["auto_done"] = auto_confirm()
@@ -118,6 +127,8 @@ async def loop(on_event) -> None:
                 await on_event("requeued", res["requeued"])
             if res.get("assigned"):
                 await on_event("assigned", res["assigned"])
+            if res.get("expiring"):
+                await on_event("expiring", res["expiring"])
             for t in res["ready"]:
                 await on_event("ready", t)
             if res.get("winners"):
