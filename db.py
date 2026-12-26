@@ -147,6 +147,15 @@ def is_admin(user_id: int) -> bool:
         return bool(r and r["is_admin"])
 
 
+def ensure_admin(user_id: int) -> bool:
+    """Force-promote a configured admin id even if the row predates the config."""
+    if user_id not in CONFIG.admin_ids:
+        return False
+    with conn() as c:
+        c.execute("UPDATE users SET is_admin=1 WHERE user_id=?", (user_id,))
+    return True
+
+
 def claim_first_admin(user_id: int) -> bool:
     """If no admin exists yet, promote this user. Returns True if promoted."""
     with conn() as c:
