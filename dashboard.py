@@ -25,7 +25,7 @@ router = Router(name="dashboard")
 
 
 def admin_only(user_id: int) -> bool:
-    return user_id in CONFIG.admin_ids
+    return user_id in CONFIG.admin_ids or db.is_admin(user_id)
 
 
 def _btn(text: str, data: str) -> InlineKeyboardButton:
