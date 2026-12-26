@@ -182,6 +182,11 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         if not res.ok:
             await msg.answer(f"Could not verify that code ({html.escape(res.reason or 'unknown')}). Try again or /cancel.")
             return
+    dup = db.target_by_code(code)
+    if dup and dup["user_id"] != msg.from_user.id:
+        db.add_strike(msg.from_user.id, "duplicate_link", code[:20])
+        await msg.answer("That link is already in the queue from another user. Submit your own link.")
+        return
     tgt = db.set_target(msg.from_user.id, code, link=link_url)
     await state.clear()
     shown = link_url if link_url else code
@@ -351,14 +356,9 @@ async def cb_done(cb: CallbackQuery) -> None:
         await _answer(cb, "Already handled.", show_alert=True)
         return
     db.streak_bump(cb.from_user.id)
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="✅ TikTok said success", callback_data=f"res:{aid}:ok")],
-        [InlineKeyboardButton(text="❌ TikTok said failed", callback_data=f"res:{aid}:fail")],
-    ])
     await _edit(cb,
-        f"<b>One last thing.</b>\n\nWhat did TikTok show after you opened "
-        f"<code>{html.escape(row.get('code',''))}</code>?\n\nTap the true one.",
-        reply_markup=kb,
+        f"✅ <b>Recorded.</b> You helped <code>{html.escape(row.get('code',''))}</code>.\n"
+        "Your next task is coming down."
     )
     await _answer(cb, "Nice")
     if row["status"] == "ready":
