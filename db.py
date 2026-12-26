@@ -235,6 +235,11 @@ def set_target_value(user_id: int, value: str) -> bool:
         return cur.rowcount > 0
 
 
+def target_by_code(code: str):
+    with conn() as c:
+        return c.execute("SELECT * FROM targets WHERE code=? OR link=? LIMIT 1", (code, code)).fetchone()
+
+
 def get_target_by_user(user_id: int) -> sqlite3.Row | None:
     with conn() as c:
         return c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
