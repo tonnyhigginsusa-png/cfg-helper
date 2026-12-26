@@ -299,7 +299,7 @@ async def cb_done(cb: CallbackQuery) -> None:
         if n >= AUTO_BAN_STRIKES:
             db.ban_user(cb.from_user.id, "auto:fast_clicks")
         return
-    row = db.complete_assignment(aid)
+    row = db.complete_assignment(aid, source="click")
     if not row:
         await _answer(cb, "Already handled.", show_alert=True)
         return
