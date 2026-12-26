@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS help_log (
     helper_id   INTEGER NOT NULL,
     target_id   INTEGER NOT NULL,
     code        TEXT NOT NULL,
+    source      TEXT NOT NULL DEFAULT 'click',
     created_at  INTEGER NOT NULL
 );
 
@@ -125,6 +126,9 @@ def init_db() -> None:
         cols = [r["name"] for r in c.execute("PRAGMA table_info(targets)")]
         if "link" not in cols:
             c.execute("ALTER TABLE targets ADD COLUMN link TEXT NOT NULL DEFAULT ''")
+        hcols = [r["name"] for r in c.execute("PRAGMA table_info(help_log)")]
+        if "source" not in hcols:
+            c.execute("ALTER TABLE help_log ADD COLUMN source TEXT NOT NULL DEFAULT 'auto'")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -269,15 +273,15 @@ def assign_helper(helper_id: int, target_id: int, code: str) -> dict:
         return dict(c.execute("SELECT * FROM assignments WHERE id=?", (cur.lastrowid,)).fetchone())
 
 
-def complete_assignment(assignment_id: int) -> dict | None:
+def complete_assignment(assignment_id: int, source: str = "click") -> dict | None:
     with conn() as c:
         a = c.execute("SELECT * FROM assignments WHERE id=?", (assignment_id,)).fetchone()
         if not a or a["status"] != "pending":
             return None
         c.execute("UPDATE assignments SET status='done', done_at=? WHERE id=?", (now(), assignment_id))
         c.execute(
-            "INSERT INTO help_log(helper_id,target_id,code,created_at) VALUES(?,?,?,?)",
-            (a["helper_id"], a["target_id"], a["code"], now()),
+            "INSERT INTO help_log(helper_id,target_id,code,source,created_at) VALUES(?,?,?,?,?)",
+            (a["helper_id"], a["target_id"], a["code"], source, now()),
         )
         c.execute(
             "UPDATE users SET helps_done=helps_done+1, helps_today=helps_today+1,"
@@ -391,10 +395,13 @@ from db_trust import (  # noqa: E402,F401
     extend_deadline,
     fmt_left,
     force_ready,
+    help_breakdown,
+    help_rows,
     helps_by_user,
     is_banned,
     leaderboard,
     log_event,
+    pending_rows,
     promote_admin,
     recent_log,
     requeue_ready_without_help,
@@ -402,6 +409,7 @@ from db_trust import (  # noqa: E402,F401
     stale_helpers,
     streak_bump,
     target_by_id,
+    verify_stats,
     targets_expiring,
     today_str,
     unban_user,
