@@ -332,7 +332,7 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
     shown = (t_row["link"] or "").strip() or t_row["code"]
     q_left = int(t_row["deadline_at"]) - now_ts
     s_end = int(t_row["slash_deadline_at"] or 0) if "slash_deadline_at" in t_row.keys() else 0
-    slash_str = _fmt_hms(s_end - now_ts) if s_end > 0 else "<i>not set (tap ⏱ Set Timer)</i>"
+    slash_str = _fmt_hms(s_end - now_ts) if s_end > 0 else "<i>auto-checked live (tap ⏱ if &lt;6h left)</i>"
 
     bar = "\u25b0" * int(t_row["slots_filled"]) + "\u25b1" * max(0, int(t_row["slots_needed"]) - int(t_row["slots_filled"]))
     val = (t_row["value"] or "").strip()
@@ -737,8 +737,40 @@ async def on_value(msg: Message, state: FSMContext) -> None:
 async def cb_set_timer(cb: CallbackQuery, state: FSMContext) -> None:
     lang = _lang(cb.from_user.id)
     await state.set_state(Form.waiting_timer)
-    await _edit(cb, i18n.t(lang, "ask_timer"), reply_markup=kb_cancel(lang, target="menu"))
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⚡ 45m", callback_data="t_preset:45"),
+                InlineKeyboardButton(text="⏱ 2h", callback_data="t_preset:120"),
+                InlineKeyboardButton(text="⏱ 6h", callback_data="t_preset:360"),
+            ],
+            [
+                InlineKeyboardButton(text="⏱ 12h", callback_data="t_preset:720"),
+                InlineKeyboardButton(text="⏱ 24h (New)", callback_data="t_preset:1440"),
+            ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_cancel"), callback_data="menu")],
+        ]
+    )
+    await _edit(cb, i18n.t(lang, "ask_timer") + "\n\n<i>Or tap a quick preset below:</i>", reply_markup=kb)
     await _answer(cb)
+
+
+@dp.callback_query(F.data.startswith("t_preset:"))
+async def cb_quick_timer(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    mins = _cb_int(cb.data, 1)
+    if not mins or mins <= 0:
+        await _answer(cb, "Invalid", True)
+        return
+    secs = mins * 60
+    ok = db.set_target_slash_deadline(cb.from_user.id, int(time.time()) + secs)
+    if not ok:
+        await _answer(cb, "Add your link first!", True)
+        return
+    txt, kb = _status_text(cb.from_user.id, lang)
+    await _edit(cb, f"⏱ Timer saved (<b>{_fmt_hms(secs)}</b>)\n\n{txt}", reply_markup=kb)
+    await _answer(cb, f"Timer set: {_fmt_hms(secs)} ✅")
 
 
 @dp.message(Form.waiting_timer)
@@ -1141,7 +1173,24 @@ async def cb_fail(cb: CallbackQuery) -> None:
     res = db.fail_assignment(aid, reason="cant_help")
     await _edit(cb, i18n.t(lang, "cant_help_recorded"))
     await _answer(cb)
-    if res and res["fail_count"] == 3:
+    # Auto-check live TikTok status immediately if helpers report an error (handles users who never set a timer)
+    tgt = db.target_by_id(a["target_id"])
+    if tgt and tgt["status"] == "open" and (tgt["link"] or "").strip():
+        try:
+            live_chk = await link.extract_from_link(tgt["link"])
+            if not live_chk.ok and live_chk.reason in ("link_inactive", "api_event_unavailable", "api_no_quota", "api_10006", "api_10007"):
+                db.expire_target_by_id(int(tgt["id"]))
+                db.log_event("health_expired", tgt["user_id"], f"fail_check:{tgt['code']} reason:{live_chk.reason}")
+                try:
+                    await cb.bot.send_message(
+                        tgt["user_id"],
+                        f"⚠️ Your TikTok link (<code>{html.escape(tgt['code'])}</code>) appears expired on TikTok. Paste a fresh share link anytime to re-enter!",
+                    )
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    if res and res["fail_count"] >= 2:
         db.log_event("target_flagged", None, f"target:{res['target_id']} fails:{res['fail_count']}")
         for admin in CONFIG.admin_ids:
             try:
@@ -2300,25 +2349,26 @@ async def on_error(event) -> bool:
 
 
 async def health_sweep_loop(bot: Bot) -> None:
-    """Periodically re-check open links via TikTok share/page and expire dead ones."""
+    """Periodically re-check open links via TikTok share/page and expire dead ones automatically."""
+    cursor = 0
     while True:
-        await asyncio.sleep(1800)
+        await asyncio.sleep(600)
         try:
             with db.conn() as c:
                 rows = c.execute(
                     "SELECT id, user_id, code, link FROM targets"
-                    " WHERE status='open' AND link != '' ORDER BY created_at ASC LIMIT 2"
+                    " WHERE status='open' AND link != '' ORDER BY id ASC"
                 ).fetchall()
-            for r in rows:
+            if not rows:
+                continue
+            batch = rows[cursor:cursor + 8]
+            if len(batch) < 8 and cursor > 0:
+                batch = batch + rows[:max(0, 8 - len(batch))]
+            cursor = (cursor + len(batch)) % max(1, len(rows))
+            for r in batch:
                 res = await link.extract_from_link(r["link"])
-                if not res.ok and res.reason in ("link_inactive", "api_event_unavailable", "api_no_quota"):
-                    ts = db.now()
-                    with db.conn() as c:
-                        c.execute("UPDATE targets SET status='expired' WHERE id=?", (r["id"],))
-                        c.execute(
-                            "UPDATE assignments SET status='expired', done_at=? WHERE target_id=? AND status='pending'",
-                            (ts, r["id"]),
-                        )
+                if not res.ok and res.reason in ("link_inactive", "api_event_unavailable", "api_no_quota", "api_10006", "api_10007"):
+                    db.expire_target_by_id(int(r["id"]))
                     db.log_event("health_expired", r["user_id"], f"code:{r['code']} reason:{res.reason}")
                     try:
                         await bot.send_message(
@@ -2327,7 +2377,7 @@ async def health_sweep_loop(bot: Bot) -> None:
                         )
                     except Exception:
                         pass
-                await asyncio.sleep(2)
+                await asyncio.sleep(1.5)
         except Exception:
             log.exception("health_sweep_loop failed")
 

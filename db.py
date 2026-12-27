@@ -493,14 +493,18 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             f" AND {load_expr} < {cap_expr}"
             " AND t.user_id != ? AND t.code != ?"
         )
+        eff_dl = (
+            "(CASE WHEN t.slash_deadline_at > 0 AND t.slash_deadline_at < t.deadline_at"
+            " THEN t.slash_deadline_at ELSE t.deadline_at END)"
+        )
         tail = (
             " ORDER BY (CASE WHEN COALESCE(owner_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
             " owner_prio DESC,"
             " owner_bonus DESC,"
             " (CASE WHEN COALESCE(t.need_type,'any')='any' THEN 0 ELSE 1 END) ASC,"
-            " (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
+            f" (CASE WHEN {eff_dl} <= ? THEN 0 ELSE 1 END) ASC,"
             " (CAST(load AS REAL)/t.slots_needed) ASC,"
-            " t.deadline_at ASC, t.id ASC LIMIT 1"
+            f" {eff_dl} ASC, t.id ASC LIMIT 1"
         )
         params: list = [ts, ts, ts, ts, exclude_user, *blocked_ids, exclude_user, exclude_code or ""]
         if blocked_ids:
@@ -761,12 +765,24 @@ def member_level(u: dict | sqlite3.Row | None) -> tuple[str, str]:
     return "🌱 Starter", "3 helps → ⚡ Helper"
 
 
+def expire_target_by_id(target_id: int) -> None:
+    """Immediately expire an open target and close its pending assignments."""
+    ts = now()
+    with conn() as c:
+        c.execute("UPDATE targets SET status='expired' WHERE id=? AND status='open'", (target_id,))
+        c.execute(
+            "UPDATE assignments SET status='expired', done_at=? WHERE target_id=? AND status='pending'",
+            (ts, target_id),
+        )
+
+
 def expire_stale() -> int:
     ts = now()
     with conn() as c:
         rows = c.execute(
-            "SELECT id FROM targets WHERE status='open' AND deadline_at < ?",
-            (ts,),
+            "SELECT id FROM targets WHERE status='open'"
+            " AND (deadline_at < ? OR (slash_deadline_at > 0 AND slash_deadline_at < ?))",
+            (ts, ts),
         ).fetchall()
         if not rows:
             return 0

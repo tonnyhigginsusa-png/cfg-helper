@@ -78,13 +78,14 @@ def run_cycle(force: bool = False) -> dict:
                 ("ai_action", None, msg, ts),
             )
 
-        # 2. Auto-expire open targets with >= 3 distinct helper fail reports in 24h
+        # 2. Auto-expire open targets with >= 2 distinct helper fail reports in 24h
         if autopilot:
             dead_rows = c.execute(
                 "SELECT t.id, t.user_id, t.code, COUNT(DISTINCT a.helper_id) AS fails"
                 " FROM targets t JOIN assignments a ON a.target_id=t.id"
                 " WHERE t.status='open' AND a.status='failed' AND a.done_at >= ?"
-                " GROUP BY t.id HAVING fails >= 3",
+                " AND a.result='cant_help'"
+                " GROUP BY t.id HAVING fails >= 2",
                 (ts - 86400,),
             ).fetchall()
             for r in dead_rows:
