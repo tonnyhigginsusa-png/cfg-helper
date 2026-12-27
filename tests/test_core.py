@@ -548,6 +548,35 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual(db.expire_stale(), 1)
         self.assertEqual(db.target_by_id(t_b["id"])["status"], "expired")
 
+    def test_admin_link_replace_and_4h_alive_checkin(self) -> None:
+        # Admin can immediately replace their own link anytime just by sending a new URL
+        db.register_user(100, "owner", "Owner")
+        a1 = db.set_target(100, "ADM_CODE", link="https://www.tiktok.com/d/1/old_round/")
+        with db.conn() as c:
+            c.execute("UPDATE targets SET slots_filled=2 WHERE id=?", (a1["id"],))
+        a2 = db.set_target(100, "ADM_CODE", link="https://www.tiktok.com/d/1/new_round/")
+        self.assertEqual(a2["slots_filled"], 0)
+        self.assertEqual(a2["link"], "https://www.tiktok.com/d/1/new_round/")
+
+        # Ready normal user pasting a new link starts a fresh round automatically
+        db.register_user(201, "bob", "Bob")
+        b1 = db.set_target(201, "BOB_CODE", link="https://www.tiktok.com/d/1/bob1/")
+        db.force_ready(b1["id"])
+        b2 = db.set_target(201, "BOB_CODE", link="https://www.tiktok.com/d/1/bob2/")
+        self.assertEqual(b2["status"], "open")
+        self.assertEqual(b2["slots_filled"], 0)
+
+        # 4h alive check-in triggers once after 4h and does not re-trigger immediately
+        with db.conn() as c:
+            c.execute(
+                "UPDATE targets SET created_at=?, last_ping_at=? WHERE id=?",
+                (db.now() - 5 * 3600, db.now() - 5 * 3600, b2["id"]),
+            )
+        due = db.targets_needing_alive_check(age_hours=4)
+        self.assertEqual([d["id"] for d in due], [b2["id"]])
+        self.assertEqual(db.targets_needing_alive_check(age_hours=4), [])
+        self.assertTrue(db.confirm_link_alive(201, b2["id"]))
+
 
 if __name__ == "__main__":
     unittest.main()
