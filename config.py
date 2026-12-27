@@ -37,7 +37,10 @@ class Config:
     deadline_hours: int = 20
     invite_cooldown_seconds: int = 45
     max_helpers_per_target: int = 60
-    slots_per_split: int = 3
+    slots_per_split: int = 8
+    daily_slash_limit: int = 2
+    tracker_port: int = 8088
+    tracker_base_url: str = ""
 
     # ── neutral endpoint config (decoded from opaque env vars) ──
     web_base: str = ""
@@ -48,6 +51,7 @@ class Config:
     q_page_val: str = ""
     deeplink_scheme: str = ""
     deeplink_host: str = ""
+    api_share_page: str = ""
     tt_timeout: float = 20.0
 
 
@@ -65,6 +69,7 @@ def load_config() -> Config:
     pv = _b64(os.environ.get("X_PAGE_V", ""))
     scheme = _b64(os.environ.get("X_SCHEME", ""))
     dhost = _b64(os.environ.get("X_DHOST", ""))
+    api_share = _b64(os.environ.get("X_API_SHARE", ""))
 
     return Config(
         bot_token=token,
@@ -73,7 +78,10 @@ def load_config() -> Config:
         deadline_hours=int(os.environ.get("DEADLINE_HOURS", "20")),
         invite_cooldown_seconds=int(os.environ.get("INVITE_COOLDOWN_SECONDS", "45")),
         max_helpers_per_target=int(os.environ.get("MAX_HELPERS_PER_TARGET", "60")),
-        slots_per_split=int(os.environ.get("SLOTS_PER_SPLIT", "3")),
+        slots_per_split=int(os.environ.get("SLOTS_PER_SPLIT", "8")),
+        daily_slash_limit=int(os.environ.get("DAILY_SLASH_LIMIT", "2")),
+        tracker_port=int(os.environ.get("TRACKER_PORT", "8088")),
+        tracker_base_url=os.environ.get("TRACKER_BASE_URL", "").strip().rstrip("/"),
         web_base=web_base,
         path_landing=landing,
         q_mode_key=qk,
@@ -82,6 +90,7 @@ def load_config() -> Config:
         q_page_val=pv,
         deeplink_scheme=scheme,
         deeplink_host=dhost,
+        api_share_page=api_share,
         tt_timeout=float(os.environ.get("TT_TIMEOUT", "20")),
     )
 
