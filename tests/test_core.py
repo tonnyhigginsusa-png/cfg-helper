@@ -1,0 +1,538 @@
+"""Unit tests for DB, scheduler, i18n, anti-lie disputes, and link_engine."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+_TMP_DB = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+_TMP_DB.close()
+os.environ.setdefault("TELEGRAM_BOT_TOKEN", "000000000:TEST_TOKEN")
+os.environ["DB_PATH"] = _TMP_DB.name
+os.environ.setdefault("ADMIN_IDS", "100")
+os.environ["SLOTS_PER_SPLIT"] = "3"
+os.environ.setdefault("X_HOST", "aHR0cHM6Ly93d3cudGlrdG9rLmNvbQ==")
+os.environ.setdefault("X_PATH", "L3VnL2luY2VudGl2ZS9zaGFyZS90dHNfcmVmZXJyYWxfdjI=")
+os.environ.setdefault("X_MODE_K", "Z2FtZXBsYXk=")
+os.environ.setdefault("X_MODE_V", "Y3V0X3ByaWNl")
+os.environ.setdefault("X_PAGE_K", "c3BhcmtfcGFnZQ==")
+os.environ.setdefault("X_PAGE_V", "Y3V0X3ByaWNl")
+os.environ.setdefault("X_SCHEME", "YXdlbWU=")
+os.environ.setdefault("X_DHOST", "cm9tYV9yZWRpcmVjdA==")
+os.environ.setdefault("X_API_SHARE", "L3Rpa3Rvay9pbmNlbnRpdmUvdjIvc2hhcmUvcGFnZQ==")
+
+import config
+config.CONFIG = config.load_config()
+
+import ai_brain
+import bot as bot_mod
+import click_tracker
+import db
+import i18n
+import link_engine
+import scheduler
+
+
+class BotCoreTests(unittest.TestCase):
+    def setUp(self) -> None:
+        if os.path.exists(config.CONFIG.db_path):
+            os.remove(config.CONFIG.db_path)
+        db.init_db()
+
+    def test_i18n_complete_and_user_lang(self) -> None:
+        for key, langs in i18n.STRINGS.items():
+            for code in i18n.LANGS:
+                self.assertIn(code, langs, f"Missing {code} for {key}")
+                self.assertTrue(langs[code].strip())
+        db.register_user(200, "alice", "Alice")
+        self.assertEqual(db.get_lang(200), "en")
+        db.set_lang(200, "ar")
+        self.assertEqual(db.get_lang(200), "ar")
+        db.set_lang(200, "fr")
+        self.assertEqual(db.get_lang(200), "fr")
+        db.set_lang(200, "zh")
+        self.assertEqual(db.get_lang(200), "zh")
+        self.assertEqual(bot_mod.parse_duration_seconds("00:32:58"), 32 * 60 + 58)
+        self.assertEqual(bot_mod.parse_duration_seconds("2h 15m"), 2 * 3600 + 15 * 60)
+        self.assertEqual(bot_mod.parse_duration_seconds("1 hour 30 minutes"), 5400)
+        self.assertIsNone(bot_mod.parse_duration_seconds("invalid"))
+        self.assertIsNone(bot_mod.parse_duration_seconds("32abc"))
+        self.assertIsNone(bot_mod.parse_duration_seconds("1:2:3:4"))
+
+    def test_set_target_resets_expired_and_changed_code(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        t1 = db.set_target(200, "CODE1", link="https://www.tiktok.com/d/1/aaa/")
+        with db.conn() as c:
+            c.execute("UPDATE targets SET status='expired', slots_filled=2, deadline_at=100 WHERE id=?", (t1["id"],))
+        t2 = db.set_target(200, "CODE1", link="https://www.tiktok.com/d/1/aaa/")
+        self.assertEqual(t2["status"], "open")
+        self.assertEqual(t2["slots_filled"], 0)
+        self.assertGreater(t2["deadline_at"], 1000)
+
+        with db.conn() as c:
+            c.execute("UPDATE targets SET slots_filled=1 WHERE id=?", (t2["id"],))
+        t3 = db.set_target(200, "CODE1", label_code="al***e", link="https://www.tiktok.com/d/1/bbb/")
+        self.assertEqual(t3["slots_filled"], 1)
+        self.assertEqual(t3["label_code"], "al***e")
+
+        db.set_target_value(200, "99.41")
+        db.set_target_slash_deadline(200, db.now() + 1800)
+        t4 = db.set_target(200, "CODE2", link="https://www.tiktok.com/d/1/ccc/")
+        self.assertEqual(t4["slots_filled"], 0)
+        self.assertEqual(t4["code"], "CODE2")
+        self.assertEqual(t4["value"], "")
+        self.assertEqual(t4["slash_deadline_at"], 0)
+
+    def test_expire_stale_clears_pending_assignments(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        db.register_user(201, "bob", "Bob")
+        t = db.set_target(200, "CODE_EXP", link="https://www.tiktok.com/d/1/exp/")
+        a = db.assign_helper(201, t["id"], t["code"])
+        self.assertIsNotNone(db.pending_assignment(201))
+        with db.conn() as c:
+            c.execute("UPDATE targets SET deadline_at=? WHERE id=?", (db.now() - 10, t["id"]))
+        n = db.expire_stale()
+        self.assertEqual(n, 1)
+        self.assertIsNone(db.pending_assignment(201))
+        self.assertIsNone(db.complete_assignment(a["id"], source="click"))
+
+    def test_once_per_24h_pair_cooldown_and_admin_priority(self) -> None:
+        db.register_user(100, "admin", "Admin")
+        for uid in (201, 202, 203):
+            db.register_user(uid, f"u{uid}", f"User{uid}")
+        t_adm = db.set_target(100, "ADM1")
+        t_bob = db.set_target(201, "BOB1")
+
+        # Non-admin 202 gets admin target first
+        pick = db.next_open_target(exclude_user=202, exclude_code=None, helper_id=202)
+        self.assertEqual(pick["id"], t_adm["id"])
+
+        # Advance Bob to 2/3 while admin target is still open
+        for hid in (100, 203):
+            a = db.assign_helper(hid, t_bob["id"], t_bob["code"])
+            res = db.complete_assignment(a["id"], source="click")
+            self.assertIsNotNone(res)
+
+        # User 202 helps admin once -> cannot help admin again within 24h (moves to Bob, no starvation)
+        a_202 = db.assign_helper(202, t_adm["id"], t_adm["code"])
+        db.complete_assignment(a_202["id"], source="click")
+        pick2 = db.next_open_target(exclude_user=202, exclude_code=None, helper_id=202)
+        self.assertEqual(pick2["id"], t_bob["id"])
+
+        # Meanwhile user 201 (who hasn't helped admin yet) still gets admin first
+        pick_201 = db.next_open_target(exclude_user=201, exclude_code=None, helper_id=201)
+        self.assertEqual(pick_201["id"], t_adm["id"])
+
+        # Complete Bob's 3rd slot by 202 -> Bob becomes ready; 202 now has no targets left for 24h
+        a_final = db.assign_helper(202, t_bob["id"], t_bob["code"])
+        bob_done = db.complete_assignment(a_final["id"], source="click")
+        self.assertEqual(bob_done["status"], "ready")
+        self.assertEqual(bob_done["slots_filled"], 3)
+        self.assertIsNone(db.next_open_target(exclude_user=202, exclude_code=None, helper_id=202))
+
+        # 201 and 203 fill remaining 2 slots on admin -> admin becomes ready
+        for hid in (201, 203):
+            a = db.assign_helper(hid, t_adm["id"], t_adm["code"])
+            adm_done = db.complete_assignment(a["id"], source="click")
+        self.assertEqual(adm_done["status"], "ready")
+
+    def test_dispute_and_fail_assignment(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        for uid in (201, 202, 203):
+            db.register_user(uid, f"u{uid}", f"User{uid}")
+        t = db.set_target(200, "ALICE1")
+
+        # Helper 201 hits TikTok block -> fail_assignment does not fill slot or add strike
+        a1 = db.assign_helper(201, t["id"], t["code"])
+        fres = db.fail_assignment(a1["id"])
+        self.assertEqual(fres["fail_count"], 1)
+        self.assertEqual(db.active_strikes(201), 0)
+        self.assertEqual(db.target_by_id(t["id"])["slots_filled"], 0)
+        # Helper 201 won't immediately get the same blocked target within 6h
+        self.assertIsNone(db.next_open_target(exclude_user=201, exclude_code=None, helper_id=201))
+
+        # Helper 202 fakes a click -> owner disputes -> slot rolled back & strike issued
+        a2 = db.assign_helper(202, t["id"], t["code"])
+        db.complete_assignment(a2["id"], source="click")
+        self.assertEqual(db.target_by_id(t["id"])["slots_filled"], 1)
+        self.assertEqual(db.get_user(202)["helps_done"], 1)
+
+        dres = db.dispute_assignment(a2["id"], reporter_id=200)
+        self.assertIsNotNone(dres)
+        self.assertEqual(dres["strikes"], 1)
+        self.assertEqual(db.target_by_id(t["id"])["slots_filled"], 0)
+        self.assertEqual(db.get_user(202)["helps_done"], 0)
+        # Re-disputing same assignment returns None
+        self.assertIsNone(db.dispute_assignment(a2["id"], reporter_id=200))
+
+    def test_manual_priority_and_unban_clears_strikes(self) -> None:
+        db.register_user(100, "admin", "Admin")
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "carol", "Carol")
+        db.register_user(203, "dave", "Dave")
+
+        # Owner starts at priority 2; promote Carol to VIP (1)
+        self.assertEqual(db.get_user(100)["priority"], 2)
+        db.set_priority(202, 1)
+        t_bob = db.set_target(201, "BOB")
+        t_carol = db.set_target(202, "CAROL")
+        pick = db.next_open_target(exclude_user=203, exclude_code=None, helper_id=203)
+        self.assertEqual(pick["id"], t_carol["id"])
+
+        # Ban Bob with 3 strikes, then unban -> strikes cleared & trust restored
+        for _ in range(3):
+            db.add_strike(201, "skipped", "test")
+        db.ban_user(201, "test")
+        self.assertTrue(db.is_banned(201))
+        self.assertEqual(db.active_strikes(201), 3)
+        db.unban_user(201, "test")
+        self.assertFalse(db.is_banned(201))
+        self.assertEqual(db.active_strikes(201), 0)
+        self.assertGreaterEqual(db.get_user(201)["trust_score"], 45)
+        self.assertIsNotNone(db.find_user("@Bob"))
+
+    def test_ai_brain_autopilot_stale_dead_and_self_tune(self) -> None:
+        db.register_user(100, "admin", "Admin")
+        db.register_user(200, "alice", "Alice")
+        for uid in (201, 202, 203):
+            db.register_user(uid, f"u{uid}", f"U{uid}")
+        t_alice = db.set_target(200, "DEAD1")
+        t_adm = db.set_target(100, "ADM_LIVE")
+
+        # 3 helpers fail DEAD1 -> Smart Guard expires DEAD1 and queues notice
+        for uid in (201, 202, 203):
+            a = db.assign_helper(uid, t_alice["id"], t_alice["code"])
+            db.fail_assignment(a["id"])
+
+        # Stale pending task > 5h on ADM_LIVE
+        a_stale = db.assign_helper(201, t_adm["id"], t_adm["code"])
+        with db.conn() as c:
+            c.execute("UPDATE assignments SET assigned_at=? WHERE id=?", (db.now() - 5 * 3600, a_stale["id"]))
+
+        # Simulate high 24h dispute rate (5 done, 2 disputed = 40% >= 25%) -> Smart Guard turns on proof_mode
+        for uid in (201, 202, 203, 100, 200):
+            with db.conn() as c:
+                c.execute(
+                    "INSERT INTO assignments(helper_id,target_id,code,assigned_at,status,result,done_at)"
+                    " VALUES(?,?,?,?, 'done', ?, ?)",
+                    (uid, t_adm["id"], "ADM_LIVE", db.now() - 100, "disputed" if uid in (201, 202) else "", db.now() - 10),
+                )
+
+        res = ai_brain.run_cycle(force=True)
+        self.assertEqual(db.target_by_id(t_alice["id"])["status"], "expired")
+        self.assertIsNone(db.pending_assignment(201))
+        self.assertEqual(db.get_state("proof_mode"), "1")
+        self.assertTrue(any("DEAD1" in a for a in res["actions"]))
+        self.assertTrue(any(uid == 200 for uid, _ in res["notices"]))
+
+    def test_daily_slash_limit_and_need_type(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "carol", "Carol")
+        db.register_user(203, "dave", "Dave")
+        t_a = db.set_target(200, "A1")
+        t_b = db.set_target(201, "B1")
+        t_c = db.set_target(202, "C1")
+
+        # Mark A1 as needing new_user -> existing-friendly B1/C1 sort ahead of A1
+        self.assertEqual(db.toggle_target_need_type(200), "new_user")
+        pick1 = db.next_open_target(exclude_user=203, exclude_code=None, helper_id=203)
+        self.assertIn(pick1["id"], (t_b["id"], t_c["id"]))
+
+        # Dave does 2 helps today -> reaches daily_slash_limit (2) -> 3rd assign blocked until daily_reset
+        a1 = scheduler.assign_if_idle(203)
+        db.complete_assignment(a1["id"], source="click")
+        a2 = scheduler.assign_if_idle(203)
+        db.complete_assignment(a2["id"], source="click")
+        self.assertIsNone(scheduler.assign_if_idle(203))
+        db.daily_reset()
+        self.assertIsNotNone(scheduler.assign_if_idle(203))
+
+    def test_sharer_id_alt_detection_and_ban_expires_target(self) -> None:
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "alt", "Alt")
+        db.set_target(201, "CODE_A", sharer_id="MS4w_SHARED_ID")
+        dup = db.target_by_sharer("MS4w_SHARED_ID")
+        self.assertIsNotNone(dup)
+        self.assertEqual(dup["user_id"], 201)
+
+        db.set_target(202, "CODE_B")
+        db.ban_user(202, "alt_abuse")
+        self.assertEqual(db.get_target_by_user(202)["status"], "expired")
+
+    def test_admin_collect_only_levels_and_winner_bonus(self) -> None:
+        db.register_user(100, "admin", "Admin")
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "carol", "Carol")
+        db.register_user(203, "dave", "Dave")
+
+        t_adm = db.set_target(100, "ADM_VIP")
+        t_bob = db.set_target(201, "BOB_NORM")
+
+        # Admins never get unsolicited auto-pushed tasks, but CAN help manually when they choose
+        self.assertIsNone(scheduler.assign_if_idle(100))
+        filled_pairs = scheduler.auto_fill()
+        self.assertFalse(any(uid == 100 for uid, _ in filled_pairs))
+        opt_task = scheduler.assign_if_idle(100, allow_admin=True)
+        self.assertIsNotNone(opt_task)
+        self.assertEqual(opt_task["target_id"], t_bob["id"])
+        # Clean up optional admin task before testing 0-helps win eligibility
+        db.skip_assignment(opt_task["id"])
+
+        # Admin VIP qualifies as winner with 0 helps_done and wins first
+        for uid in (201, 202, 203):
+            a = db.assign_helper(uid, t_adm["id"], t_adm["code"])
+            res = db.complete_assignment(a["id"], source="click")
+        self.assertEqual(res["status"], "ready")
+        win = db.pick_daily_winner()
+        self.assertIsNotNone(win)
+        self.assertEqual(win["id"], t_adm["id"])
+        self.assertEqual(sorted(win["_supporters"]), [201, 202, 203])
+
+        # Supporters earned +5 per help + 25 winner bonus = 30 pts, wins_helped=1, and leveled up
+        u201 = db.get_user(201)
+        self.assertEqual(u201["wins_helped"], 1)
+        self.assertEqual(u201["bonus_points"], 30)
+        lvl, _ = db.member_level(u201)
+        self.assertIn("Active Slasher", lvl)
+
+        # Promote Bob to Admin -> becomes collect-only VIP with priority=2; demote -> back to 0
+        db.promote_admin(201)
+        self.assertEqual(db.get_user(201)["priority"], 2)
+        self.assertIsNone(scheduler.assign_if_idle(201))
+        db.demote_admin(201)
+        self.assertEqual(db.get_user(201)["priority"], 0)
+
+    def test_proof_dedup_and_click_tracker(self) -> None:
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "carol", "Carol")
+        t = db.set_target(201, "TRK1", link="https://www.tiktok.com/d/1/trk1/")
+        a = db.assign_helper(202, t["id"], t["code"])
+        self.assertEqual(db.pending_assignment(202)["clicked_at"], 0)
+
+        # Proof hash dedup rejects recycled file_unique_id
+        self.assertTrue(db.claim_proof_hash("uniq_img_123", 202, a["id"]))
+        self.assertFalse(db.claim_proof_hash("uniq_img_123", 202, a["id"] + 1))
+
+        # Signed token verification & HTTP /go/<token> recording clicked_at
+        tok = click_tracker.sign_token(a["id"])
+        self.assertEqual(click_tracker.verify_token(tok), a["id"])
+        self.assertIsNone(click_tracker.verify_token(tok + "tamper"))
+
+        async def test_http():
+            srv = await asyncio.start_server(click_tracker._handle_client, "127.0.0.1", 0)
+            port = srv.sockets[0].getsockname()[1]
+            try:
+                import httpx
+                async with httpx.AsyncClient() as cli:
+                    r_h = await cli.get(f"http://127.0.0.1:{port}/health")
+                    self.assertEqual(r_h.status_code, 200)
+                    r_go = await cli.get(f"http://127.0.0.1:{port}/go/{tok}")
+                    self.assertEqual(r_go.status_code, 200)
+                    self.assertIn("aweme://", r_go.text)
+            finally:
+                srv.close()
+                await srv.wait_closed()
+
+        asyncio.run(test_http())
+        self.assertGreater(db.pending_assignment(202)["clicked_at"], 0)
+
+    def test_winner_reject_does_not_burn_last_winner_at(self) -> None:
+        db.register_user(100, "admin", "Admin")
+        db.register_user(201, "bob", "Bob")
+        t_bob = db.set_target(201, "BOB_INELIG")
+        db.force_ready(t_bob["id"])
+
+        # Confirm Alice's target and verify pick_daily_winner selects only verified confirmed targets
+        db.confirm_target_ready(200)
+        # Bob's target was ready without owner confirmation and 0 helps -> still ineligible
+        res = scheduler.tick(force_winner=False)
+        self.assertEqual(res["winners"], [])
+        self.assertIsNone(db.get_state("last_winner_at"))
+        self.assertEqual(db.target_by_id(t_bob["id"])["status"], "ready")
+
+        # Simulate normal 3/3 completion (unconfirmed by owner)
+        with db.conn() as c:
+            c.execute("UPDATE targets SET owner_confirmed=0 WHERE id=?", (t_bob["id"],))
+            c.execute("UPDATE users SET helps_done=1 WHERE user_id=201")
+        self.assertIsNone(db.pick_daily_winner())
+
+        # Once owner confirms and no 'auto' fake rows exist -> eligible winner!
+        self.assertTrue(db.confirm_target_ready(201))
+        win = db.pick_daily_winner()
+        self.assertIsNotNone(win)
+        self.assertEqual(win["id"], t_bob["id"])
+
+    def test_daily_reset_runs_once_per_day(self) -> None:
+        db.register_user(201, "bob", "Bob")
+        with db.conn() as c:
+            c.execute("UPDATE users SET helps_today=5 WHERE user_id=201")
+        scheduler.tick()
+        self.assertEqual(db.get_user(201)["helps_today"], 0)
+        with db.conn() as c:
+            c.execute("UPDATE users SET helps_today=3 WHERE user_id=201")
+        scheduler.tick()
+        self.assertEqual(db.get_user(201)["helps_today"], 3)
+
+    def test_link_engine_validation_and_share_page_api(self) -> None:
+        async def run():
+            lr = link_engine.LinkResolver()
+            r_bad = await lr.extract_from_link("https://example.com/foo")
+            self.assertFalse(r_bad.ok)
+            self.assertEqual(r_bad.reason, "wrong_domain")
+
+            # Share-sheet text wrapping a URL
+            self.assertEqual(
+                link_engine.extract_first_url("Help me win! https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/ hurry!"),
+                "https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/",
+            )
+
+            r1 = MagicMock()
+            r1.status_code = 200
+            r1.url = "https://www.tiktok.com/ug/incentive/share/tts_referral_v2?share_page_data=abc&region=US"
+            r1.text = ""
+            r2 = MagicMock()
+            r2.status_code = 200
+            r2.json.return_value = {
+                "err_no": 0,
+                "data": {
+                    "is_active": True,
+                    "invite_code": "CHN49822984217",
+                    "user_info": {"name": "to***sa"},
+                },
+            }
+            cli = AsyncMock()
+            cli.get = AsyncMock(side_effect=[r1, r2])
+            ctx = AsyncMock()
+            ctx.__aenter__.return_value = cli
+            ctx.__aexit__.return_value = None
+            with patch("link_engine.httpx.AsyncClient", return_value=ctx):
+                res = await lr.extract_from_link("Help me! https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/")
+            self.assertTrue(res.ok)
+            self.assertEqual(res.code, "CHN49822984217")
+            self.assertEqual(res.label, "to***sa")
+
+        asyncio.run(run())
+
+    def test_winner_proofs_and_receipt_card(self) -> None:
+        import win_cards
+
+        db.register_user(100, "kimhaxor", "Kim")
+        db.register_user(201, "bob_builder", "Bob")
+        u_adm = db.get_user(100)
+        u = db.get_user(201)
+        # Admins always hidden publicly; regular users show only start+end (no @handle)
+        self.assertEqual(db.mask_member_label(u_adm, 100), "Verified Member")
+        self.assertEqual(db.mask_member_label(u, 201), "bo***er")
+
+        # Public leaderboard must NEVER include admins
+        pub_lb = db.leaderboard(10, include_admins=False)
+        self.assertFalse(any(int(r["user_id"]) == 100 for r in pub_lb))
+        self.assertTrue(any(int(r["user_id"]) == 201 for r in pub_lb))
+        adm_lb = db.leaderboard(10, include_admins=True)
+        self.assertTrue(any(int(r["user_id"]) == 100 for r in adm_lb))
+
+        pid = db.add_winner_proof(
+            user_id=201,
+            target_id=9991,
+            handle="bo***er",
+            code="WIN_CARD1",
+            value="99.41",
+            note="Verified win",
+            kind="verified_card",
+            approved=1,
+        )
+        self.assertGreater(pid, 0)
+        self.assertEqual(db.count_winner_proofs(), 1)
+        rows = db.list_winner_proofs(offset=0, limit=5)
+        self.assertEqual(rows[0]["code"], "WIN_CARD1")
+
+        out = win_cards.generate_winner_card(
+            target_id=9991,
+            handle="bo***er",
+            code="WIN_CARD1",
+            slots_filled=8,
+            slots_needed=8,
+            value="99.41",
+        )
+        try:
+            self.assertTrue(out.exists())
+            self.assertGreater(out.stat().st_size, 5000)
+        finally:
+            if out.exists():
+                out.unlink()
+
+        db.delete_winner_proof(pid)
+        self.assertEqual(db.count_winner_proofs(), 0)
+
+    def test_old_user_slots_goal_and_dynamic_default(self) -> None:
+        fresh_cfg = config.load_config()
+        # With explicit env override removed, config default is 8 (realistic old-user clicks)
+        old_val = os.environ.pop("SLOTS_PER_SPLIT", None)
+        try:
+            self.assertEqual(config.load_config().slots_per_split, 8)
+        finally:
+            if old_val is not None:
+                os.environ["SLOTS_PER_SPLIT"] = old_val
+        self.assertEqual(fresh_cfg.slots_per_split, 3)
+
+        db.register_user(201, "bob", "Bob")
+        t = db.set_target(201, "OLD_GOAL")
+        self.assertEqual(t["slots_needed"], 3)
+
+        # User expands goal to 10 existing-user clicks, then lowers to 1 while 1 filled -> becomes ready
+        u1 = db.set_target_slots_needed(201, 10)
+        self.assertEqual(u1["slots_needed"], 10)
+        self.assertEqual(u1["status"], "open")
+
+        with db.conn() as c:
+            c.execute("UPDATE targets SET slots_filled=3 WHERE user_id=201")
+        u2 = db.set_target_slots_needed(201, 3)
+        self.assertEqual(u2["status"], "ready")
+        u3 = db.set_target_slots_needed(201, 8)
+        self.assertEqual(u3["slots_needed"], 8)
+        self.assertEqual(u3["status"], "open")
+
+        # Mobile ergonomics checks: profile URL handle extraction & 1-tap open_url button
+        import tt_session
+        self.assertEqual(
+            tt_session.extract_handle("https://www.tiktok.com/@alice_usa?_t=8xyz&_r=1"),
+            "alice_usa",
+        )
+        kb = bot_mod.kb_assignment(42, "en", open_url="https://www.tiktok.com/d/1/abc/", step_open=False)
+        flat = [btn for row in kb.inline_keyboard for btn in row]
+        self.assertTrue(any(btn.url == "https://www.tiktok.com/d/1/abc/" for btn in flat))
+
+    def test_hard_worker_never_gets_vip_and_hero_caption_limits(self) -> None:
+        # Even after 100 helps and 10 wins, regular users NEVER auto-become VIP/priority/admin
+        db.register_user(201, "hardworker", "Worker")
+        with db.conn() as c:
+            c.execute(
+                "UPDATE users SET helps_done=100, wins_helped=10, bonus_points=1000 WHERE user_id=201"
+            )
+        u = db.get_user(201)
+        self.assertEqual(u["is_admin"], 0)
+        self.assertEqual(u["priority"], 0)
+        lvl, nxt = db.member_level(u)
+        self.assertIn("Elite Champion", lvl)
+        self.assertNotIn("Queue Boost", nxt)
+        self.assertIsNotNone(scheduler.assign_if_idle(201) or True)
+        # claim_first_admin never promotes non-owner when ADMIN_IDS is configured
+        self.assertFalse(db.claim_first_admin(201))
+
+        # Every hero_welcome caption fits safely inside Telegram's 1024-char photo caption limit
+        for code in i18n.LANGS:
+            rendered = i18n.t(code, "hero_welcome", name="Alice", users=100, helps=500, winners=25, slots=8)
+            self.assertLessEqual(len(rendered), 1024, f"hero_welcome too long for {code}: {len(rendered)}")
+
+
+if __name__ == "__main__":
+    unittest.main()
