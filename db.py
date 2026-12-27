@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
     trust_score INTEGER NOT NULL DEFAULT 50,
     priority    INTEGER NOT NULL DEFAULT 0,
     wins_helped INTEGER NOT NULL DEFAULT 0,
-    bonus_points INTEGER NOT NULL DEFAULT 0
+    bonus_points INTEGER NOT NULL DEFAULT 0,
+    last_nudge_at INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS targets (
@@ -210,6 +211,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN wins_helped INTEGER NOT NULL DEFAULT 0")
         if "bonus_points" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0")
+        if "last_nudge_at" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_nudge_at INTEGER NOT NULL DEFAULT 0")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -1070,6 +1073,99 @@ def merge_users_and_targets_from_db(src_db_path: str) -> dict:
             added_targets += cur.rowcount
 
     return {"added_users": added_users, "added_targets": added_targets}
+
+
+def due_help_nudges(
+    cooldown_hours: int = 4,
+    pending_age_sec: int = 1800,
+    limit: int = 25,
+) -> list[dict]:
+    """Return unclicked pending tasks eligible for a periodic reminder, stamping last_nudge_at."""
+    ts = now()
+    cutoff_nudge = ts - max(60, int(cooldown_hours) * 3600)
+    cutoff_pending = ts - max(0, int(pending_age_sec))
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    limit_sql = "AND u.helps_today < ?" if CONFIG.daily_slash_limit > 0 else ""
+    params: list = [cutoff_pending, cutoff_nudge, ts, *admins]
+    if CONFIG.daily_slash_limit > 0:
+        params.append(CONFIG.daily_slash_limit)
+    params.append(limit)
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang, u.helps_today,
+                   a.id AS assignment_id, a.target_id, a.code, a.assigned_at
+            FROM assignments a
+            JOIN users u ON u.user_id = a.helper_id
+            JOIN targets t ON t.id = a.target_id
+            WHERE a.status='pending'
+              AND COALESCE(a.clicked_at, 0) = 0
+              AND a.assigned_at <= ?
+              AND COALESCE(u.last_nudge_at, 0) <= ?
+              AND u.banned = 0
+              AND u.is_admin = 0
+              AND t.status = 'open'
+              AND t.slots_filled < t.slots_needed
+              AND t.deadline_at > ?
+              AND u.user_id NOT IN ({ph})
+              {limit_sql}
+            ORDER BY a.assigned_at ASC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+        out = [dict(r) for r in rows]
+        if out:
+            uids = sorted({int(r["user_id"]) for r in out})
+            uph = ",".join("?" * len(uids))
+            c.execute(f"UPDATE users SET last_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
+        return out
+
+
+def new_link_notify_users(
+    exclude_uids: set[int] | list[int] | None = None,
+    min_gap_sec: int = 1800,
+    limit: int = 30,
+) -> list[dict]:
+    """Return unbanned non-admin users to alert when a new link enters the queue."""
+    ts = now()
+    cutoff = ts - max(0, int(min_gap_sec))
+    excluded = set(CONFIG.admin_ids)
+    if exclude_uids:
+        excluded.update(int(x) for x in exclude_uids)
+    excl = tuple(excluded) or (-1,)
+    ph = ",".join("?" * len(excl))
+    limit_sql = "AND u.helps_today < ?" if CONFIG.daily_slash_limit > 0 else ""
+    params: list = [cutoff, *excl]
+    if CONFIG.daily_slash_limit > 0:
+        params.append(CONFIG.daily_slash_limit)
+    params.append(limit)
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang,
+                   (SELECT a.id FROM assignments a
+                    JOIN targets t ON t.id = a.target_id
+                    WHERE a.helper_id = u.user_id AND a.status='pending' AND t.status='open'
+                    ORDER BY a.id DESC LIMIT 1) AS pending_aid
+            FROM users u
+            WHERE u.banned = 0
+              AND u.is_admin = 0
+              AND COALESCE(u.last_nudge_at, 0) <= ?
+              AND u.user_id NOT IN ({ph})
+              {limit_sql}
+            ORDER BY u.helps_today ASC, u.last_help_at ASC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+        out = [dict(r) for r in rows]
+        if out:
+            uids = sorted({int(r["user_id"]) for r in out})
+            uph = ",".join("?" * len(uids))
+            c.execute(f"UPDATE users SET last_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
+        return out
 
 
 # ── re-export the trust layer so `import db` exposes everything ──
