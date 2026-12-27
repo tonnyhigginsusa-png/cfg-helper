@@ -652,6 +652,41 @@ class BotCoreTests(unittest.TestCase):
             if bak_path.exists():
                 bak_path.unlink()
 
+    def test_smart_help_nudges_and_cooldown(self) -> None:
+        import time as _t
+        import i18n
+
+        db.register_user(100, "owner", "Owner")  # admin via CONFIG.admin_ids={100}
+        db.register_user(201, "alice", "Alice")
+        db.register_user(202, "bob", "Bob")
+        t_adm = db.set_target(100, "NUDGE_ADM")
+        a_201 = db.assign_helper(201, t_adm["id"], t_adm["code"])
+        # Assign a pending task directly to admin too to ensure admins are never nudged
+        with db.conn() as c:
+            c.execute(
+                "INSERT INTO assignments(helper_id, target_id, code, assigned_at, status) VALUES(?,?,?,?,?)",
+                (100, t_adm["id"], t_adm["code"], int(_t.time()) - 3600, "pending"),
+            )
+            c.execute("UPDATE assignments SET assigned_at=? WHERE id=?", (int(_t.time()) - 3600, a_201["id"]))
+            # Bob hit daily limit
+            c.execute("UPDATE users SET helps_today=? WHERE user_id=202", (config.CONFIG.daily_slash_limit,))
+
+        nudges = db.due_help_nudges(cooldown_hours=4, pending_age_sec=1800)
+        self.assertEqual([n["user_id"] for n in nudges], [201])
+        # Second immediate call respects 4h cooldown
+        self.assertEqual(db.due_help_nudges(cooldown_hours=4, pending_age_sec=1800), [])
+
+        # Reset Bob's helps_today=0 and check new_link_notify_users excludes submitter 201 and admin 100
+        with db.conn() as c:
+            c.execute("UPDATE users SET helps_today=0, last_nudge_at=0 WHERE user_id=202")
+        alerts = db.new_link_notify_users(exclude_uids={201}, min_gap_sec=1800)
+        self.assertEqual([u["user_id"] for u in alerts], [202])
+        self.assertEqual(db.new_link_notify_users(exclude_uids={201}, min_gap_sec=1800), [])
+
+        for lang in i18n.LANGS:
+            self.assertNotEqual(i18n.t(lang, "nudge_pending", code="XYZ"), "nudge_pending")
+            self.assertNotEqual(i18n.t(lang, "nudge_new_link"), "nudge_new_link")
+
 
 if __name__ == "__main__":
     unittest.main()
