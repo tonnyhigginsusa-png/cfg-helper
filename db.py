@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS targets (
     sharer_id   TEXT NOT NULL DEFAULT '',
     owner_confirmed INTEGER NOT NULL DEFAULT 0,
     last_ping_at INTEGER NOT NULL DEFAULT 0,
+    cooldown_until INTEGER NOT NULL DEFAULT 0,
     helped_by   TEXT NOT NULL DEFAULT '',          -- csv of helper user_ids
     UNIQUE(user_id)
 );
@@ -196,6 +197,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE targets ADD COLUMN owner_confirmed INTEGER NOT NULL DEFAULT 0")
         if "last_ping_at" not in tcols:
             c.execute("ALTER TABLE targets ADD COLUMN last_ping_at INTEGER NOT NULL DEFAULT 0")
+        if "cooldown_until" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN cooldown_until INTEGER NOT NULL DEFAULT 0")
         ucols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
         if "lang" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'")
@@ -324,7 +327,7 @@ def set_target(
                 deadline = ts + CONFIG.deadline_hours * 3600
                 c.execute(
                     "UPDATE targets SET code=?, label_code=?, link=?, sharer_id=?, value='',"
-                    " slash_deadline_at=0, need_type='any', owner_confirmed=0, last_ping_at=?,"
+                    " slash_deadline_at=0, need_type='any', owner_confirmed=0, last_ping_at=?, cooldown_until=0,"
                     " created_at=?, deadline_at=?, status='open', slots_filled=0, slots_needed=?,"
                     " helped_by='' WHERE user_id=?",
                     (clean_code, label_code, clean_link, clean_sharer, ts, ts, deadline, CONFIG.slots_per_split, user_id),
@@ -450,12 +453,11 @@ def pending_assignment(helper_id: int) -> sqlite3.Row | None:
 def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_id: int | None = None):
     """Pick the next target for a helper.
 
-    Order: admin-owned first, urgent (deadline <2h), least loaded, oldest deadline.
-    Enforces a strict once-per-24h rule per helper->target pair (and skips targets
-    where this helper recently hit a TikTok block or dispute).
-    Excludes banned owners and already-expired targets / slash timers.
-    While an eligible admin-owned target is still open for this helper,
-    non-admin targets (when slots_needed > 1) reserve their final slot.
+    Smart balanced queue:
+    - Respects per-helper 24h cooldown, 6h skip/fail cooldown, and 24h dispute block.
+    - Skips any target on max-assist cooldown (`cooldown_until > ts`).
+    - Admin/priority targets get smooth priority without hoarding >2 concurrent pending tasks
+      or >3 helps in 3h so normal members still circulate and Admin avoids TikTok max-assist lock.
     """
     ts = now()
     with conn() as c:
@@ -467,7 +469,7 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             ).fetchall()
             frows = c.execute(
                 "SELECT DISTINCT target_id FROM assignments"
-                " WHERE helper_id=? AND status IN ('failed') AND done_at >= ?",
+                " WHERE helper_id=? AND status IN ('failed', 'skipped') AND done_at >= ?",
                 (helper_id, ts - 6 * 3600),
             ).fetchall()
             drows = c.execute(
@@ -477,29 +479,29 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             ).fetchall()
             blocked_ids = sorted({int(r["target_id"]) for r in (*rows, *frows, *drows)})
 
-        load_expr = (
-            "(t.slots_filled + (SELECT COUNT(*) FROM assignments a"
-            " WHERE a.target_id=t.id AND a.status='pending'))"
-        )
-        adm_load_expr = (
-            "(t3.slots_filled + (SELECT COUNT(*) FROM assignments a3"
-            " WHERE a3.target_id=t3.id AND a3.status='pending'))"
-        )
+        pend_expr = "(SELECT COUNT(*) FROM assignments ap WHERE ap.target_id=t.id AND ap.status='pending')"
+        load_expr = f"(t.slots_filled + {pend_expr})"
+        rec3h_expr = f"(SELECT COUNT(*) FROM help_log hl WHERE hl.target_id=t.id AND hl.created_at >= {ts - 10800})"
+        adm_pend_expr = "(SELECT COUNT(*) FROM assignments a3 WHERE a3.target_id=t3.id AND a3.status='pending')"
+        adm_load_expr = f"(t3.slots_filled + {adm_pend_expr})"
+        adm_rec3h_expr = f"(SELECT COUNT(*) FROM help_log h3 WHERE h3.target_id=t3.id AND h3.created_at >= {ts - 10800})"
         blk_sql = f" AND t3.id NOT IN ({','.join('?' for _ in blocked_ids)})" if blocked_ids else ""
         cap_expr = (
             "(CASE WHEN COALESCE(u.is_admin,0)=1 OR COALESCE(u.priority,0) > 0 OR t.slots_needed <= 1 THEN t.slots_needed"
             " WHEN EXISTS(SELECT 1 FROM targets t3 JOIN users u3 ON u3.user_id=t3.user_id"
             f"   WHERE t3.status='open' AND (COALESCE(u3.is_admin,0)=1 OR COALESCE(u3.priority,0) > 0)"
-            f"   AND COALESCE(u3.banned,0)=0"
+            f"   AND COALESCE(u3.banned,0)=0 AND COALESCE(t3.cooldown_until,0) <= ?"
             f"   AND t3.deadline_at > ? AND (t3.slash_deadline_at=0 OR t3.slash_deadline_at > ?)"
+            f"   AND {adm_pend_expr} < 2 AND {adm_rec3h_expr} < 3"
             f"   AND {adm_load_expr} < t3.slots_needed AND t3.user_id != ?{blk_sql}) THEN t.slots_needed - 1"
             " ELSE t.slots_needed END)"
         )
         base = (
             f"SELECT t.*, u.is_admin AS owner_admin, COALESCE(u.priority,0) AS owner_prio,"
-            f" COALESCE(u.bonus_points,0) AS owner_bonus, {load_expr} AS load"
+            f" COALESCE(u.bonus_points,0) AS owner_bonus, {load_expr} AS load,"
+            f" {pend_expr} AS pend_cnt, {rec3h_expr} AS recent_3h"
             " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
-            f" WHERE t.status='open' AND COALESCE(u.banned,0)=0"
+            f" WHERE t.status='open' AND COALESCE(u.banned,0)=0 AND COALESCE(t.cooldown_until,0) <= ?"
             " AND t.deadline_at > ? AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
             f" AND {load_expr} < {cap_expr}"
             " AND t.user_id != ? AND t.code != ?"
@@ -508,16 +510,19 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             "(CASE WHEN t.slash_deadline_at > 0 AND t.slash_deadline_at < t.deadline_at"
             " THEN t.slash_deadline_at ELSE t.deadline_at END)"
         )
+        prio_active = (
+            f"(CASE WHEN (COALESCE(owner_admin,0)=1 OR COALESCE(owner_prio,0) > 0)"
+            f" AND pend_cnt < 2 AND recent_3h < 3 THEN 0 ELSE 1 END)"
+        )
         tail = (
-            " ORDER BY (CASE WHEN COALESCE(owner_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
-            " owner_prio DESC,"
-            " owner_bonus DESC,"
+            f" ORDER BY {prio_active} ASC,"
+            " (CASE WHEN pend_cnt < 2 THEN 0 ELSE 1 END) ASC,"
             " (CASE WHEN COALESCE(t.need_type,'any')='any' THEN 0 ELSE 1 END) ASC,"
             f" (CASE WHEN {eff_dl} <= ? THEN 0 ELSE 1 END) ASC,"
             " (CAST(load AS REAL)/t.slots_needed) ASC,"
             f" {eff_dl} ASC, t.id ASC LIMIT 1"
         )
-        params: list = [ts, ts, ts, ts, exclude_user, *blocked_ids, exclude_user, exclude_code or ""]
+        params: list = [ts, ts, ts, ts, ts, ts, exclude_user, *blocked_ids, exclude_user, exclude_code or ""]
         if blocked_ids:
             placeholders = ",".join("?" for _ in blocked_ids)
             return c.execute(
@@ -776,6 +781,32 @@ def member_level(u: dict | sqlite3.Row | None) -> tuple[str, str]:
     return "🌱 Starter", "3 helps → ⚡ Helper"
 
 
+def pause_target_cooldown(target_id: int, hours: int = 6) -> int:
+    until = now() + max(1, int(hours)) * 3600
+    with conn() as c:
+        c.execute("UPDATE targets SET cooldown_until=? WHERE id=?", (until, target_id))
+    return until
+
+
+def resume_target_cooldown(user_id: int, target_id: int) -> bool:
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE targets SET cooldown_until=0 WHERE id=? AND user_id=?",
+            (target_id, user_id),
+        )
+        return cur.rowcount > 0
+
+
+def set_target_need_type(user_id: int, target_id: int, need_type: str) -> bool:
+    nt = "new_user" if need_type == "new_user" else "any"
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE targets SET need_type=?, cooldown_until=0 WHERE id=? AND user_id=?",
+            (nt, target_id, user_id),
+        )
+        return cur.rowcount > 0
+
+
 def expire_target_by_id(target_id: int) -> None:
     """Immediately expire an open target and close its pending assignments."""
     ts = now()
@@ -928,6 +959,117 @@ def approve_winner_proof(proof_id: int) -> None:
 def delete_winner_proof(proof_id: int) -> None:
     with conn() as c:
         c.execute("DELETE FROM winner_proofs WHERE id=?", (proof_id,))
+
+
+def confirm_help_counted(assignment_id: int, owner_id: int) -> dict | None:
+    """Owner confirms helper's slash truly counted in TikTok (+5 trust & +5 bonus pts once)."""
+    with conn() as c:
+        a = c.execute("SELECT * FROM assignments WHERE id=?", (assignment_id,)).fetchone()
+        if not a or a["status"] != "done" or a["result"] in ("disputed", "confirmed"):
+            return None
+        t = c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        if not t or int(t["user_id"]) != int(owner_id):
+            return None
+        c.execute("UPDATE assignments SET result='confirmed' WHERE id=?", (assignment_id,))
+        c.execute(
+            "UPDATE users SET trust_score = MIN(100, trust_score + 5), bonus_points = bonus_points + 5 WHERE user_id=?",
+            (a["helper_id"],),
+        )
+        return {
+            "helper_id": int(a["helper_id"]),
+            "code": a["code"],
+            "filled": int(t["slots_filled"]),
+            "needed": int(t["slots_needed"]),
+        }
+
+
+def dump_clean_snapshot(dst_path: str) -> Path:
+    """Create a WAL-consistent SQLite snapshot at `dst_path` using sqlite3 backup API."""
+    dst = Path(dst_path)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with conn() as src_conn:
+        dst_conn = sqlite3.connect(str(dst))
+        try:
+            src_conn.backup(dst_conn)
+        finally:
+            dst_conn.close()
+    return dst
+
+
+def merge_users_and_targets_from_db(src_db_path: str) -> dict:
+    """Non-destructively merge missing users & targets from a backup SQLite file into live DB."""
+    added_users = 0
+    added_targets = 0
+    src = sqlite3.connect(src_db_path)
+    src.row_factory = sqlite3.Row
+    try:
+        ucols = {r["name"] for r in src.execute("PRAGMA table_info(users)")}
+        if "user_id" not in ucols:
+            raise ValueError("missing users table")
+        users = src.execute("SELECT * FROM users").fetchall()
+        tcols = {r["name"] for r in src.execute("PRAGMA table_info(targets)")}
+        targets = src.execute("SELECT * FROM targets").fetchall() if "user_id" in tcols else []
+    finally:
+        src.close()
+
+    with conn() as c:
+        for u in users:
+            uk = u.keys()
+            cur = c.execute(
+                "INSERT OR IGNORE INTO users("
+                "user_id, username, first_name, joined_at, helps_done, helps_today,"
+                " last_help_at, banned, is_admin, lang, trust_score, priority, wins_helped, bonus_points"
+                ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    int(u["user_id"]),
+                    u["username"] if "username" in uk else None,
+                    u["first_name"] if "first_name" in uk else None,
+                    int(u["joined_at"]) if "joined_at" in uk and u["joined_at"] else now(),
+                    int(u["helps_done"]) if "helps_done" in uk and u["helps_done"] else 0,
+                    int(u["helps_today"]) if "helps_today" in uk and u["helps_today"] else 0,
+                    int(u["last_help_at"]) if "last_help_at" in uk and u["last_help_at"] else 0,
+                    int(u["banned"]) if "banned" in uk and u["banned"] else 0,
+                    int(u["is_admin"]) if "is_admin" in uk and u["is_admin"] else 0,
+                    (u["lang"] if "lang" in uk and u["lang"] else "en"),
+                    int(u["trust_score"]) if "trust_score" in uk and u["trust_score"] is not None else 50,
+                    int(u["priority"]) if "priority" in uk and u["priority"] else 0,
+                    int(u["wins_helped"]) if "wins_helped" in uk and u["wins_helped"] else 0,
+                    int(u["bonus_points"]) if "bonus_points" in uk and u["bonus_points"] else 0,
+                ),
+            )
+            added_users += cur.rowcount
+
+        for t in targets:
+            tk = t.keys()
+            cur = c.execute(
+                "INSERT OR IGNORE INTO targets("
+                "user_id, code, link, value, label_code, created_at, status, slots_filled,"
+                " slots_needed, deadline_at, slash_deadline_at, need_type, sharer_id,"
+                " owner_confirmed, last_ping_at, cooldown_until, helped_by"
+                ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    int(t["user_id"]),
+                    t["code"],
+                    t["link"] if "link" in tk and t["link"] else "",
+                    t["value"] if "value" in tk and t["value"] else "",
+                    t["label_code"] if "label_code" in tk else None,
+                    int(t["created_at"]) if "created_at" in tk and t["created_at"] else now(),
+                    t["status"] if "status" in tk and t["status"] else "open",
+                    int(t["slots_filled"]) if "slots_filled" in tk and t["slots_filled"] else 0,
+                    int(t["slots_needed"]) if "slots_needed" in tk and t["slots_needed"] else CONFIG.slots_per_split,
+                    int(t["deadline_at"]) if "deadline_at" in tk and t["deadline_at"] else now() + CONFIG.deadline_hours * 3600,
+                    int(t["slash_deadline_at"]) if "slash_deadline_at" in tk and t["slash_deadline_at"] else 0,
+                    t["need_type"] if "need_type" in tk and t["need_type"] else "any",
+                    t["sharer_id"] if "sharer_id" in tk and t["sharer_id"] else "",
+                    int(t["owner_confirmed"]) if "owner_confirmed" in tk and t["owner_confirmed"] else 0,
+                    int(t["last_ping_at"]) if "last_ping_at" in tk and t["last_ping_at"] else 0,
+                    int(t["cooldown_until"]) if "cooldown_until" in tk and t["cooldown_until"] else 0,
+                    t["helped_by"] if "helped_by" in tk and t["helped_by"] else "",
+                ),
+            )
+            added_targets += cur.rowcount
+
+    return {"added_users": added_users, "added_targets": added_targets}
 
 
 # ── re-export the trust layer so `import db` exposes everything ──

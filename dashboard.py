@@ -89,7 +89,8 @@ def kb_home() -> InlineKeyboardMarkup:
             [_b("✅ Verification", "adm:vf"), _b("🏆 Leaderboard", "adm:lb")],
             [_b("📣 Broadcast", "adm:bc"), _b("🏆 Pick Winner", "adm:win_now")],
             [_b("📸 Add Win Proof", "adm:add_proof"), _b("🖼 Proofs Wall", "adm:proofs:0")],
-            [_b("🔄 Refresh", "adm:ov"), _b("🏠 User Menu", "menu")],
+            [_b("💾 Backup DB Now", "adm:backup_db"), _b("🔄 Refresh", "adm:ov")],
+            [_b("🏠 User Menu", "menu")],
         ]
     )
 
