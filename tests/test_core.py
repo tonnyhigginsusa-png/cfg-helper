@@ -577,6 +577,81 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual(db.targets_needing_alive_check(age_hours=4), [])
         self.assertTrue(db.confirm_link_alive(201, b2["id"]))
 
+    def test_skip_cooldown_maxed_pause_and_fair_interleaving(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        for uid in (201, 202, 203, 204):
+            db.register_user(uid, f"u{uid}", f"U{uid}")
+        t_adm = db.set_target(100, "ADM_FAIR")
+        t_bob = db.set_target(201, "BOB_FAIR")
+
+        # Helpers 202 and 203 take the 2 concurrent pending slots on Admin
+        a1 = scheduler.assign_if_idle(202)
+        a2 = scheduler.assign_if_idle(203)
+        self.assertEqual(a1["target_id"], t_adm["id"])
+        self.assertEqual(a2["target_id"], t_adm["id"])
+
+        # Helper 204 gets interleaved directly to Bob instead of slamming Admin into TikTok's max!
+        a3 = scheduler.assign_if_idle(204)
+        self.assertEqual(a3["target_id"], t_bob["id"])
+
+        # If 202 skips Admin, 202 does NOT immediately get Admin back again (moves to Bob)
+        db.skip_assignment(a1["id"])
+        a4 = scheduler.assign_if_idle(202)
+        self.assertEqual(a4["target_id"], t_bob["id"])
+
+        # When Admin is paused via max-assist cooldown, non-admin Bob is NOT held back at N-1/N
+        db.pause_target_cooldown(t_adm["id"], hours=6)
+        db.complete_assignment(a3["id"], source="click")
+        db.complete_assignment(a4["id"], source="click")
+        a_final = scheduler.assign_if_idle(203)
+        # 203 closes its skipped/pending admin? Clean up 203's pending first
+        db.fail_assignment(a2["id"], reason="target_maxed")
+        a_bob3 = scheduler.assign_if_idle(203)
+        self.assertEqual(a_bob3["target_id"], t_bob["id"])
+        done_bob = db.complete_assignment(a_bob3["id"], source="click")
+        self.assertEqual(done_bob["status"], "ready")
+        self.assertEqual(done_bob["slots_filled"], 3)
+
+        # Resume clears cooldown cleanly
+        self.assertTrue(db.resume_target_cooldown(100, t_adm["id"]))
+        self.assertEqual(db.next_open_target(exclude_user=204, helper_id=204)["id"], t_adm["id"])
+
+    def test_help_thanks_confirmation_and_non_destructive_db_merge(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        db.register_user(201, "bob", "Bob")
+        t = db.set_target(200, "THANKS1")
+        a = db.assign_helper(201, t["id"], t["code"])
+        db.complete_assignment(a["id"], source="click")
+
+        # Owner confirms help counted -> helper gets +5 bonus pts & +5 trust (once)
+        before_pts = db.get_user(201)["bonus_points"]
+        res = db.confirm_help_counted(a["id"], 200)
+        self.assertIsNotNone(res)
+        self.assertEqual(db.get_user(201)["bonus_points"], before_pts + 5)
+        self.assertIsNone(db.confirm_help_counted(a["id"], 200))
+
+        # Dump snapshot, add new user 202, merge backup with user 203 -> neither 200/201/202 is lost!
+        import sqlite3
+        bak_path = config.CONFIG.db_path.parent / "test_bak.db"
+        try:
+            db.dump_clean_snapshot(str(bak_path))
+            bc = sqlite3.connect(str(bak_path))
+            bc.execute(
+                "INSERT INTO users(user_id, username, first_name, joined_at) VALUES(?,?,?,?)",
+                (203, "old_member", "OldMember", 1000),
+            )
+            bc.commit()
+            bc.close()
+
+            db.register_user(202, "carol", "Carol")
+            m = db.merge_users_and_targets_from_db(str(bak_path))
+            self.assertEqual(m["added_users"], 1)
+            self.assertIsNotNone(db.get_user(202))
+            self.assertIsNotNone(db.get_user(203))
+        finally:
+            if bak_path.exists():
+                bak_path.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
