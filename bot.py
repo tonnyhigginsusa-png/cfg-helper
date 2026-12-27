@@ -613,6 +613,21 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         reply_markup=kb_after_start(lang, uid=msg.from_user.id),
     )
     await push_next_to(msg.from_user.id, msg.bot)
+    try:
+        newly_assigned = scheduler.auto_fill()
+        for a_uid, a_row in newly_assigned:
+            await send_assignment(a_uid, a_row, msg.bot)
+        excl = {msg.from_user.id} | {int(a_uid) for a_uid, _ in newly_assigned}
+        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=1800, limit=30):
+            await _send_help_nudge(
+                msg.bot,
+                int(u_row["user_id"]),
+                u_row.get("lang") or "en",
+                "nudge_new_link",
+                aid=u_row.get("pending_aid"),
+            )
+    except Exception:
+        log.exception("new_link fanout failed")
 
 
 @dp.callback_query(F.data == "howto")
@@ -1211,6 +1226,21 @@ async def on_proof_photo(msg: Message, state: FSMContext) -> None:
         return
     await msg.answer(i18n.t(lang, "recorded", code=html.escape(row.get("code", ""))), reply_markup=kb_after_start(lang, uid=msg.from_user.id))
     await push_next_to(msg.from_user.id, msg.bot)
+    try:
+        newly_assigned = scheduler.auto_fill()
+        for a_uid, a_row in newly_assigned:
+            await send_assignment(a_uid, a_row, msg.bot)
+        excl = {msg.from_user.id} | {int(a_uid) for a_uid, _ in newly_assigned}
+        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=1800, limit=30):
+            await _send_help_nudge(
+                msg.bot,
+                int(u_row["user_id"]),
+                u_row.get("lang") or "en",
+                "nudge_new_link",
+                aid=u_row.get("pending_aid"),
+            )
+    except Exception:
+        log.exception("new_link fanout failed")
 
 
 @dp.message(Form.waiting_proof)
@@ -2406,6 +2436,29 @@ async def broadcast(bot: Bot, text: str) -> None:
             pass
 
 
+async def _send_help_nudge(
+    bot: Bot,
+    uid: int,
+    lang: str,
+    key: str,
+    aid: int | None = None,
+    code: str = "",
+) -> None:
+    """Send a localized, 1-tap help nudge or new-link alert (admins excluded upstream)."""
+    rows = []
+    if aid:
+        rows.append([InlineKeyboardButton(text="🚀 Step 1: Open Link & Start Timer", callback_data=f"open_task:{int(aid)}")])
+    else:
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows)
+    txt = i18n.t(lang, key, code=html.escape(code)) if code else i18n.t(lang, key)
+    try:
+        await bot.send_message(uid, txt, reply_markup=kb)
+    except Exception:
+        pass
+
+
 async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
         if kind == "assigned":
@@ -2443,6 +2496,17 @@ async def scheduler_events(bot: Bot) -> None:
                     )
                 except Exception:
                     pass
+            return
+        if kind == "help_nudge":
+            for n_row in payload:
+                await _send_help_nudge(
+                    bot,
+                    int(n_row["user_id"]),
+                    n_row.get("lang") or "en",
+                    "nudge_pending",
+                    aid=int(n_row["assignment_id"]),
+                    code=n_row["code"],
+                )
             return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
