@@ -100,7 +100,7 @@ def tick(force_winner: bool = False) -> dict:
     out = {
         "expired": 0, "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
-        "ai_notices": [],
+        "ai_notices": [], "alive_checks": [],
     }
     today = db.today_str()
     if db.get_state("last_daily_reset_day", "") != today:
@@ -111,6 +111,7 @@ def tick(force_winner: bool = False) -> dict:
     out["ai_notices"] = ai_res.get("notices") or []
 
     out["expired"] = db.expire_stale()
+    out["alive_checks"] = db.targets_needing_alive_check(age_hours=4)
     # warn owners whose target is close to the deadline (once per hour)
     seen = db.get_state("last_expiry_warn_hour", "0") or "0"
     hour_key = str(int(time.time()) // 3600)
@@ -148,6 +149,8 @@ async def loop(on_event) -> None:
                 await on_event("assigned", res["assigned"])
             if res.get("expiring"):
                 await on_event("expiring", res["expiring"])
+            if res.get("alive_checks"):
+                await on_event("alive_check", res["alive_checks"])
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:

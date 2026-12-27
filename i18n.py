@@ -17,14 +17,14 @@ LANG_LABELS = {
 STRINGS: dict[str, dict[str, str]] = {
     # ── Main Menu Buttons ──
     "btn_enter_link": {
-        "en": "🔗 1. Send My Link",
-        "ar": "🔗 1. أرسل رابطي",
-        "fr": "🔗 1. Envoyer mon lien",
-        "es": "🔗 1. Enviar mi enlace",
-        "zh": "🔗 1. 发送我的链接",
-        "pt": "🔗 1. Enviar meu link",
-        "ru": "🔗 1. Отправить ссылку",
-        "tr": "🔗 1. Linkimi Gönder",
+        "en": "🔗 1. Send / New Link",
+        "ar": "🔗 1. أرسل / جدّد رابطي",
+        "fr": "🔗 1. Envoyer / Changer lien",
+        "es": "🔗 1. Enviar / Cambiar enlace",
+        "zh": "🔗 1. 发送 / 更换链接",
+        "pt": "🔗 1. Enviar / Trocar link",
+        "ru": "🔗 1. Отправить / Сменить",
+        "tr": "🔗 1. Link Gönder / Yenile",
     },
     "btn_next_help": {
         "en": "🤝 2. Help Someone",
@@ -255,15 +255,12 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>YOUR PROGRESS</b>\n"
             "{checklist}\n\n"
             "<b>📖 WHAT EVERY BUTTON DOES (WITH EXAMPLES)</b>\n"
-            "• <b>🔗 1. Send My Link</b> — Put your Slash link in the queue.\n"
-            "  <i>Ex: Tap it &amp; paste</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Send / New Link</b> — Add your Slash link or replace an expired one anytime.\n"
+            "  <i>Ex: Tap it (or just paste here)</i> <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Help Someone</b> — Slash a member's link in TikTok, then tap <b>✅ I helped</b>.\n"
             "  <i>Ex: Open link → Slash → come back &amp; tap ✅</i>\n"
-            "• <b>📊 3. My Status</b> — See your slashes (<code>1/{slots}</code>), value, timer &amp; daily limit.\n"
-            "• <b>📱 4. Connect TikTok</b> — Optional! Link your profile.\n"
-            "  <i>Ex: Tap it &amp; type</i> <code>@yourname</code>\n"
-            "• <b>💰 Set Value</b> — Save your $ total · <i>Ex:</i> <code>42.15</code>\n"
-            "• <b>⏱ Set Timer</b> — Save your TikTok countdown · <i>Ex:</i> <code>32m</code>\n"
+            "• <b>📊 3. My Status</b> — Track clicks (<code>1/{slots}</code>), change goal, or mark expired.\n"
+            "• <b>📱 4. Connect TikTok</b> — Optional! Link your profile (<code>@yourname</code>).\n"
             "• <b>📸 Winner Proofs</b> — Browse real verified wins &amp; screenshots\n"
             "• <b>🏆 Leaderboard</b> · <b>❓ Guide</b> · <b>🌐 Language</b>\n\n"
             "👉 <b>Next step:</b> {next_hint}"
@@ -274,13 +271,12 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>تقدمك الآن</b>\n"
             "{checklist}\n\n"
             "<b>📖 شرح كل زر بالأمثلة</b>\n"
-            "• <b>🔗 1. أرسل رابطي</b> — أضف رابط السلاش الخاص بك.\n"
-            "  <i>مثال: اضغط والصق</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. أرسل / جدّد رابطي</b> — أضف رابطك أو استبدله فوراً إذا انتهى.\n"
+            "  <i>مثال: الصق هنا مباشرة</i> <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. ساعد عضواً</b> — افتح رابط عضو واضغط سلاش في تيك توك ثم <b>✅ قمت بالمساعدة</b>.\n"
             "  <i>مثال: افتح الرابط ← ساعد ← ارجع واضغط ✅</i>\n"
-            "• <b>📊 3. حالتي وتقدمي</b> — راقب المساعدات (<code>1/{slots}</code>) والحد اليومي.\n"
+            "• <b>📊 3. حالتي وتقدمي</b> — راقب المساعدات (<code>1/{slots}</code>) أو استبدل الرابط المنتهي.\n"
             "• <b>📱 4. ربط تيك توك</b> — اختياري! مثال: <code>@yourname</code>\n"
-            "• <b>💰 تعديل القيمة</b> (<code>42.15</code>) · <b>⏱ وقت تيك توك</b> (<code>32m</code>)\n"
             "• <b>📸 إثباتات الفوز</b> — شاهد أحدث الفائزين واللقطات الحقيقية\n"
             "• <b>🏆 المتصدرون</b> · <b>❓ الشرح</b> · <b>🌐 اللغة</b>\n\n"
             "👉 <b>الخطوة التالية:</b> {next_hint}"
@@ -291,13 +287,12 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>VOTRE PROGRESSION</b>\n"
             "{checklist}\n\n"
             "<b>📖 RÔLE DE CHAQUE BOUTON (AVEC EXEMPLES)</b>\n"
-            "• <b>🔗 1. Envoyer mon lien</b> — Ajouter votre lien Slash.\n"
-            "  <i>Ex : Touchez et collez</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Envoyer / Changer lien</b> — Ajouter ou remplacer un lien expiré à tout moment.\n"
+            "  <i>Ex : Collez ici</i> <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Aider un membre</b> — Ouvrir, slasher dans TikTok, puis toucher <b>✅ J'ai aidé</b>.\n"
             "  <i>Ex : Ouvrir → Slash → revenir &amp; toucher ✅</i>\n"
-            "• <b>📊 3. Mon statut</b> — Aides reçues (<code>1/{slots}</code>) et limite du jour.\n"
+            "• <b>📊 3. Mon statut</b> — Aides reçues (<code>1/{slots}</code>), objectif &amp; lien expiré.\n"
             "• <b>📱 4. Lier TikTok</b> — Optionnel ! <i>Ex :</i> <code>@votre_pseudo</code>\n"
-            "• <b>💰 Définir valeur</b> (<code>42.15</code>) · <b>⏱ Minuteur</b> (<code>32m</code>)\n"
             "• <b>📸 Preuves Gagnants</b> — Voir les vraies victoires vérifiées\n"
             "• <b>🏆 Classement</b> · <b>❓ Guide</b> · <b>🌐 Langue</b>\n\n"
             "👉 <b>Prochaine action :</b> {next_hint}"
@@ -308,12 +303,11 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>TU PROGRESO</b>\n"
             "{checklist}\n\n"
             "<b>📖 QUÉ HACE CADA BOTÓN (CON EJEMPLOS)</b>\n"
-            "• <b>🔗 1. Enviar mi enlace</b> — Pon tu enlace Slash en la cola.\n"
-            "  <i>Ej: Toca y pega</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Enviar / Cambiar enlace</b> — Añade o reemplaza un enlace expirado.\n"
+            "  <i>Ej: Pega aquí</i> <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Ayudar a alguien</b> — Abre, haz Slash en TikTok y toca <b>✅ Ya ayudé</b>.\n"
-            "• <b>📊 3. Mi estado</b> — Ayudas (<code>1/{slots}</code>), valor y límite diario.\n"
+            "• <b>📊 3. Mi estado</b> — Ayudas (<code>1/{slots}</code>), meta y enlace expirado.\n"
             "• <b>📱 4. Conectar TikTok</b> — Opcional (<code>@tuusuario</code>)\n"
-            "• <b>💰 Poner valor</b> (<code>42.15</code>) · <b>⏱ Tiempo</b> (<code>32m</code>)\n"
             "• <b>📸 Pruebas Reales</b> — Ver ganadores y capturas verificadas\n"
             "• <b>🏆 Clasificación</b> · <b>❓ Guía</b> · <b>🌐 Idioma</b>\n\n"
             "👉 <b>Siguiente paso:</b> {next_hint}"
@@ -324,11 +318,10 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>当前进度</b>\n"
             "{checklist}\n\n"
             "<b>📖 按钮功能与示例</b>\n"
-            "• <b>🔗 1. 发送我的链接</b> — 粘贴你的链接：<code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. 发送 / 更换链接</b> — 随时添加或替换过期链接：<code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. 帮助他人</b> — 打开链接助力后点 <b>✅ 我已助力</b>\n"
-            "• <b>📊 3. 我的状态</b> — 查看助力次数（<code>1/{slots}</code>）和今日剩余次数\n"
+            "• <b>📊 3. 我的状态</b> — 查看助力次数（<code>1/{slots}</code>）、调整目标或更换链接\n"
             "• <b>📱 4. 绑定 TikTok</b> — 可选（输入 <code>@用户名</code>）\n"
-            "• <b>💰 设置金额</b>（<code>42.15</code>）· <b>⏱ 倒计时</b>（<code>32m</code>）\n"
             "• <b>📸 中奖实拍</b> — 查看最新真实中奖记录与截图\n\n"
             "👉 <b>下一步：</b> {next_hint}"
         ),
@@ -338,11 +331,10 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>SEU PROGRESSO</b>\n"
             "{checklist}\n\n"
             "<b>📖 PARA QUE SERVE CADA BOTÃO</b>\n"
-            "• <b>🔗 1. Enviar meu link</b> — Cole seu link: <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Enviar / Trocar link</b> — Adicione ou troque um link expirado: <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Ajudar alguém</b> — Abra, ajude no TikTok e toque <b>✅ Já ajudei</b>\n"
-            "• <b>📊 3. Meu status</b> — Veja ajudas (<code>1/{slots}</code>) e limite diário\n"
+            "• <b>📊 3. Meu status</b> — Veja ajudas (<code>1/{slots}</code>), meta ou troque o link\n"
             "• <b>📱 4. Conectar TikTok</b> — Opcional (<code>@seuusuario</code>)\n"
-            "• <b>💰 Definir valor</b> (<code>42.15</code>) · <b>⏱ Tempo</b> (<code>32m</code>)\n"
             "• <b>📸 Provas Reais</b> — Veja vitórias e prints verificados\n\n"
             "👉 <b>Próximo passo:</b> {next_hint}"
         ),
@@ -352,11 +344,10 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>ВАШ ПРОГРЕСС</b>\n"
             "{checklist}\n\n"
             "<b>📖 КНОПКИ И ПРИМЕРЫ</b>\n"
-            "• <b>🔗 1. Отправить ссылку</b> — вставьте <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Отправить / Сменить</b> — вставьте или замените ссылку: <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Помочь другу</b> — откройте в TikTok и нажмите <b>✅ Я помог(ла)</b>\n"
-            "• <b>📊 3. Мой статус</b> — прогресс (<code>1/{slots}</code>) и дневной лимит\n"
+            "• <b>📊 3. Мой статус</b> — прогресс (<code>1/{slots}</code>), цель и смена ссылки\n"
             "• <b>📱 4. Привязать TikTok</b> — по желанию (<code>@ваш_ник</code>)\n"
-            "• <b>💰 Сумма</b> (<code>42.15</code>) · <b>⏱ Таймер</b> (<code>32m</code>)\n"
             "• <b>📸 Доказательства</b> — свежие фото и квитанции побед\n\n"
             "👉 <b>Следующий шаг:</b> {next_hint}"
         ),
@@ -366,11 +357,10 @@ STRINGS: dict[str, dict[str, str]] = {
             "<b>İLERLEMENİZ</b>\n"
             "{checklist}\n\n"
             "<b>📖 DÜĞMELER VE ÖRNEKLER</b>\n"
-            "• <b>🔗 1. Linkimi Gönder</b> — yapıştır: <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🔗 1. Link Gönder / Yenile</b> — yeni veya süresi biten linki yapıştır: <code>https://www.tiktok.com/d/1/...</code>\n"
             "• <b>🤝 2. Birine Yardım Et</b> — TikTok'ta tıkla ve <b>✅ Yardım Ettim</b>'e bas\n"
-            "• <b>📊 3. Durumum</b> — yardımlar (<code>1/{slots}</code>) ve günlük hak\n"
+            "• <b>📊 3. Durumum</b> — yardımlar (<code>1/{slots}</code>), hedef ve link yenileme\n"
             "• <b>📱 4. TikTok Bağla</b> — isteğe bağlı (<code>@kullanıcıadın</code>)\n"
-            "• <b>💰 Tutar Gir</b> (<code>42.15</code>) · <b>⏱ Süre Gir</b> (<code>32m</code>)\n"
             "• <b>📸 Kazanan Kanıtları</b> — Gerçek kazanan görsellerini gör\n\n"
             "👉 <b>Sıradaki adım:</b> {next_hint}"
         ),
@@ -1056,6 +1046,36 @@ STRINGS: dict[str, dict[str, str]] = {
             "Onaylanan her kazanan burada otomatik <b>Doğrulanmış Çekiliş Makbuzu</b> ve gerçek ödül ekran görüntüsü yayınlar!\n\n"
             "🚀 <i>İlk kazananlardan biri olmak için bugün linkini gönder!</i>"
         ),
+    },
+    "btn_replace_link": {
+        "en": "⏰ Link Expired? Put New Link",
+        "ar": "⏰ انتهى الرابط؟ أضف رابطاً جديداً",
+        "fr": "⏰ Lien expiré ? Nouveau lien",
+        "es": "⏰ ¿Expiró? Poner nuevo enlace",
+        "zh": "⏰ 链接过期？换新链接",
+        "pt": "⏰ Expirou? Colocar novo link",
+        "ru": "⏰ Истекла? Новая ссылка",
+        "tr": "⏰ Süresi Bitti mi? Yeni Link Koy",
+    },
+    "btn_still_active": {
+        "en": "✅ Yes, Still Active",
+        "ar": "✅ نعم، ما زال نشطاً",
+        "fr": "✅ Oui, toujours actif",
+        "es": "✅ Sí, sigue activo",
+        "zh": "✅ 仍有效，继续排队",
+        "pt": "✅ Sim, ainda ativo",
+        "ru": "✅ Да, ещё активна",
+        "tr": "✅ Evet, Hâlâ Aktif",
+    },
+    "alive_check_msg": {
+        "en": "⏰ <b>Quick Check:</b> Is your TikTok link (<code>{code}</code>) still active?\n\n• If it's still running in TikTok → tap <b>✅ Yes, Still Active</b>.\n• If TikTok ended/expired it → tap below to paste your new link!",
+        "ar": "⏰ <b>فحص سريع:</b> هل ما زال رابط تيك توك (<code>{code}</code>) شغالاً؟\n\n• إذا كان لا يزال نشطاً → اضغط <b>✅ نعم، ما زال نشطاً</b>.\n• إذا انتهى في تيك توك → اضغط بالأسفل لإرسال رابط جديد!",
+        "fr": "⏰ <b>Vérification rapide :</b> Votre lien TikTok (<code>{code}</code>) est-il toujours actif ?\n\n• Toujours actif → touchez <b>✅ Oui, toujours actif</b>.\n• Expiré dans TikTok → touchez ci-dessous pour mettre le nouveau !",
+        "es": "⏰ <b>Revisión rápida:</b> ¿Tu enlace TikTok (<code>{code}</code>) sigue activo?\n\n• Si sigue activo → toca <b>✅ Sí, sigue activo</b>.\n• Si ya expiró en TikTok → toca abajo para pegar el nuevo.",
+        "zh": "⏰ <b>快速确认：</b> 你的 TikTok 链接 (<code>{code}</code>) 目前还有效吗？\n\n• 如果仍有效 → 点击 <b>✅ 仍有效，继续排队</b>。\n• 如果已在 TikTok 过期 → 点击下方直接更换新链接！",
+        "pt": "⏰ <b>Checagem rápida:</b> Seu link TikTok (<code>{code}</code>) ainda está ativo?\n\n• Se ainda estiver ativo → toque em <b>✅ Sim, ainda ativo</b>.\n• Se expirou no TikTok → toque abaixo para colar o novo!",
+        "ru": "⏰ <b>Быстрая проверка:</b> Ваша ссылка TikTok (<code>{code}</code>) ещё активна?\n\n• Если работает → нажмите <b>✅ Да, ещё активна</b>.\n• Если уже истекла → нажмите ниже, чтобы вставить новую!",
+        "tr": "⏰ <b>Hızlı Kontrol:</b> TikTok linkin (<code>{code}</code>) hâlâ aktif mi?\n\n• Aktifse → <b>✅ Evet, Hâlâ Aktif</b>'e dokun.\n• Süresi bittiyse → yeni linkini yapıştırmak için aşağıya dokun!",
     },
     "fallback_hint": {
         "en": "Tap a button below or paste your TikTok link directly:",

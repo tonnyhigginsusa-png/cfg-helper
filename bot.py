@@ -162,7 +162,7 @@ def _fmt_hms(seconds: int) -> str:
 
 
 def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMarkup:
-    """Single clean 2-column inline keyboard — every feature reachable by button."""
+    """Ultra-clean 4-row newbie inline keyboard — zero confusing clutter."""
     rows = [
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
@@ -171,10 +171,6 @@ def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMa
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
             InlineKeyboardButton(text=i18n.t(lang, "btn_qr_connect"), callback_data="connect_menu"),
-        ],
-        [
-            InlineKeyboardButton(text=i18n.t(lang, "btn_set_value"), callback_data="set_value"),
-            InlineKeyboardButton(text=i18n.t(lang, "btn_set_timer"), callback_data="set_timer"),
         ],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
@@ -229,13 +225,9 @@ def kb_status(lang: str = "en", need_type: str = "any", slots_needed: int | None
     goal = int(slots_needed or CONFIG.slots_per_split)
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(text=i18n.t(lang, "btn_set_value"), callback_data="set_value"),
-                InlineKeyboardButton(text=i18n.t(lang, "btn_set_timer"), callback_data="set_timer"),
-            ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_replace_link"), callback_data="replace_link")],
             [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
             [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
-            [InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value")],
             [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
             [
                 InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
@@ -332,11 +324,9 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
     shown = (t_row["link"] or "").strip() or t_row["code"]
     q_left = int(t_row["deadline_at"]) - now_ts
     s_end = int(t_row["slash_deadline_at"] or 0) if "slash_deadline_at" in t_row.keys() else 0
-    slash_str = _fmt_hms(s_end - now_ts) if s_end > 0 else "<i>auto-checked live (tap ⏱ if &lt;6h left)</i>"
 
     bar = "\u25b0" * int(t_row["slots_filled"]) + "\u25b1" * max(0, int(t_row["slots_needed"]) - int(t_row["slots_filled"]))
     val = (t_row["value"] or "").strip()
-    val_str = f"<b>${html.escape(val)}</b>" if val else "<i>not set (tap 💰 Set Value)</i>"
     acc_str = html.escape(acc["last_result"] or "✅") if (acc and acc["status"] == "ok") else "—"
     profile = html.escape(t_row["label_code"]) if t_row["label_code"] else acc_str
     helps = int(u["helps_done"]) if u else 0
@@ -363,15 +353,17 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
         f"\u2022 Link mode: <b>{need_str}</b>",
         "\u2022 <i>Tip: Old/existing TikTok users give smaller cuts (~5–10+ clicks; 15–20+ on big carts). Switch to 🆕 New User at ~99%!</i>",
         f"\u2022 Status: <b>{t_row['status']}</b>",
-        f"\u2022 Total value: {val_str}",
-        f"\u2022 TikTok slash ends in: <b>{slash_str}</b>",
-        f"\u2022 Bot queue timer: <b>{_fmt_hms(q_left)}</b>",
+        f"\u2022 Link monitor: <b>Auto-checked live every 10m</b> (queue timer: <b>{_fmt_hms(q_left)}</b>)",
         f"\u2022 Code: <code>{html.escape(t_row['code'])}</code>",
         f"\u2022 Link: <code>{html.escape(shown)}</code>",
         f"\u2022 TikTok profile: {profile}",
         "",
-        "<i>Earn +5 pts per slash, +10 daily 2/2 bonus, and +25 pts whenever a link you slashed wins!</i>",
+        "<i>Link expired in TikTok? Just tap below or paste a new link anytime!</i>",
     ]
+    if val:
+        lines.insert(8, f"\u2022 Value: <b>${html.escape(val)}</b>")
+    if s_end > 0:
+        lines.insert(8, f"\u2022 Custom countdown: <b>{_fmt_hms(s_end - now_ts)}</b>")
     if p and not db.is_admin(uid):
         lines.append("\n📩 You have a pending task — tap <b>🤝 2. Help Someone</b>.")
     return "\n".join(lines), kb_status(lang, need_type=need_type, slots_needed=int(t_row["slots_needed"]))
@@ -501,6 +493,45 @@ async def cb_enter_code(cb: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Form.waiting_code)
     await _edit(cb, i18n.t(lang, "ask_link"), reply_markup=kb_cancel(lang))
     await _answer(cb)
+
+
+@dp.callback_query(F.data == "replace_link")
+async def cb_replace_link(cb: CallbackQuery, state: FSMContext) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    cur = db.get_target_by_user(uid)
+    if cur and cur["status"] == "open":
+        db.expire_target_by_id(int(cur["id"]))
+        db.log_event("owner_expired", uid, f"replaced:{cur['code']}")
+    await state.set_state(Form.waiting_code)
+    await _edit(
+        cb,
+        "🔄 <b>Old link cleared — ready for your new link!</b>\n\n" + i18n.t(lang, "ask_link"),
+        reply_markup=kb_cancel(lang),
+    )
+    await _answer(cb, "Paste your fresh TikTok link!")
+
+
+@dp.callback_query(F.data.startswith("link_alive:"))
+async def cb_link_alive(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    tid = _cb_int(cb.data, 1)
+    ok = db.confirm_link_alive(uid, tid) if tid else False
+    if ok:
+        await _edit(cb, "✅ <b>Got it!</b> Your link stays active in the queue — just paste a new link whenever it finishes or expires.")
+        await _answer(cb, "Confirmed active ✅")
+    else:
+        await _edit(
+            cb,
+            "⏰ That link is already closed/expired. Tap below to paste a fresh one!",
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[[InlineKeyboardButton(text=i18n.t(_lang(uid), "btn_replace_link"), callback_data="replace_link")]]
+            ),
+        )
+        await _answer(cb)
 
 
 @dp.message(Command("cancel"))
@@ -1184,7 +1215,10 @@ async def cb_fail(cb: CallbackQuery) -> None:
                 try:
                     await cb.bot.send_message(
                         tgt["user_id"],
-                        f"⚠️ Your TikTok link (<code>{html.escape(tgt['code'])}</code>) appears expired on TikTok. Paste a fresh share link anytime to re-enter!",
+                        f"⚠️ Your TikTok link (<code>{html.escape(tgt['code'])}</code>) appears expired on TikTok. Tap below or paste a fresh share link anytime!",
+                        reply_markup=InlineKeyboardMarkup(
+                            inline_keyboard=[[InlineKeyboardButton(text=i18n.t(_lang(int(tgt["user_id"])), "btn_replace_link"), callback_data="replace_link")]]
+                        ),
                     )
                 except Exception:
                     pass
@@ -2176,6 +2210,25 @@ async def scheduler_events(bot: Bot) -> None:
                 except Exception:
                     pass
             return
+        if kind == "alive_check":
+            for t_row in payload:
+                u_id = int(t_row["user_id"])
+                u_lang = _lang(u_id)
+                chk_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_still_active"), callback_data=f"link_alive:{t_row['id']}")],
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_replace_link"), callback_data="replace_link")],
+                    ]
+                )
+                try:
+                    await bot.send_message(
+                        u_id,
+                        i18n.t(u_lang, "alive_check_msg", code=html.escape(t_row["code"])),
+                        reply_markup=chk_kb,
+                    )
+                except Exception:
+                    pass
+            return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
             await _announce_winners(bot, names)
@@ -2373,7 +2426,10 @@ async def health_sweep_loop(bot: Bot) -> None:
                     try:
                         await bot.send_message(
                             r["user_id"],
-                            f"⚠️ Your TikTok link (<code>{html.escape(r['code'])}</code>) became inactive on TikTok. Paste a fresh share link anytime to re-enter!",
+                            f"⚠️ Your TikTok link (<code>{html.escape(r['code'])}</code>) became inactive on TikTok. Tap below or paste a fresh share link anytime!",
+                            reply_markup=InlineKeyboardMarkup(
+                                inline_keyboard=[[InlineKeyboardButton(text=i18n.t(_lang(int(r["user_id"])), "btn_replace_link"), callback_data="replace_link")]]
+                            ),
                         )
                     except Exception:
                         pass

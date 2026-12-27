@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS targets (
     need_type   TEXT NOT NULL DEFAULT 'any',       -- any | new_user
     sharer_id   TEXT NOT NULL DEFAULT '',
     owner_confirmed INTEGER NOT NULL DEFAULT 0,
+    last_ping_at INTEGER NOT NULL DEFAULT 0,
     helped_by   TEXT NOT NULL DEFAULT '',          -- csv of helper user_ids
     UNIQUE(user_id)
 );
@@ -193,6 +194,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE targets ADD COLUMN sharer_id TEXT NOT NULL DEFAULT ''")
         if "owner_confirmed" not in tcols:
             c.execute("ALTER TABLE targets ADD COLUMN owner_confirmed INTEGER NOT NULL DEFAULT 0")
+        if "last_ping_at" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN last_ping_at INTEGER NOT NULL DEFAULT 0")
         ucols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
         if "lang" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'")
@@ -300,24 +303,31 @@ def set_target(
     label_code: str | None = None,
     link: str = "",
     sharer_id: str = "",
+    force_reset: bool = False,
 ) -> dict:
     """Create or update the user's own target (the code/link they want helped)."""
     clean_code = code.strip()
     clean_link = link.strip()
     clean_sharer = (sharer_id or "").strip()
     ts = now()
+    adm = is_admin(user_id)
     with conn() as c:
         cur = c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
         if cur:
-            reset = cur["status"] in ("expired", "winner") or cur["code"] != clean_code
+            reset = (
+                force_reset
+                or cur["status"] in ("expired", "winner", "ready")
+                or cur["code"] != clean_code
+                or (adm and bool(clean_link) and bool(cur["link"]) and clean_link != cur["link"])
+            )
             if reset:
                 deadline = ts + CONFIG.deadline_hours * 3600
                 c.execute(
                     "UPDATE targets SET code=?, label_code=?, link=?, sharer_id=?, value='',"
-                    " slash_deadline_at=0, need_type='any', owner_confirmed=0,"
+                    " slash_deadline_at=0, need_type='any', owner_confirmed=0, last_ping_at=?,"
                     " created_at=?, deadline_at=?, status='open', slots_filled=0, slots_needed=?,"
                     " helped_by='' WHERE user_id=?",
-                    (clean_code, label_code, clean_link, clean_sharer, ts, deadline, CONFIG.slots_per_split, user_id),
+                    (clean_code, label_code, clean_link, clean_sharer, ts, ts, deadline, CONFIG.slots_per_split, user_id),
                 )
                 c.execute(
                     "UPDATE assignments SET status='expired', done_at=?"
@@ -328,15 +338,16 @@ def set_target(
                 c.execute(
                     "UPDATE targets SET label_code=COALESCE(?, label_code),"
                     " sharer_id=COALESCE(NULLIF(?, ''), sharer_id),"
+                    " last_ping_at=?,"
                     " link=COALESCE(NULLIF(?, ''), link) WHERE user_id=?",
-                    (label_code, clean_sharer, clean_link, user_id),
+                    (label_code, clean_sharer, ts, clean_link, user_id),
                 )
             return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
         deadline = ts + CONFIG.deadline_hours * 3600
         c.execute(
-            "INSERT INTO targets(user_id,code,label_code,link,sharer_id,created_at,deadline_at,slots_needed)"
-            " VALUES(?,?,?,?,?,?,?,?)",
-            (user_id, clean_code, label_code, clean_link, clean_sharer, ts, deadline, CONFIG.slots_per_split),
+            "INSERT INTO targets(user_id,code,label_code,link,sharer_id,created_at,deadline_at,last_ping_at,slots_needed)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            (user_id, clean_code, label_code, clean_link, clean_sharer, ts, deadline, ts, CONFIG.slots_per_split),
         )
         return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
 
@@ -774,6 +785,35 @@ def expire_target_by_id(target_id: int) -> None:
             "UPDATE assignments SET status='expired', done_at=? WHERE target_id=? AND status='pending'",
             (ts, target_id),
         )
+
+
+def targets_needing_alive_check(age_hours: int = 4, limit: int = 20) -> list[dict]:
+    """Return open targets untouched for >= age_hours and stamp last_ping_at so each gets asked once."""
+    ts = now()
+    cutoff = ts - age_hours * 3600
+    with conn() as c:
+        rows = c.execute(
+            "SELECT * FROM targets WHERE status='open' AND created_at <= ?"
+            " AND (COALESCE(last_ping_at,0)=0 OR last_ping_at <= ?) ORDER BY id ASC LIMIT ?",
+            (cutoff, cutoff, limit),
+        ).fetchall()
+        if not rows:
+            return []
+        ids = [int(r["id"]) for r in rows]
+        ph = ",".join("?" for _ in ids)
+        c.execute(f"UPDATE targets SET last_ping_at=? WHERE id IN ({ph})", [ts, *ids])
+        return [dict(r) for r in rows]
+
+
+def confirm_link_alive(user_id: int, target_id: int) -> bool:
+    ts = now()
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE targets SET last_ping_at=?, deadline_at=MAX(deadline_at, ?)"
+            " WHERE id=? AND user_id=? AND status='open'",
+            (ts, ts + 6 * 3600, target_id, user_id),
+        )
+        return cur.rowcount > 0
 
 
 def expire_stale() -> int:
