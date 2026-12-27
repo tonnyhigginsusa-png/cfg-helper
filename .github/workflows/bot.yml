@@ -40,11 +40,15 @@ jobs:
           python-version: "3.12"
       - name: Install deps
         run: pip install -r requirements.txt
-      - name: Restore previous DB & proofs artifact (if any)
-        continue-on-error: true
-        uses: actions/download-artifact@v4
+      - name: Restore persisted DB & proofs cache (keeps all joined users safe!)
+        uses: actions/cache/restore@v4
         with:
-          name: bot-db
+          path: |
+            bot.db
+            assets/proofs
+          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            bot-state-
       - name: Run bot (cloud 24/7 schedule; stop local PC service before starting)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -85,6 +89,14 @@ jobs:
             sleep 5
           done
           python -c "import sqlite3; c=sqlite3.connect('bot.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()" || true
+      - name: Save DB & proofs cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            bot.db
+            assets/proofs
+          key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload DB & proofs artifact
         if: always()
         uses: actions/upload-artifact@v4
