@@ -220,21 +220,29 @@ def kb_connect(lang: str = "en") -> InlineKeyboardMarkup:
     )
 
 
-def kb_status(lang: str = "en", need_type: str = "any", slots_needed: int | None = None) -> InlineKeyboardMarkup:
+def kb_status(
+    lang: str = "en",
+    need_type: str = "any",
+    slots_needed: int | None = None,
+    paused_tid: int | None = None,
+) -> InlineKeyboardMarkup:
     need_txt = "🆕 Needs New User: YES (Tap to toggle)" if need_type == "new_user" else "✅ Existing/Old Users OK (Tap if 99%)"
     goal = int(slots_needed or CONFIG.slots_per_split)
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=i18n.t(lang, "btn_replace_link"), callback_data="replace_link")],
-            [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
-            [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
-            [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
-            [
-                InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
-                InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
-            ],
-        ]
-    )
+    rows = [
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_replace_link"), callback_data="replace_link")],
+    ]
+    if paused_tid:
+        rows.append([InlineKeyboardButton(text="▶️ Resume My Link Now", callback_data=f"resume_target:{paused_tid}")])
+    rows += [
+        [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
+        [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+        ],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def kb_assignment(
@@ -254,6 +262,7 @@ def kb_assignment(
         if open_url:
             rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=open_url)])
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_target_maxed"), callback_data=f"maxed:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_daily_cap"), callback_data=f"limit:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}")])
@@ -263,7 +272,11 @@ def kb_assignment(
 def kb_dispute(assignment_id: int, lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=i18n.t(lang, "btn_report_fake"), callback_data=f"dispute:{assignment_id}")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_help_counted"), callback_data=f"help_thanks:{assignment_id}"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_report_fake"), callback_data=f"dispute:{assignment_id}"),
+            ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")],
         ]
     )
 
@@ -344,6 +357,9 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
         else f"\u2022 Daily slashes left: <b>{left_today}/{cap if cap > 0 else '∞'}</b> (resets midnight EST)"
     )
 
+    cooldown_until = int(t_row["cooldown_until"] or 0) if "cooldown_until" in t_row.keys() else 0
+    is_paused = cooldown_until > now_ts
+    status_disp = f"{t_row['status']} (paused {_fmt_hms(cooldown_until - now_ts)})" if is_paused else t_row["status"]
     lines = [
         "<b>📊 MY STATUS</b>",
         f"\u2022 Rank: <b>{lvl}</b> (<i>{next_lvl}</i>)",
@@ -352,7 +368,7 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
         f"\u2022 Total helps: <b>{helps}</b> · Winners helped: <b>{wins_helped}</b> · Bonus: <b>{bonus_pts} pts</b>",
         f"\u2022 Link mode: <b>{need_str}</b>",
         "\u2022 <i>Tip: Old/existing TikTok users give smaller cuts (~5–10+ clicks; 15–20+ on big carts). Switch to 🆕 New User at ~99%!</i>",
-        f"\u2022 Status: <b>{t_row['status']}</b>",
+        f"\u2022 Status: <b>{status_disp}</b>",
         f"\u2022 Link monitor: <b>Auto-checked live every 10m</b> (queue timer: <b>{_fmt_hms(q_left)}</b>)",
         f"\u2022 Code: <code>{html.escape(t_row['code'])}</code>",
         f"\u2022 Link: <code>{html.escape(shown)}</code>",
@@ -366,7 +382,12 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
         lines.insert(8, f"\u2022 Custom countdown: <b>{_fmt_hms(s_end - now_ts)}</b>")
     if p and not db.is_admin(uid):
         lines.append("\n📩 You have a pending task — tap <b>🤝 2. Help Someone</b>.")
-    return "\n".join(lines), kb_status(lang, need_type=need_type, slots_needed=int(t_row["slots_needed"]))
+    return "\n".join(lines), kb_status(
+        lang,
+        need_type=need_type,
+        slots_needed=int(t_row["slots_needed"]),
+        paused_tid=int(t_row["id"]) if is_paused else None,
+    )
 
 
 def _ensure_user(msg: Message) -> str:
@@ -1026,11 +1047,25 @@ async def _finalize_help(bot: Bot, helper_id: int, aid: int, photo_file_id: str 
             pass
     owner_id = int(row["user_id"])
     owner_lang = _lang(owner_id)
+    h_u = db.get_user(helper_id)
+    if db.is_admin(helper_id):
+        helper_disp = "Verified Member"
+    else:
+        h_lbl = db.mask_member_label(h_u, helper_id)
+        h_lvl, _ = db.member_level(h_u)
+        helper_disp = f"{h_lbl} [{h_lvl}]"
+    filled = int(row["slots_filled"])
+    needed = int(row["slots_needed"])
+    bar = "\u25b0" * filled + "\u25b1" * max(0, needed - filled)
+    left = max(0, needed - filled)
     caption = i18n.t(
         owner_lang,
         "owner_ping_helped",
-        filled=row["slots_filled"],
-        needed=row["slots_needed"],
+        helper=html.escape(helper_disp),
+        filled=filled,
+        needed=needed,
+        bar=bar,
+        left=left,
     )
     try:
         if photo_file_id:
@@ -1184,6 +1219,76 @@ async def on_proof_non_photo(msg: Message) -> None:
     await msg.answer(i18n.t(lang, "ask_screenshot"))
 
 
+@dp.callback_query(F.data.startswith("maxed:"))
+async def cb_maxed(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
+        return
+    tid = int(a["target_id"])
+    db.fail_assignment(aid, reason="target_maxed")
+    db.pause_target_cooldown(tid, hours=6)
+    db.log_event("target_maxed", uid, f"target:{tid}")
+    await _edit(
+        cb,
+        "✋ <b>Got it!</b> That member's link was paused for 6h so others aren't stuck (0 strikes, daily limit untouched). Checking next member…",
+    )
+    await _answer(cb, "Paused that link · getting next!")
+    tgt = db.target_by_id(tid)
+    if tgt and tgt["status"] == "open":
+        owner_id = int(tgt["user_id"])
+        o_lang = _lang(owner_id)
+        owner_kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=i18n.t(o_lang, "btn_replace_link"), callback_data="replace_link")],
+                [InlineKeyboardButton(text="🆕 Switch to New-User Mode", callback_data=f"set_newuser:{tid}")],
+                [InlineKeyboardButton(text="▶️ Resume Now", callback_data=f"resume_target:{tid}")],
+            ]
+        )
+        try:
+            await cb.bot.send_message(
+                owner_id,
+                f"🛑 <b>Max helps reached on TikTok!</b>\n\n"
+                f"A member reported TikTok blocked your link (<code>{html.escape(tgt['code'])}</code>) because it hit max assists.\n"
+                "We paused existing-user traffic for <b>6h</b> so other members can still help each other.\n\n"
+                "Choose an option below (or paste a fresh link anytime):",
+                reply_markup=owner_kb,
+            )
+        except Exception:
+            pass
+    await push_next_to(uid, cb.bot)
+
+
+@dp.callback_query(F.data.startswith("resume_target:"))
+async def cb_resume_target(cb: CallbackQuery) -> None:
+    tid = _cb_int(cb.data, 1)
+    ok = db.resume_target_cooldown(cb.from_user.id, tid) if tid else False
+    if ok:
+        txt, kb = _status_text(cb.from_user.id, _lang(cb.from_user.id))
+        await _edit(cb, "▶️ <b>Link resumed!</b> Back in the active queue.\n\n" + txt, reply_markup=kb)
+        await _answer(cb, "Resumed ✅")
+    else:
+        await _answer(cb, "Target not found.", True)
+
+
+@dp.callback_query(F.data.startswith("set_newuser:"))
+async def cb_set_newuser(cb: CallbackQuery) -> None:
+    tid = _cb_int(cb.data, 1)
+    ok = db.set_target_need_type(cb.from_user.id, tid, "new_user") if tid else False
+    if ok:
+        txt, kb = _status_text(cb.from_user.id, _lang(cb.from_user.id))
+        await _edit(cb, "🆕 <b>Switched to New-User Mode!</b>\n\n" + txt, reply_markup=kb)
+        await _answer(cb, "New-User Mode ✅")
+    else:
+        await _answer(cb, "Target not found.", True)
+
+
 @dp.callback_query(F.data.startswith("fail:"))
 async def cb_fail(cb: CallbackQuery) -> None:
     uid = cb.from_user.id
@@ -1235,6 +1340,45 @@ async def cb_fail(cb: CallbackQuery) -> None:
             except Exception:
                 pass
     await push_next_to(uid, cb.bot)
+
+
+@dp.callback_query(F.data.startswith("help_thanks:"))
+async def cb_help_thanks(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    aid = _cb_int(cb.data, 1)
+    res = db.confirm_help_counted(aid, uid) if aid is not None else None
+    if not res:
+        await _answer(cb, "Already confirmed or closed.", show_alert=True)
+        return
+    txt = f"✅ <b>Confirmed!</b> Progress: <b>{res['filled']}/{res['needed']}</b> — thank you for keeping the queue honest!"
+    try:
+        if cb.message.photo:
+            await cb.message.edit_caption(
+                caption=txt,
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")]]
+                ),
+            )
+        else:
+            await _edit(
+                cb,
+                txt,
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[[InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")]]
+                ),
+            )
+    except TelegramBadRequest:
+        pass
+    await _answer(cb, "Confirmed! Helper rewarded +5 pts 🎉")
+    try:
+        await cb.bot.send_message(
+            res["helper_id"],
+            f"🎉 <b>CONFIRMED BY MEMBER! (+5 Bonus Pts &amp; +5 Trust)</b>\n\n"
+            f"Your slash on <code>{html.escape(res['code'])}</code> was confirmed as counted in TikTok! Keep up the awesome teamwork 🔥",
+        )
+    except Exception:
+        pass
 
 
 @dp.callback_query(F.data.startswith("dispute:"))
@@ -1818,6 +1962,77 @@ async def cmd_admin(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
         return
     await msg.answer(dashboard.build_overview(), reply_markup=dashboard.kb_home())
+
+
+@dp.message(Command("backup"))
+async def cmd_backup_db(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    tmp = str(Path(tempfile.gettempdir()) / f"bot_backup_{int(time.time())}.db")
+    try:
+        snap = db.dump_clean_snapshot(tmp)
+        s = db.stats()
+        await msg.answer_document(
+            FSInputFile(snap, filename="bot_backup.db"),
+            caption=f"💾 <b>DB Snapshot</b> — 👥 {s['users']} users · 🎯 {s['open']} open · 🤝 {s['helps']} helps\n<i>Send this file back anytime to restore/merge all users safely.</i>",
+        )
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+@dp.callback_query(F.data == "adm:backup_db")
+async def cb_adm_backup_db(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    tmp = str(Path(tempfile.gettempdir()) / f"bot_backup_{int(time.time())}.db")
+    try:
+        snap = db.dump_clean_snapshot(tmp)
+        s = db.stats()
+        await cb.bot.send_document(
+            cb.from_user.id,
+            FSInputFile(snap, filename="bot_backup.db"),
+            caption=f"💾 <b>DB Snapshot</b> — 👥 {s['users']} users · 🎯 {s['open']} open · 🤝 {s['helps']} helps\n<i>Send this .db file back anytime to restore/merge all users safely.</i>",
+        )
+        await _answer(cb, "Backup sent to DM ✅")
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+@dp.message(F.document)
+async def on_admin_db_upload(msg: Message) -> None:
+    if not msg.from_user or not db.is_admin(msg.from_user.id):
+        return
+    doc = msg.document
+    if not doc or not (doc.file_name or "").lower().endswith(".db"):
+        return
+    tmp = str(Path(tempfile.gettempdir()) / f"restore_{int(time.time())}.db")
+    try:
+        f = await msg.bot.get_file(doc.file_id)
+        await msg.bot.download_file(f.file_path, destination=tmp)
+        res = db.merge_users_and_targets_from_db(tmp)
+        await msg.answer(
+            f"✅ <b>Safe Non-Destructive DB Merge Done!</b>\n"
+            f"• Restored users: <b>{res['added_users']}</b>\n"
+            f"• Restored targets: <b>{res['added_targets']}</b>\n"
+            "<i>All existing joined users stay 100% safe!</i>",
+        )
+    except Exception as exc:
+        await msg.answer(f"⚠️ Could not restore that DB file: <code>{html.escape(str(exc))}</code>")
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
 
 
 @dp.message(Command("stats"))
@@ -2457,6 +2672,24 @@ async def main() -> None:
     try:
         await dp.start_polling(bot)
     finally:
+        if CONFIG.admin_ids:
+            tmp_snap = str(Path(tempfile.gettempdir()) / f"shutdown_backup_{int(time.time())}.db")
+            try:
+                snap = db.dump_clean_snapshot(tmp_snap)
+                s = db.stats()
+                await bot.send_document(
+                    CONFIG.admin_ids[0],
+                    FSInputFile(snap, filename="bot_backup.db"),
+                    caption=f"💾 Auto-backup on cycle restart — 👥 {s['users']} users · 🤝 {s['helps']} helps",
+                )
+            except Exception:
+                pass
+            finally:
+                try:
+                    if os.path.exists(tmp_snap):
+                        os.remove(tmp_snap)
+                except OSError:
+                    pass
         for t in list(_bg_tasks):
             t.cancel()
         if srv:
