@@ -1,46 +1,49 @@
-"""Community help bot — generic claim-code queue.
-
-Flow:
-  /start -> register, then ask for the claim code you want HELPED.
-  -> user submits code -> target created -> scheduler assigns helpers.
-  -> each helper gets a DM with the link + "I clicked it" button.
-  -> pressing the button closes the assignment and fills one slot.
-  -> target fills `slots_per_split` slots -> enters the daily draw.
-  -> daily winner is broadcast.
-"""
+"""Community help bot — single-card newbie UI, 8 languages, verified links & anti-lie queue."""
 
 from __future__ import annotations
 
 import asyncio
-import re
+import hashlib
 import html
 import logging
+import os
+import re
+import tempfile
 import time
+from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F
-from aiogram.exceptions import TelegramBadRequest
 from aiogram.client.default import DefaultBotProperties
-from aiogram.types import LinkPreviewOptions
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
+    BotCommand,
     CallbackQuery,
     FSInputFile,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaPhoto,
+    InputProfilePhotoStatic,
+    MenuButtonCommands,
     Message,
+    ReplyKeyboardRemove,
 )
 
+import ai_brain
+import click_tracker
 import dashboard
 import db
+import i18n
 import link_engine
 import scheduler
 import tt_qr
 import tt_session
-from config import CONFIG
+import win_cards
+from config import BASE_DIR, CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -48,6 +51,23 @@ log = logging.getLogger("bot")
 
 dp = Dispatcher(storage=MemoryStorage())
 link = link_engine.LinkResolver()
+_qr_inflight: set[int] = set()
+_bg_tasks: set[asyncio.Task] = set()
+
+FAST_CLICK_SECONDS = scheduler.FAST_CLICK_SECONDS
+MIN_HELP_GAP_SECONDS = 25
+AUTO_BAN_STRIKES = scheduler.AUTO_BAN_STRIKES
+VALUE_RE = re.compile(r"^\$?\s*(\d{1,6}(?:[.,]\d{1,2})?)\s*$")
+AVATAR_PATH = BASE_DIR / "assets" / "bot_avatar.jpg"
+WELCOME_BANNER_PATH = BASE_DIR / "assets" / "welcome_banner.jpg"
+
+
+def _cb_int(data: str | None, idx: int = 1) -> int | None:
+    try:
+        parts = (data or "").split(":")
+        return int(parts[idx]) if len(parts) > idx else None
+    except (ValueError, TypeError):
+        return None
 
 
 async def _answer(cb: CallbackQuery, text: str | None = None, show_alert: bool = False) -> None:
@@ -58,64 +78,346 @@ async def _answer(cb: CallbackQuery, text: str | None = None, show_alert: bool =
 
 
 async def _edit(cb: CallbackQuery, text: str, reply_markup=None) -> None:
+    if cb.message and cb.message.photo:
+        try:
+            await cb.message.delete()
+        except Exception:
+            pass
+        await cb.message.answer(text, reply_markup=reply_markup)
+        return
     try:
         await cb.message.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
             raise
 
-FAST_CLICK_SECONDS = 8
-SKIP_STREAK_LIMIT = 3
-AUTO_BAN_STRIKES = 3
-
 
 class Form(StatesGroup):
     waiting_code = State()
     waiting_value = State()
+    waiting_timer = State()
+    waiting_username = State()
+    waiting_proof = State()
+    waiting_win_proof = State()
+    waiting_admin_proof = State()
+    waiting_unban = State()
+    waiting_prio_user = State()
+    waiting_broadcast = State()
 
 
-def kb_after_start() -> InlineKeyboardMarkup:
+def _lang(uid: int) -> str:
+    return db.get_lang(uid)
+
+
+def parse_duration_seconds(raw: str) -> int | None:
+    """Parse '00:32:58', '32:58', '2h 30m', '45m', '1.5h', or '90s' into seconds."""
+    s = (raw or "").strip().lower()
+    if not s:
+        return None
+    if ":" in s:
+        parts = s.split(":")
+        if len(parts) not in (2, 3) or not all(p.strip().isdigit() for p in parts):
+            return None
+        nums = [int(p.strip()) for p in parts]
+        if len(nums) == 3:
+            hh, mm, ss = nums
+            if mm >= 60 or ss >= 60:
+                return None
+            sec = hh * 3600 + mm * 60 + ss
+        else:
+            mm, ss = nums
+            if ss >= 60:
+                return None
+            sec = mm * 60 + ss
+        return sec if 0 < sec <= 30 * 86400 else None
+
+    token_re = re.compile(r"\s*(\d+(?:\.\d+)?)\s*(days?|d|hours?|hrs?|hr|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)?\s*")
+    pos = 0
+    total = 0.0
+    while pos < len(s):
+        m = token_re.match(s, pos)
+        if not m or m.end() == pos:
+            return None
+        pos = m.end()
+        val = float(m.group(1))
+        u = m.group(2) or "m"
+        if u.startswith("d"):
+            total += val * 86400
+        elif u.startswith("h"):
+            total += val * 3600
+        elif u.startswith("m"):
+            total += val * 60
+        else:
+            total += val
+    sec = int(total)
+    return sec if 0 < sec <= 30 * 86400 else None
+
+
+def _fmt_hms(seconds: int) -> str:
+    if seconds <= 0:
+        return "expired"
+    hh, rem = divmod(int(seconds), 3600)
+    mm, ss = divmod(rem, 60)
+    return f"{hh:02d}:{mm:02d}:{ss:02d}"
+
+
+def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMarkup:
+    """Single clean 2-column inline keyboard — every feature reachable by button."""
+    rows = [
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+        ],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_qr_connect"), callback_data="connect_menu"),
+        ],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_set_value"), callback_data="set_value"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_set_timer"), callback_data="set_timer"),
+        ],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_lb"), callback_data="lb"),
+        ],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_lang"), callback_data="pick_lang"),
+        ],
+    ]
+    if uid is not None and db.is_admin(uid):
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_admin"), callback_data="open_admin")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_lang() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="1\ufe0f\u20e3 Enter my link", callback_data="enter_code")],
-            [InlineKeyboardButton(text="2\ufe0f\u20e3 My status", callback_data="my_status")],
-            [InlineKeyboardButton(text="3\ufe0f\u20e3 Get a task to help", callback_data="next_help")],
-            [InlineKeyboardButton(text="4\ufe0f\u20e3 Connect TikTok (QR)", callback_data="qr_connect")],
-            [InlineKeyboardButton(text="5\ufe0f\u20e3 Leaderboard", callback_data="lb")],
-            [InlineKeyboardButton(text="6\ufe0f\u20e3 How it works", callback_data="howto")],
+            [
+                InlineKeyboardButton(text="🇬🇧 English", callback_data="lang:en"),
+                InlineKeyboardButton(text="🇸🇦 العربية", callback_data="lang:ar"),
+            ],
+            [
+                InlineKeyboardButton(text="🇫🇷 Français", callback_data="lang:fr"),
+                InlineKeyboardButton(text="🇪🇸 Español", callback_data="lang:es"),
+            ],
+            [
+                InlineKeyboardButton(text="🇨🇳 中文", callback_data="lang:zh"),
+                InlineKeyboardButton(text="🇧🇷 Português", callback_data="lang:pt"),
+            ],
+            [
+                InlineKeyboardButton(text="🇷🇺 Русский", callback_data="lang:ru"),
+                InlineKeyboardButton(text="🇹🇷 Türkçe", callback_data="lang:tr"),
+            ],
         ]
     )
 
 
-def kb_status() -> InlineKeyboardMarkup:
+def kb_connect(lang: str = "en") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="💰 Set total value", callback_data="set_value")],
-            [InlineKeyboardButton(text="🔄 Refresh", callback_data="my_status")],
-            [InlineKeyboardButton(text="« Menu", callback_data="menu")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_conn_user"), callback_data="conn_user")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_conn_qr"), callback_data="qr_connect")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_conn_cookie"), callback_data="conn_cookie")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
         ]
     )
 
 
-def kb_assignment(assignment_id: int) -> InlineKeyboardMarkup:
+def kb_status(lang: str = "en", need_type: str = "any", slots_needed: int | None = None) -> InlineKeyboardMarkup:
+    need_txt = "🆕 Needs New User: YES (Tap to toggle)" if need_type == "new_user" else "✅ Existing/Old Users OK (Tap if 99%)"
+    goal = int(slots_needed or CONFIG.slots_per_split)
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="\u2705 I did it (click here)", callback_data=f"done:{assignment_id}")],
-            [InlineKeyboardButton(text="\u23ed\ufe0f Skip this one", callback_data=f"skip:{assignment_id}")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_set_value"), callback_data="set_value"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_set_timer"), callback_data="set_timer"),
+            ],
+            [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
+            [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+            ],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+            ],
         ]
     )
 
 
-WELCOME = (
-    "<b>GET STARTED — 5 steps</b>\n\n"
-    "0\ufe0f\u20e3 Tap <b>4\ufe0f\u20e3 Connect TikTok (QR)</b> → scan the QR with your TikTok app.\n"
-    "1\ufe0f\u20e3 Tap <b>1\ufe0f\u20e3 Enter my link</b> and send your invite link.\n"
-    "2\ufe0f\u20e3 You get a <b>task</b>: open the link, press the action, come back.\n"
-    "3\ufe0f\u20e3 Tap <b>I did it</b> on your task.\n"
-    "4\ufe0f\u20e3 Help others — every {slots} helpers makes a target READY.\n\n"
-    "A winner is picked every <b>{hours}h</b>.\n\n"
-    "\u27a1\ufe0f Start now: tap <b>4\ufe0f\u20e3 Connect TikTok (QR)</b> below."
-)
+def kb_assignment(
+    assignment_id: int,
+    lang: str = "en",
+    track_url: str | None = None,
+    open_url: str | None = None,
+    step_open: bool = False,
+) -> InlineKeyboardMarkup:
+    rows = []
+    if track_url:
+        rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=track_url)])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
+    elif step_open:
+        rows.append([InlineKeyboardButton(text="🚀 Step 1: Open Link & Start Timer", callback_data=f"open_task:{assignment_id}")])
+    else:
+        if open_url:
+            rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=open_url)])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_daily_cap"), callback_data=f"limit:{assignment_id}")])
+    rows.append([
+        InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}"),
+        InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}"),
+    ])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_dispute(assignment_id: int, lang: str = "en") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_report_fake"), callback_data=f"dispute:{assignment_id}")],
+        ]
+    )
+
+
+def kb_cancel(lang: str = "en", target: str = "menu") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text=i18n.t(lang, "btn_cancel"), callback_data=target)]]
+    )
+
+
+def _build_home_card(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    u = db.get_user(uid)
+    t_row = db.get_target_by_user(uid)
+    helps = int(u["helps_done"]) if u else 0
+    is_adm = db.is_admin(uid)
+
+    has_active_link = bool(t_row and t_row["status"] != "expired")
+    s1 = i18n.t(lang, "step1_done", code=html.escape(t_row["code"])) if has_active_link else i18n.t(lang, "step1_todo")
+    if is_adm:
+        s2 = f"👑 <b>Step 2: Admin Optional</b> — Helping is optional (helped {helps} · tap 🤝 Help Someone anytime, or just collect!)"
+    elif helps > 0:
+        s2 = i18n.t(lang, "step2_done", helps=helps)
+    else:
+        s2 = i18n.t(lang, "step2_todo")
+
+    needed = t_row["slots_needed"] if t_row else CONFIG.slots_per_split
+    filled = t_row["slots_filled"] if t_row else 0
+    if t_row and t_row["status"] == "winner":
+        s3 = i18n.t(lang, "step3_winner")
+    elif t_row and t_row["status"] == "ready":
+        s3 = i18n.t(lang, "step3_ready", filled=filled, needed=needed, hours=CONFIG.deadline_hours)
+    else:
+        s3 = i18n.t(lang, "step3_wait", filled=filled, needed=needed)
+
+    if not has_active_link:
+        hint = i18n.t(lang, "hint_1")
+    elif is_adm:
+        hint = "👑 Members are slashing your link automatically with top win priority!"
+    elif helps == 0:
+        hint = i18n.t(lang, "hint_2")
+    else:
+        hint = i18n.t(lang, "hint_3", needed=needed)
+
+    checklist = "\n".join((s1, s2, s3))
+    text = i18n.t(lang, "welcome", checklist=checklist, next_hint=hint, slots=int(needed))
+    return text, kb_after_start(lang, uid=uid)
+
+
+def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
+    t_row = db.get_target_by_user(uid)
+    p = db.pending_assignment(uid)
+    acc = db.get_account(uid)
+    u = db.get_user(uid)
+    if not t_row:
+        return i18n.t(lang, "no_target_yet"), kb_after_start(lang, uid=uid)
+
+    now_ts = int(time.time())
+    shown = (t_row["link"] or "").strip() or t_row["code"]
+    q_left = int(t_row["deadline_at"]) - now_ts
+    s_end = int(t_row["slash_deadline_at"] or 0) if "slash_deadline_at" in t_row.keys() else 0
+    slash_str = _fmt_hms(s_end - now_ts) if s_end > 0 else "<i>not set (tap ⏱ Set Timer)</i>"
+
+    bar = "\u25b0" * int(t_row["slots_filled"]) + "\u25b1" * max(0, int(t_row["slots_needed"]) - int(t_row["slots_filled"]))
+    val = (t_row["value"] or "").strip()
+    val_str = f"<b>${html.escape(val)}</b>" if val else "<i>not set (tap 💰 Set Value)</i>"
+    acc_str = html.escape(acc["last_result"] or "✅") if (acc and acc["status"] == "ok") else "—"
+    profile = html.escape(t_row["label_code"]) if t_row["label_code"] else acc_str
+    helps = int(u["helps_done"]) if u else 0
+    helps_today = int(u["helps_today"]) if u else 0
+    wins_helped = int(u["wins_helped"]) if (u and "wins_helped" in u.keys()) else 0
+    bonus_pts = int(u["bonus_points"]) if (u and "bonus_points" in u.keys()) else 0
+    lvl, next_lvl = db.member_level(u)
+    cap = CONFIG.daily_slash_limit
+    left_today = max(0, cap - helps_today) if cap > 0 else "∞"
+    need_type = (t_row["need_type"] if "need_type" in t_row.keys() else "any") or "any"
+    need_str = "🆕 New / 30d-inactive user" if need_type == "new_user" else "✅ Existing/old TikTok users OK"
+    daily_line = (
+        "\u2022 Mode: <b>👑 Admin VIP (Helping Optional)</b> — top win priority with or without helping"
+        if db.is_admin(uid)
+        else f"\u2022 Daily slashes left: <b>{left_today}/{cap if cap > 0 else '∞'}</b> (resets midnight EST)"
+    )
+
+    lines = [
+        "<b>📊 MY STATUS</b>",
+        f"\u2022 Rank: <b>{lvl}</b> (<i>{next_lvl}</i>)",
+        f"\u2022 Helpers received: <b>{t_row['slots_filled']}/{t_row['slots_needed']}</b>  {bar}",
+        daily_line,
+        f"\u2022 Total helps: <b>{helps}</b> · Winners helped: <b>{wins_helped}</b> · Bonus: <b>{bonus_pts} pts</b>",
+        f"\u2022 Link mode: <b>{need_str}</b>",
+        "\u2022 <i>Tip: Old/existing TikTok users give smaller cuts (~5–10+ clicks; 15–20+ on big carts). Switch to 🆕 New User at ~99%!</i>",
+        f"\u2022 Status: <b>{t_row['status']}</b>",
+        f"\u2022 Total value: {val_str}",
+        f"\u2022 TikTok slash ends in: <b>{slash_str}</b>",
+        f"\u2022 Bot queue timer: <b>{_fmt_hms(q_left)}</b>",
+        f"\u2022 Code: <code>{html.escape(t_row['code'])}</code>",
+        f"\u2022 Link: <code>{html.escape(shown)}</code>",
+        f"\u2022 TikTok profile: {profile}",
+        "",
+        "<i>Earn +5 pts per slash, +10 daily 2/2 bonus, and +25 pts whenever a link you slashed wins!</i>",
+    ]
+    if p and not db.is_admin(uid):
+        lines.append("\n📩 You have a pending task — tap <b>🤝 2. Help Someone</b>.")
+    return "\n".join(lines), kb_status(lang, need_type=need_type, slots_needed=int(t_row["slots_needed"]))
+
+
+def _ensure_user(msg: Message) -> str:
+    u = msg.from_user
+    if u:
+        db.register_user(u.id, u.username, u.first_name)
+        db.ensure_admin(u.id)
+        return db.get_lang(u.id)
+    return "en"
+
+
+def _link_err_text(reason: str | None) -> str:
+    r = reason or "unknown"
+    if r == "link_inactive":
+        return "That TikTok invite link is expired or inactive. Generate a fresh link in TikTok and send it again."
+    if r in ("wrong_domain", "not_referral_link", "bad_input"):
+        return (
+            "That doesn't look like a valid TikTok invite link.\n\n"
+            "Copy the link from TikTok's Share button (e.g. <code>https://www.tiktok.com/d/1/...</code>) "
+            "and send it here, or /cancel."
+        )
+    if r.startswith("api_"):
+        return "TikTok rejected that link as unavailable or expired. Generate a fresh share link and try again."
+    if r.startswith("net:"):
+        return "Could not reach TikTok to check that link right now. Please try again in a moment."
+    return f"Could not verify that link ({html.escape(r)}). Try a fresh share link or /cancel."
+
+
+async def _clear_legacy_reply_kb(msg: Message, uid: int) -> None:
+    """Remove any old bottom ReplyKeyboard once so only the clean single card appears."""
+    key = f"rk_cleared_{uid}"
+    if db.get_state(key, "0") == "1":
+        return
+    try:
+        tmp = await msg.answer("⏳", reply_markup=ReplyKeyboardRemove())
+        await tmp.delete()
+    except Exception:
+        pass
+    db.set_state(key, "1")
 
 
 @dp.message(CommandStart())
@@ -125,182 +427,459 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     is_new = db.register_user(u.id, u.username, u.first_name)
     db.ensure_admin(u.id)
     promoted = db.claim_first_admin(u.id)
-    txt = WELCOME.format(slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours)
+    await _clear_legacy_reply_kb(msg, u.id)
+    lang = _lang(u.id)
+    first = html.escape((u.first_name or "Friend").strip() or "Friend")
     if is_new:
-        txt += "\n\n<i>Welcome. You are registered.</i>"
+        raw_lc = (getattr(u, "language_code", None) or "").split("-", 1)[0].lower()
+        greet_lang = raw_lc if raw_lc in i18n.LANGS else lang
+        s = db.stats()
+        cap = i18n.t(
+            greet_lang,
+            "hero_welcome",
+            name=first,
+            users=s["users"],
+            helps=s["helps"],
+            winners=s["winners"],
+            slots=CONFIG.slots_per_split,
+        )
+        sent = False
+        cached_fid = db.get_state("welcome_banner_fid", "")
+        if cached_fid:
+            try:
+                await msg.answer_photo(cached_fid, caption=cap, reply_markup=kb_lang())
+                sent = True
+            except Exception:
+                db.set_state("welcome_banner_fid", "")
+        if not sent and WELCOME_BANNER_PATH.exists():
+            try:
+                res_m = await msg.answer_photo(FSInputFile(WELCOME_BANNER_PATH), caption=cap, reply_markup=kb_lang())
+                if res_m.photo:
+                    db.set_state("welcome_banner_fid", res_m.photo[-1].file_id)
+                sent = True
+            except Exception:
+                pass
+        if not sent:
+            await msg.answer(cap, reply_markup=kb_lang())
+        return
+    txt, kb = _build_home_card(u.id, lang)
+    greet = f"👋 <b>Welcome back, {first}!</b> Let's keep slashing &amp; winning 🔥\n\n"
     if promoted:
         txt += "\n\n<b>You are the first admin.</b> Send /admin for the panel."
-    await msg.answer(txt, reply_markup=kb_after_start())
+    await msg.answer(greet + txt, reply_markup=kb)
+
+
+@dp.message(Command("lang"))
+async def cmd_lang(msg: Message, state: FSMContext) -> None:
+    await state.clear()
+    lang = _ensure_user(msg)
+    await msg.answer(i18n.t(lang, "choose_lang"), reply_markup=kb_lang())
+
+
+@dp.callback_query(F.data == "pick_lang")
+async def cb_pick_lang(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    await _edit(cb, i18n.t(lang, "choose_lang"), reply_markup=kb_lang())
+    await _answer(cb)
+
+
+@dp.callback_query(F.data.startswith("lang:"))
+async def cb_set_lang(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    code = cb.data.split(":")[1]
+    db.register_user(cb.from_user.id, cb.from_user.username, cb.from_user.first_name)
+    db.set_lang(cb.from_user.id, code)
+    lang = _lang(cb.from_user.id)
+    txt, kb = _build_home_card(cb.from_user.id, lang)
+    await _edit(cb, i18n.t(lang, "lang_saved", slots=CONFIG.slots_per_split) + "\n\n" + txt, reply_markup=kb)
+    await _answer(cb)
 
 
 @dp.callback_query(F.data == "enter_code")
 async def cb_enter_code(cb: CallbackQuery, state: FSMContext) -> None:
+    lang = _lang(cb.from_user.id)
+    if db.is_banned(cb.from_user.id):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
     await state.set_state(Form.waiting_code)
-    await _edit(cb, 
-        "<b>STEP 1 — send your link</b>\n\n"
-        "Send me your <b>invite link</b> (tiktok.com/d/1/...) or the code.\n\n"
-        "\u2022 Copy the link from the share button\n"
-        "\u2022 Send it as a normal message\n"
-        "\u2022 Send /cancel to stop"
-    )
-    await _answer(cb, )
+    await _edit(cb, i18n.t(lang, "ask_link"), reply_markup=kb_cancel(lang))
+    await _answer(cb)
 
 
 @dp.message(Command("cancel"))
 async def on_cancel(msg: Message, state: FSMContext) -> None:
+    lang = _ensure_user(msg)
     await state.clear()
-    await msg.answer("Cancelled.", reply_markup=kb_after_start())
+    txt, kb = _build_home_card(msg.from_user.id, lang)
+    await msg.answer(i18n.t(lang, "cancelled") + "\n\n" + txt, reply_markup=kb)
 
 
 @dp.message(Form.waiting_code)
 async def on_code(msg: Message, state: FSMContext) -> None:
-    db.ensure_admin(msg.from_user.id)
-    raw = (msg.text or "").strip()
-    code = None
-    link_url = ""
-    if link_engine.looks_like_link(raw):
-        # Try to pull the code straight out; otherwise fetch + fall back to a stable id
-        res = await link.extract_from_link(raw)
-        if res.ok and res.code:
-            code = res.code
-        else:
-            # link didn't expose a code (server rotates) — keep the link as-is
-            code = _link_key(raw)
-        link_url = raw
-    else:
-        code = link_engine.normalize_code(raw)
-        if not link_engine.valid_code(code):
-            await msg.answer(
-                "That doesn't look like a link or a code.\n\n"
-                "Send either:\n"
-                "• your <b>invite link</b> (tiktok.com/d/1/...)\n"
-                "• or your <b>invite code</b> (numbers only, e.g. 672888959)\n\n"
-                "Try again or /cancel.",
-            )
-            return
-        res = await link.verify_code(code)
-        if not res.ok:
-            await msg.answer(f"Could not verify that code ({html.escape(res.reason or 'unknown')}). Try again or /cancel.")
-            return
-    dup = db.target_by_code(code)
-    if dup and dup["user_id"] != msg.from_user.id:
-        db.add_strike(msg.from_user.id, "duplicate_link", code[:20])
-        await msg.answer("That link is already in the queue from another user. Submit your own link.")
+    lang = _ensure_user(msg)
+    if db.is_banned(msg.from_user.id):
+        await state.clear()
+        await msg.answer(i18n.t(lang, "banned"))
         return
-    tgt = db.set_target(msg.from_user.id, code, link=link_url)
+
+    raw = (msg.text or "").strip()
+    if not link_engine.looks_like_link(raw):
+        await msg.answer(i18n.t(lang, "ask_link"), reply_markup=kb_cancel(lang))
+        return
+
+    res = await link.extract_from_link(raw)
+    if not res.ok or not res.code:
+        await msg.answer(_link_err_text(res.reason), reply_markup=kb_cancel(lang))
+        return
+    code = res.code
+    label_code = res.label
+    sharer_id = res.sharer_id or ""
+    link_url = link_engine.extract_first_url(raw) or raw
+
+    dup = db.target_by_code(code) or db.target_by_code(link_url) or db.target_by_sharer(sharer_id)
+    if dup and dup["user_id"] != msg.from_user.id:
+        n_strikes = db.add_strike(msg.from_user.id, "duplicate_link", code[:20])
+        if n_strikes >= AUTO_BAN_STRIKES and not db.is_admin(msg.from_user.id):
+            db.ban_user(msg.from_user.id, "auto:duplicate_link")
+            await state.clear()
+            await msg.answer(i18n.t(lang, "banned"))
+            return
+        await msg.answer(i18n.t(lang, "dup_link"), reply_markup=kb_cancel(lang))
+        return
+
+    tgt = db.set_target(msg.from_user.id, code, label_code=label_code, link=link_url, sharer_id=sharer_id)
     await state.clear()
-    shown = link_url if link_url else code
     left = int(tgt["deadline_at"]) - int(time.time())
+    who = f" · <b>{html.escape(label_code)}</b>" if label_code else ""
     await msg.answer(
-        "<b>STEP 1 done \u2705</b>\n\n"
-        f"Saved: <code>{html.escape(shown)}</code>\n"
-        f"Progress: <b>{tgt['slots_filled']}/{tgt['slots_needed']}</b> helpers needed\n"
-        f"Expires in: <b>{db.fmt_left(left)}</b>\n\n"
-        "<b>Now do STEP 2</b>\n"
-        "I will DM you a task: open the link, press the action, come back and tap <b>I did it</b>.",
-        reply_markup=kb_after_start(),
+        i18n.t(
+            lang,
+            "link_saved",
+            code=html.escape(tgt["code"]),
+            who=who,
+            filled=tgt["slots_filled"],
+            needed=tgt["slots_needed"],
+            left=db.fmt_left(left),
+        ),
+        reply_markup=kb_after_start(lang, uid=msg.from_user.id),
     )
     await push_next_to(msg.from_user.id, msg.bot)
 
 
-def _link_key(link: str) -> str:
-    """Stable short key from a link when the promo code isn't exposed in the page."""
-    import hashlib
-    m = re.search(r"/d/1/([A-Za-z0-9_-]{4,40})", link)
-    base = m.group(1) if m else link
-    h = hashlib.sha1(base.encode()).hexdigest()[:12]
-    return f"L{h}"
-
-
 @dp.callback_query(F.data == "howto")
-async def cb_howto(cb: CallbackQuery) -> None:
-    await _edit(cb, 
-        "<b>HOW IT WORKS</b>\n\n"
-        "1\ufe0f\u20e3 <b>Enter my code</b> — send your link (or code) once.\n"
-        "2\ufe0f\u20e3 You get a <b>task</b> in DM: open the link, press the action.\n"
-        "3\ufe0f\u20e3 Tap <b>I did it</b>. One click per task.\n"
-        "4\ufe0f\u20e3 Help others every day — when your code gets enough helpers it becomes READY.\n\n"
-        "\u2022 Skipping 3 times = auto-ban\n"
-        "\u2022 Clicking too fast (under 8s) = strike\n"
-        "\u2022 Stay helpful and your code wins the daily draw",
-        reply_markup=kb_after_start(),
+async def cb_howto(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    await _edit(
+        cb,
+        i18n.t(lang, "howto", slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours),
+        reply_markup=kb_after_start(lang, uid=cb.from_user.id),
     )
-    await _answer(cb, )
+    await _answer(cb)
+
+
+def _proof_media_and_caption(p: dict, idx: int, total: int) -> tuple[str | FSInputFile, str, InlineKeyboardMarkup]:
+    s = db.stats()
+    kind_badge = "📸 Real Winner Screenshot" if p["kind"] == "screenshot" else "🏅 Verified Draw Receipt"
+    ts = time.strftime("%d %b %Y · %H:%M UTC", time.gmtime(int(p["created_at"])))
+    val_line = f"\n💰 Value: <b>${html.escape(p['value'])}</b>" if p.get("value") else ""
+    note_line = f"\n💬 Note: <i>{html.escape(p['note'])}</i>" if p.get("note") else ""
+    code_line = f"\n🔗 Code: <code>{html.escape(p['code'])}</code>" if p.get("code") else ""
+    cap = (
+        f"<b>🏆 VERIFIED WINNER PROOFS ({idx + 1}/{total})</b>\n"
+        f"<i>👥 {s['users']} members · 🤝 {s['helps']} real helps · 🏆 {s['winners']} wins</i>\n\n"
+        f"• Type: <b>{kind_badge}</b>\n"
+        f"• Winner: <b>{html.escape(p.get('handle') or 'Verified Member')}</b>"
+        f"{code_line}{val_line}{note_line}\n"
+        f"• Confirmed: <b>{ts}</b>"
+    )
+    media: str | FSInputFile = p.get("photo_file_id") or ""
+    if not media:
+        t_row = db.target_by_id(int(p.get("target_id") or 0))
+        filled = int(t_row["slots_filled"]) if t_row else CONFIG.slots_per_split
+        needed = int(t_row["slots_needed"]) if t_row else CONFIG.slots_per_split
+        card_path = win_cards.generate_winner_card(
+            target_id=int(p.get("target_id") or p["id"]),
+            handle=p.get("handle") or "Verified Member",
+            code=p.get("code") or "VERIFIED",
+            slots_filled=filled,
+            slots_needed=needed,
+            value=p.get("value") or "",
+            created_at=int(p["created_at"]),
+        )
+        media = FSInputFile(card_path)
+    nav = []
+    if idx > 0:
+        nav.append(InlineKeyboardButton(text="◀️ Newer", callback_data=f"proofs:{idx - 1}"))
+    nav.append(InlineKeyboardButton(text=f"{idx + 1} / {total}", callback_data="noop"))
+    if idx + 1 < total:
+        nav.append(InlineKeyboardButton(text="Older ▶️", callback_data=f"proofs:{idx + 1}"))
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            nav,
+            [
+                InlineKeyboardButton(text="🔗 Send My Link", callback_data="enter_code"),
+                InlineKeyboardButton(text="🏠 Main Menu", callback_data="menu"),
+            ],
+        ]
+    )
+    return media, cap, kb
+
+
+@dp.callback_query(F.data == "noop")
+async def cb_noop(cb: CallbackQuery) -> None:
+    await _answer(cb)
+
+
+@dp.callback_query(F.data.startswith("proofs:"))
+async def cb_proofs(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    idx = _cb_int(cb.data, 1) or 0
+    total = db.count_winner_proofs()
+    if total <= 0:
+        s = db.stats()
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+                ],
+                [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+            ]
+        )
+        await _edit(
+            cb,
+            i18n.t(lang, "proofs_empty", users=s["users"], helps=s["helps"], winners=s["winners"]),
+            reply_markup=kb,
+        )
+        await _answer(cb)
+        return
+    idx = max(0, min(idx, total - 1))
+    rows = db.list_winner_proofs(offset=idx, limit=1)
+    p = rows[0]
+    media, cap, kb = _proof_media_and_caption(p, idx, total)
+    if cb.message and cb.message.photo:
+        try:
+            await cb.message.edit_media(InputMediaPhoto(media=media, caption=cap), reply_markup=kb)
+            await _answer(cb)
+            return
+        except Exception:
+            pass
+    if cb.message:
+        try:
+            await cb.message.delete()
+        except Exception:
+            pass
+        await cb.message.answer_photo(media, caption=cap, reply_markup=kb)
+    await _answer(cb)
 
 
 @dp.callback_query(F.data == "my_status")
-async def cb_my_status(cb: CallbackQuery) -> None:
-    t = db.get_target_by_user(cb.from_user.id)
-    p = db.pending_assignment(cb.from_user.id)
-    if not t:
-        await _edit(cb, "You have no target yet. Tap <b>Enter claim code</b>.", reply_markup=kb_after_start())
-        await _answer(cb, )
-        return
-    shown = (t["link"] or "").strip() or t["code"]
-    left = int(t["deadline_at"]) - int(time.time())
-    hh, mm = divmod(max(0, left), 3600)
-    mm, ss = divmod(mm, 60)
-    bar = "\u25b0" * int(t["slots_filled"]) + "\u25b1" * max(0, int(t["slots_needed"]) - int(t["slots_filled"]))
-    val = (t["value"] or "").strip() or "—"
-    lines = [
-        "<b>YOUR QUEUE</b>",
-        f"\u2022 Total value: <b>{html.escape(val)}</b>" + (" (set by you)" if (t["value"] or "").strip() else ""),
-        f"\u2022 Queue deadline in: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>",
-        f"\u2022 Helpers: <b>{t['slots_filled']}/{t['slots_needed']}</b>  {bar}  (real taps only)",
-        f"\u2022 Status: <b>{t['status']}</b>",
-        f"\u2022 Link: <code>{html.escape(shown)}</code>",
-    ]
-    if t["status"] == "ready":
-        lines.append("\n\u2705 You are in the daily draw. Hold on.")
-    elif t["status"] == "expired":
-        lines.append("\n\u26a0\ufe0f Expired. Send your link again to re-enter.")
-    if not (t["value"] or "").strip():
-        lines.append("\nSend your total value with /value 99.41 to show it here.")
-    if p:
-        lines.append("\nYou have a pending task — check your DM.")
-    await _edit(cb, "\n".join(lines), reply_markup=kb_status())
-    await _answer(cb, )
+async def cb_my_status(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    txt, kb = _status_text(cb.from_user.id, lang)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb)
 
 
 @dp.callback_query(F.data == "menu")
-async def cb_menu(cb: CallbackQuery) -> None:
-    await _edit(cb, WELCOME.format(slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours), reply_markup=kb_after_start())
-    await _answer(cb, )
+async def cb_menu(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    txt, kb = _build_home_card(cb.from_user.id, lang)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb)
 
 
 @dp.callback_query(F.data == "set_value")
 async def cb_set_value(cb: CallbackQuery, state: FSMContext) -> None:
+    lang = _lang(cb.from_user.id)
     await state.set_state(Form.waiting_value)
-    await _edit(cb, "Send the <b>total value</b> you see in TikTok (e.g. <code>99.41</code>).", reply_markup=kb_after_start())
-    await _answer(cb, )
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_cancel"), callback_data="menu"),
+            ]
+        ]
+    )
+    await _edit(cb, i18n.t(lang, "ask_value"), reply_markup=kb)
+    await _answer(cb)
+
+
+@dp.callback_query(F.data == "clear_value")
+async def cb_clear_value(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    db.set_target_value(cb.from_user.id, "")
+    db.set_target_slash_deadline(cb.from_user.id, 0)
+    txt, kb = _status_text(cb.from_user.id, lang)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, "Cleared")
 
 
 @dp.message(Form.waiting_value)
 async def on_value(msg: Message, state: FSMContext) -> None:
-    v = (msg.text or "").strip().lstrip("$").strip()
-    if not v:
-        await msg.answer("Send a value like 99.41 or /cancel.")
+    lang = _ensure_user(msg)
+    raw = (msg.text or "").strip()
+    m = VALUE_RE.match(raw)
+    if not m:
+        await msg.answer("Send a number like <code>42.15</code>.", reply_markup=kb_cancel(lang, target="my_status"))
         return
-    db.set_target_value(msg.from_user.id, v)
+    clean = m.group(1).replace(",", ".")
+    ok = db.set_target_value(msg.from_user.id, clean)
     await state.clear()
-    await msg.answer(f"💰 Total value saved: <b>{html.escape(v)}</b>", reply_markup=kb_after_start())
+    if ok:
+        txt, kb = _status_text(msg.from_user.id, lang)
+        await msg.answer(f"💰 Saved: <b>${html.escape(clean)}</b>\n\n{txt}", reply_markup=kb)
+    else:
+        await msg.answer(i18n.t(lang, "no_target_yet"), reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+
+
+@dp.callback_query(F.data == "set_timer")
+async def cb_set_timer(cb: CallbackQuery, state: FSMContext) -> None:
+    lang = _lang(cb.from_user.id)
+    await state.set_state(Form.waiting_timer)
+    await _edit(cb, i18n.t(lang, "ask_timer"), reply_markup=kb_cancel(lang, target="menu"))
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_timer)
+async def on_timer(msg: Message, state: FSMContext) -> None:
+    lang = _ensure_user(msg)
+    secs = parse_duration_seconds(msg.text or "")
+    if secs is None:
+        await msg.answer("Use a format like <code>00:32:58</code>, <code>45m</code>, or <code>2h 15m</code>.", reply_markup=kb_cancel(lang, target="my_status"))
+        return
+    ends_at = int(time.time()) + secs
+    ok = db.set_target_slash_deadline(msg.from_user.id, ends_at)
+    await state.clear()
+    if ok:
+        txt, kb = _status_text(msg.from_user.id, lang)
+        await msg.answer(f"⏱ Timer saved (<b>{_fmt_hms(secs)}</b>)\n\n{txt}", reply_markup=kb)
+    else:
+        await msg.answer(i18n.t(lang, "no_target_yet"), reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+
+
+@dp.message(Command("expiry"))
+async def cmd_expiry(msg: Message) -> None:
+    lang = _ensure_user(msg)
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await msg.answer("Send remaining TikTok time like: <code>/expiry 00:32:58</code> or <code>/expiry 2h 30m</code>")
+        return
+    secs = parse_duration_seconds(parts[1])
+    if secs is None:
+        await msg.answer("Invalid time. Example: <code>/expiry 00:32:58</code> or <code>/expiry 45m</code>")
+        return
+    ok = db.set_target_slash_deadline(msg.from_user.id, int(time.time()) + secs)
+    if ok:
+        await msg.answer(f"⏱ TikTok slash expiry saved: <b>{_fmt_hms(secs)}</b>")
+    else:
+        await msg.answer(i18n.t(lang, "no_target_yet"))
+
+
+@dp.callback_query(F.data == "toggle_need")
+async def cb_toggle_need(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    nxt = db.toggle_target_need_type(cb.from_user.id)
+    if not nxt:
+        await _answer(cb, "Add your link first", True)
+        return
+    txt, kb = _status_text(cb.from_user.id, lang)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, "Needs New User ✅" if nxt == "new_user" else "Existing/Old Users OK ✅")
+
+
+@dp.callback_query(F.data == "set_slots")
+async def cb_set_slots(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    t_row = db.get_target_by_user(cb.from_user.id)
+    if not t_row:
+        await _answer(cb, "Add your link first!", True)
+        return
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⚡ 3 (Final Cut)", callback_data="slots_goal:3"),
+                InlineKeyboardButton(text="🔹 5 (Small Cart)", callback_data="slots_goal:5"),
+                InlineKeyboardButton(text="✅ 8 (Old-Users)", callback_data="slots_goal:8"),
+            ],
+            [
+                InlineKeyboardButton(text="🔥 10 (Medium)", callback_data="slots_goal:10"),
+                InlineKeyboardButton(text="💎 15 (Large)", callback_data="slots_goal:15"),
+                InlineKeyboardButton(text="👑 20 (High Value)", callback_data="slots_goal:20"),
+            ],
+            [InlineKeyboardButton(text="« Back to My Status", callback_data="my_status")],
+        ]
+    )
+    await _edit(
+        cb,
+        "<b>🎯 SET CLICKS GOAL (OLD vs NEW USERS)</b>\n\n"
+        "In TikTok Slash &amp; Free, existing (old) accounts give small cuts:\n"
+        "• <b>3</b> — card already at ~98–99% (just needs final push)\n"
+        "• <b>5–8</b> — smaller carts ($30–$100) using old/existing users\n"
+        "• <b>10–20</b> — higher-value carts ($120+)\n\n"
+        f"Current goal: <b>{t_row['slots_needed']}</b> ({t_row['slots_filled']} filled). Pick a target below:",
+        reply_markup=kb,
+    )
+    await _answer(cb)
+
+
+@dp.callback_query(F.data.startswith("slots_goal:"))
+async def cb_apply_slots_goal(cb: CallbackQuery) -> None:
+    lang = _lang(cb.from_user.id)
+    n = _cb_int(cb.data, 1)
+    if n is None:
+        await _answer(cb, "Invalid", True)
+        return
+    updated = db.set_target_slots_needed(cb.from_user.id, n)
+    if not updated:
+        await _answer(cb, "Add your link first!", True)
+        return
+    txt, kb = _status_text(cb.from_user.id, lang)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, f"Clicks goal updated → {updated['slots_needed']} ✅")
 
 
 @dp.callback_query(F.data == "next_help")
-async def cb_next_help(cb: CallbackQuery) -> None:
-    a = db.pending_assignment(cb.from_user.id)
-    if a:
-        await send_assignment(cb.from_user.id, a, cb.bot)
-        await _answer(cb, "Sent your current task")
+async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
         return
-    await push_next_to(cb.from_user.id, cb.bot)
-    await _answer(cb, "Checked the queue")
+    a = db.pending_assignment(uid)
+    if a:
+        await send_assignment(uid, a, cb.bot)
+        await _answer(cb)
+        return
+    is_adm = db.is_admin(uid)
+    u = db.get_user(uid)
+    if not is_adm and u and CONFIG.daily_slash_limit > 0 and int(u["helps_today"] or 0) >= CONFIG.daily_slash_limit:
+        await _answer(cb, "Daily 2/2 limit reached", True)
+        await cb.message.answer(
+            f"🛑 You already used <b>{u['helps_today']}/{CONFIG.daily_slash_limit}</b> daily TikTok slashes today! Limits reset around midnight EST.",
+            reply_markup=kb_after_start(lang, uid=uid),
+        )
+        return
+    sent = await push_next_to(uid, cb.bot, allow_admin=is_adm)
+    if sent:
+        await _answer(cb)
+    else:
+        await _answer(cb)
+        await cb.message.answer(i18n.t(lang, "no_tasks"), reply_markup=kb_after_start(lang, uid=uid))
 
 
-async def push_next_to(user_id: int, bot: Bot) -> bool:
-    t = db.get_target_by_user(user_id)
-    own = t["code"] if t else None
-    a = scheduler.assign_if_idle(user_id, own_code=own)
+async def push_next_to(user_id: int, bot: Bot, allow_admin: bool = False) -> bool:
+    t_row = db.get_target_by_user(user_id)
+    own = t_row["code"] if t_row else None
+    a = scheduler.assign_if_idle(user_id, own_code=own, allow_admin=allow_admin)
     if not a:
         return False
     await send_assignment(user_id, a, bot)
@@ -308,110 +887,371 @@ async def push_next_to(user_id: int, bot: Bot) -> bool:
 
 
 async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
+    lang = _lang(user_id)
     code = a["code"]
     link_url = ""
+    need_type = "any"
     with db.conn() as c:
-        row = c.execute("SELECT link FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        row = c.execute("SELECT link, need_type FROM targets WHERE id=?", (a["target_id"],)).fetchone()
         if row:
             link_url = (row["link"] or "").strip()
+            need_type = (row["need_type"] or "any")
     url = link_url or link_engine.share_url(code)
-    txt = (
-        "<b>STEP 2 — HELP SOMEONE</b>\n\n"
-        f"1\ufe0f\u20e3 Open this link:\n{html.escape(url)}\n"
-        f"2\ufe0f\u20e3 Press the action once on the page\n"
-        "3\ufe0f\u20e3 Come back and tap <b>\u2705 I did it</b> below\n\n"
-        f"Code: <code>{html.escape(code)}</code>\n"
-        "One click only. No spam."
+    badge = (
+        "\n⚠️ <b>Needs NEW or 30d-inactive TikTok account</b>"
+        if need_type == "new_user"
+        else "\n✅ <b>Existing TikTok accounts can slash this</b>"
     )
+    trk_url = click_tracker.tracker_url(a["id"])
+    already_clicked = int(a.get("clicked_at") or 0) > 0
+    if trk_url:
+        txt = i18n.t(lang, "task_dm", url=html.escape(trk_url)) + badge
+        kb = kb_assignment(a["id"], lang, track_url=trk_url)
+    elif not already_clicked:
+        txt = (
+            "<b>🤝 TASK — HELP A MEMBER</b>\n\n"
+            "Tap <b>🚀 Step 1: Open Link &amp; Start Timer</b> below to reveal &amp; open the link."
+            + badge
+        )
+        kb = kb_assignment(a["id"], lang, step_open=True)
+    else:
+        txt = i18n.t(lang, "task_dm", url=html.escape(url)) + badge
+        kb = kb_assignment(a["id"], lang, open_url=url, step_open=False)
     try:
-        await bot.send_message(user_id, txt, reply_markup=kb_assignment(a["id"]))
+        await bot.send_message(user_id, txt, reply_markup=kb)
     except Exception:
         log.exception("send_assignment failed for %s", user_id)
 
 
-@dp.callback_query(F.data.startswith("done:"))
-async def cb_done(cb: CallbackQuery) -> None:
-    if db.is_banned(cb.from_user.id):
-        await _answer(cb, "You are banned.", show_alert=True)
+@dp.callback_query(F.data.startswith("open_task:"))
+async def cb_open_task(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
         return
-    aid = int(cb.data.split(":")[1])
-    a = db.pending_assignment(cb.from_user.id)
-    if not a or a["id"] != aid:
-        await _answer(cb, "Not your task.", show_alert=True)
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
         return
-    elapsed = int(time.time()) - a["assigned_at"]
-    if elapsed < FAST_CLICK_SECONDS:
-        n = db.add_strike(cb.from_user.id, "too_fast", f"{elapsed}s")
-        await _answer(cb, "Too fast — a real click takes at least 8s.", show_alert=True)
-        if n == 2:
-            try:
-                await cb.bot.send_message(cb.from_user.id, "Warning: another suspicious action and you will be auto-banned.")
-            except Exception:
-                pass
-        if n >= AUTO_BAN_STRIKES:
-            db.ban_user(cb.from_user.id, "auto:fast_clicks")
+    info = db.mark_assignment_clicked(aid)
+    if not info:
+        await _answer(cb, "Task already closed.", show_alert=True)
         return
+    url = info["link"] or link_engine.share_url(info["code"])
+    need_type = "any"
+    tgt = db.target_by_id(a["target_id"])
+    if tgt and "need_type" in tgt.keys():
+        need_type = tgt["need_type"] or "any"
+    badge = (
+        "\n⚠️ <b>Needs NEW or 30d-inactive TikTok account</b>"
+        if need_type == "new_user"
+        else "\n✅ <b>Existing TikTok accounts can slash this</b>"
+    )
+    txt = i18n.t(lang, "task_dm", url=html.escape(url)) + badge
+    await _edit(cb, txt, reply_markup=kb_assignment(aid, lang, open_url=url, step_open=False))
+    await _answer(cb, "Tap 📲 Open in TikTok App below!")
+
+
+async def _finalize_help(bot: Bot, helper_id: int, aid: int, photo_file_id: str | None = None) -> dict | None:
     row = db.complete_assignment(aid, source="click")
     if not row:
-        await _answer(cb, "Already handled.", show_alert=True)
-        return
-    db.streak_bump(cb.from_user.id)
-    await _edit(cb,
-        f"✅ <b>Recorded.</b> You helped <code>{html.escape(row.get('code',''))}</code>.\n"
-        "Your next task is coming down."
+        return None
+    streak_days = db.streak_bump(helper_id)
+    if streak_days in (3, 5, 7, 14):
+        try:
+            await bot.send_message(
+                helper_id,
+                f"🔥 <b>{streak_days}-DAY STREAK!</b> Amazing consistency — keep going to boost your rank &amp; leaderboard points!",
+            )
+        except Exception:
+            pass
+    owner_id = int(row["user_id"])
+    owner_lang = _lang(owner_id)
+    caption = i18n.t(
+        owner_lang,
+        "owner_ping_helped",
+        filled=row["slots_filled"],
+        needed=row["slots_needed"],
     )
-    await _answer(cb, "Nice")
+    try:
+        if photo_file_id:
+            await bot.send_photo(owner_id, photo_file_id, caption=caption, reply_markup=kb_dispute(aid, owner_lang))
+        else:
+            await bot.send_message(owner_id, caption, reply_markup=kb_dispute(aid, owner_lang))
+    except Exception:
+        pass
     if row["status"] == "ready":
         ok, why = db.eligible_for_winner(row["user_id"])
         if not ok:
             db.log_event("ready_blocked", row["user_id"], why)
         else:
-            await notify_ready(cb.bot, row)
-    await push_next_to(cb.from_user.id, cb.bot)
+            # Ask owner to verify all slashes truly counted in TikTok before entering draw
+            try:
+                chk_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text="✅ Yes, all counted! Enter Draw", callback_data=f"readyok:{row['id']}")],
+                        [InlineKeyboardButton(text="📊 Check My Status", callback_data="my_status")],
+                    ]
+                )
+                await bot.send_message(
+                    owner_id,
+                    f"🎯 <b>Your link reached {row['slots_filled']}/{row['slots_needed']} helpers!</b>\n\n"
+                    "Open TikTok now and make sure those slashes actually counted.\n"
+                    "• If any helper lied, tap <b>❌ Report fake</b> on their alert above.\n"
+                    "• If everything counted for real, tap <b>✅ Yes, all counted!</b> below to lock in for the winner draw.",
+                    reply_markup=chk_kb,
+                )
+            except Exception:
+                pass
+            await notify_ready(bot, row)
+    return row
 
 
-@dp.callback_query(F.data.startswith("res:"))
-async def cb_result(cb: CallbackQuery) -> None:
-    parts = cb.data.split(":")
-    aid = int(parts[1])
-    ok = parts[2] == "ok"
-    db.set_result(aid, "success" if ok else "failed")
-    await _edit(cb,
-        "✅ <b>Recorded as success.</b>" if ok else "❌ <b>Recorded as failed.</b>",
+@dp.callback_query(F.data.startswith("readyok:"))
+async def cb_ready_ok(cb: CallbackQuery) -> None:
+    tid = _cb_int(cb.data, 1)
+    if tid is None:
+        await _answer(cb, "Invalid.", True)
+        return
+    t_row = db.target_by_id(tid)
+    if not t_row or int(t_row["user_id"]) != cb.from_user.id or t_row["status"] != "ready":
+        await _answer(cb, "Target not ready or not yours.", True)
+        return
+    db.confirm_target_ready(cb.from_user.id)
+    await _edit(cb, "✅ <b>Verified &amp; locked in!</b> You are now eligible for the next verified winner draw.")
+    await _answer(cb, "Confirmed ✅")
+
+
+@dp.callback_query(F.data.startswith("done:"))
+async def cb_done(cb: CallbackQuery, state: FSMContext) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
+        return
+    u = db.get_user(uid)
+    if u and int(u["last_help_at"] or 0) > 0 and (int(time.time()) - int(u["last_help_at"])) < MIN_HELP_GAP_SECONDS:
+        wait_s = MIN_HELP_GAP_SECONDS - (int(time.time()) - int(u["last_help_at"]))
+        await _answer(cb, f"Please wait {wait_s}s and finish slashing in TikTok first.", show_alert=True)
+        return
+    clicked_ts = int(a["clicked_at"] or 0) if "clicked_at" in a.keys() else 0
+    if clicked_ts <= 0:
+        await _answer(cb, "Open the TikTok link first before tapping ✅ I helped!", show_alert=True)
+        return
+    fast_sec = ai_brain.fast_click_seconds()
+    elapsed = int(time.time()) - clicked_ts
+    if elapsed < fast_sec:
+        with db.conn() as c:
+            already = c.execute(
+                "SELECT 1 FROM strikes WHERE user_id=? AND kind='too_fast' AND detail=? LIMIT 1",
+                (uid, f"assign:{aid}"),
+            ).fetchone()
+        if already:
+            await _answer(cb, i18n.t(lang, "too_fast", sec=fast_sec), show_alert=True)
+            return
+        n = db.add_strike(uid, "too_fast", f"assign:{aid}")
+        await _answer(cb, i18n.t(lang, "too_fast", sec=fast_sec), show_alert=True)
+        if n == 2 and not db.is_admin(uid):
+            try:
+                await cb.bot.send_message(uid, "Warning: 1 more strike and you will be auto-banned.")
+            except Exception:
+                pass
+        if n >= AUTO_BAN_STRIKES and not db.is_admin(uid):
+            db.ban_user(uid, "auto:fast_clicks")
+            try:
+                await cb.bot.send_message(uid, i18n.t(lang, "banned"))
+            except Exception:
+                pass
+        return
+
+    if db.get_state("proof_mode", "0") == "1":
+        await state.set_state(Form.waiting_proof)
+        await state.update_data(proof_aid=aid)
+        await _edit(cb, i18n.t(lang, "ask_screenshot"), reply_markup=kb_cancel(lang))
+        await _answer(cb)
+        return
+
+    row = await _finalize_help(cb.bot, uid, aid)
+    if not row:
+        await _edit(cb, "Task expired or already closed.")
+        await _answer(cb)
+        await push_next_to(uid, cb.bot)
+        return
+    await _edit(cb, i18n.t(lang, "recorded", code=html.escape(row.get("code", ""))))
+    await _answer(cb)
+    await push_next_to(uid, cb.bot)
+
+
+@dp.message(Form.waiting_proof, F.photo)
+async def on_proof_photo(msg: Message, state: FSMContext) -> None:
+    lang = _ensure_user(msg)
+    data = await state.get_data()
+    aid = int(data.get("proof_aid") or 0)
+    a = db.pending_assignment(msg.from_user.id)
+    if not a or a["id"] != aid:
+        await state.clear()
+        await msg.answer("Task expired or already closed.", reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+        return
+    photo = msg.photo[-1]
+    if not db.claim_proof_hash(photo.file_unique_id, msg.from_user.id, aid):
+        n = db.add_strike(msg.from_user.id, "fake_help", f"recycled_proof:{aid}")
+        if n >= AUTO_BAN_STRIKES and not db.is_admin(msg.from_user.id):
+            db.ban_user(msg.from_user.id, "auto:recycled_proof")
+            await state.clear()
+            await msg.answer(i18n.t(lang, "banned"))
+            return
+        await msg.answer(
+            f"⚠️ <b>Duplicate screenshot detected!</b> You already used this image before (Strike {n}/{AUTO_BAN_STRIKES}). Send a fresh screenshot of this task.",
+            reply_markup=kb_cancel(lang),
+        )
+        return
+    await state.clear()
+    row = await _finalize_help(msg.bot, msg.from_user.id, aid, photo_file_id=photo.file_id)
+    if not row:
+        await msg.answer("Task expired or already closed.", reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+        return
+    await msg.answer(i18n.t(lang, "recorded", code=html.escape(row.get("code", ""))), reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+    await push_next_to(msg.from_user.id, msg.bot)
+
+
+@dp.message(Form.waiting_proof)
+async def on_proof_non_photo(msg: Message) -> None:
+    lang = _ensure_user(msg)
+    await msg.answer(i18n.t(lang, "ask_screenshot"))
+
+
+@dp.callback_query(F.data.startswith("fail:"))
+async def cb_fail(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
+        return
+    if db.recent_fail_count(uid, hours=24) >= 6:
+        db.fail_assignment(aid, reason="excess_fails")
+        await _edit(cb, "⚠️ Too many blocked reports today. Tasks paused briefly to protect the queue.")
+        await _answer(cb, "Paused", True)
+        return
+    res = db.fail_assignment(aid, reason="cant_help")
+    await _edit(cb, i18n.t(lang, "cant_help_recorded"))
+    await _answer(cb)
+    if res and res["fail_count"] == 3:
+        db.log_event("target_flagged", None, f"target:{res['target_id']} fails:{res['fail_count']}")
+        for admin in CONFIG.admin_ids:
+            try:
+                await cb.bot.send_message(
+                    admin,
+                    f"⚠️ Target <code>{html.escape(res['code'])}</code> was reported blocked/unreachable by {res['fail_count']} helpers.",
+                )
+            except Exception:
+                pass
+    await push_next_to(uid, cb.bot)
+
+
+@dp.callback_query(F.data.startswith("dispute:"))
+async def cb_dispute(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    aid = _cb_int(cb.data, 1)
+    res = db.dispute_assignment(aid, reporter_id=uid) if aid is not None else None
+    if not res:
+        await _answer(cb, "Already reported or invalid.", show_alert=True)
+        return
+    try:
+        if cb.message.photo:
+            await cb.message.edit_caption(caption=i18n.t(lang, "fake_reported_owner"))
+        else:
+            await _edit(cb, i18n.t(lang, "fake_reported_owner"))
+    except TelegramBadRequest:
+        pass
+    await _answer(cb, "Reported")
+    helper_id = res["helper_id"]
+    h_lang = _lang(helper_id)
+    try:
+        await cb.bot.send_message(
+            helper_id,
+            i18n.t(h_lang, "fake_reported_helper", code=html.escape(res["code"]), n=res["strikes"]),
+        )
+        if res["banned"]:
+            await cb.bot.send_message(helper_id, i18n.t(h_lang, "banned"))
+    except Exception:
+        pass
+
+
+@dp.callback_query(F.data.startswith("limit:"))
+async def cb_daily_limit(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
+        return
+    db.fail_assignment(aid, reason="daily_limit")
+    db.mark_daily_limit_reached(uid, max(1, CONFIG.daily_slash_limit))
+    await _edit(
+        cb,
+        "🛑 Noted! Tasks paused for today (2/2 daily limit reached). They resume automatically after midnight EST.",
     )
-    await _answer(cb, "Saved")
-    if ok:
-        await push_next_to(cb.from_user.id, cb.bot)
+    await _answer(cb, "Paused until reset")
 
 
 @dp.callback_query(F.data.startswith("skip:"))
 async def cb_skip(cb: CallbackQuery) -> None:
-    if db.is_banned(cb.from_user.id):
-        await _answer(cb, "You are banned.", show_alert=True)
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
         return
-    aid = int(cb.data.split(":")[1])
-    a = db.pending_assignment(cb.from_user.id)
-    if not a or a["id"] != aid:
-        await _answer(cb, "Not your task.", show_alert=True)
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, "Task already closed.", show_alert=True)
+        return
+    tgt = db.target_by_id(a["target_id"])
+    if tgt and (tgt["need_type"] if "need_type" in tgt.keys() else "any") == "new_user":
+        db.fail_assignment(aid, reason="need_new_user")
+        await _edit(cb, "⏭ Skipped (new-user-only task — no strike). Checking next task…")
+        await _answer(cb)
+        await push_next_to(uid, cb.bot)
         return
     db.skip_assignment(aid)
-    n = db.add_strike(cb.from_user.id, "skipped", "skip")
-    await _edit(cb, "Skipped. Send <b>Get my next task</b> to continue.")
-    if n == 2:
+    if db.is_admin(uid):
+        await _edit(cb, "⏭ Skipped (admin optional).")
+        await _answer(cb, "Skipped")
+        return
+    n = db.add_strike(uid, "skipped", "skip")
+    await _edit(cb, "⏭ Skipped.")
+    if n == 2 and not db.is_admin(uid):
         try:
-            await cb.bot.send_message(cb.from_user.id, "Warning: skipping again will get you auto-banned.")
+            await cb.bot.send_message(uid, "Warning: skipping again will get you auto-banned.")
         except Exception:
             pass
-    if n >= AUTO_BAN_STRIKES:
-        db.ban_user(cb.from_user.id, "auto:skips")
+    if n >= AUTO_BAN_STRIKES and not db.is_admin(uid):
+        db.ban_user(uid, "auto:skips")
         try:
-            await cb.bot.send_message(cb.from_user.id, "You have been auto-banned for skipping.")
+            await cb.bot.send_message(uid, i18n.t(lang, "banned"))
         except Exception:
             pass
-        await _answer(cb, "Auto-banned for skipping too often.")
+        await _answer(cb, "Auto-banned")
     else:
-        await _answer(cb, f"Skipped ({n}/{AUTO_BAN_STRIKES}).")
-    await push_next_to(cb.from_user.id, cb.bot)
+        await _answer(cb, f"Skipped ({n}/{AUTO_BAN_STRIKES})")
+    await push_next_to(uid, cb.bot)
 
 
 async def notify_ready(bot: Bot, target: dict) -> None:
@@ -428,6 +1268,224 @@ async def notify_ready(bot: Bot, target: dict) -> None:
             pass
 
 
+# ───────────────────── TikTok Connect (3 easy methods) ─────────────────────
+
+
+@dp.callback_query(F.data == "connect_menu")
+async def cb_connect_menu(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    if db.is_banned(cb.from_user.id):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    await _edit(cb, i18n.t(lang, "connect_menu"), reply_markup=kb_connect(lang))
+    await _answer(cb)
+
+
+@dp.callback_query(F.data == "conn_user")
+async def cb_conn_user(cb: CallbackQuery, state: FSMContext) -> None:
+    lang = _lang(cb.from_user.id)
+    await state.set_state(Form.waiting_username)
+    await _edit(cb, i18n.t(lang, "ask_username"), reply_markup=kb_cancel(lang, target="connect_menu"))
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_username)
+async def on_username_input(msg: Message, state: FSMContext) -> None:
+    lang = _ensure_user(msg)
+    raw = (msg.text or "").strip()
+    info = await asyncio.to_thread(tt_session.check_username, raw)
+    if not info.get("ok"):
+        await msg.answer(
+            "⚠️ Couldn't find that TikTok @username. Check the spelling (e.g. <code>@username</code>) and try again.",
+            reply_markup=kb_cancel(lang, target="connect_menu"),
+        )
+        return
+    await state.clear()
+    handle = info["username"]
+    name = info.get("screen_name") or handle
+    db.set_account(msg.from_user.id, f"handle:{handle}")
+    db.set_account_result(msg.from_user.id, "success")
+    with db.conn() as c:
+        c.execute("UPDATE accounts SET last_result=? WHERE user_id=?", (f"@{handle}", msg.from_user.id))
+    await msg.answer(
+        f"✅ <b>TikTok linked!</b>\nProfile: <b>{html.escape(name)}</b> (<code>@{html.escape(handle)}</code>)",
+        reply_markup=kb_after_start(lang, uid=msg.from_user.id),
+    )
+
+
+@dp.callback_query(F.data == "conn_cookie")
+async def cb_conn_cookie(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    await _edit(
+        cb,
+        "🍪 Send <code>/connect sessionid=...</code> (or paste your 32-char hex sessionid directly).",
+        reply_markup=kb_connect(lang),
+    )
+    await _answer(cb)
+
+
+async def _save_and_check_session(uid: int, sid: str) -> str:
+    info = await asyncio.to_thread(tt_session.check_session, sid)
+    if info.get("ok"):
+        tt_uid = str(info["user_id"])
+        db.set_account(uid, f"uid:{tt_uid}")
+        db.set_account_result(uid, "success")
+        name = html.escape(info.get("screen_name") or tt_uid)
+        with db.conn() as c:
+            c.execute("UPDATE accounts SET last_result=? WHERE user_id=?", (f"uid:{tt_uid}", uid))
+        return (
+            f"✅ <b>Connected</b> — TikTok account: <b>{name}</b>"
+            f"\nuser_id: <code>{html.escape(tt_uid)}</code>"
+        )
+    err = str(info.get("error") or "rejected")
+    return f"⚠️ TikTok rejected that session ({html.escape(err)}). Try 👤 By @username instead."
+
+
+def _extract_sid(arg: str) -> str:
+    m = re.search(r"(?:^|;\s*)sessionid=([^;\s]+)", arg, re.I)
+    if m:
+        return m.group(1).strip()
+    return arg.strip().split("=", 1)[-1].strip()
+
+
+@dp.message(Command("connect"))
+async def cmd_connect(msg: Message) -> None:
+    _ensure_user(msg)
+    if db.is_banned(msg.from_user.id):
+        return
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2 or not parts[1].strip():
+        await msg.answer(i18n.t(_lang(msg.from_user.id), "connect_menu"), reply_markup=kb_connect(_lang(msg.from_user.id)))
+        return
+    arg = parts[1].strip()
+    if arg.startswith("@"):
+        info = await asyncio.to_thread(tt_session.check_username, arg)
+        if info.get("ok"):
+            handle = info["username"]
+            db.set_account(msg.from_user.id, f"handle:{handle}")
+            db.set_account_result(msg.from_user.id, "success")
+            with db.conn() as c:
+                c.execute("UPDATE accounts SET last_result=? WHERE user_id=?", (f"@{handle}", msg.from_user.id))
+            await msg.answer(f"✅ Linked: <b>{html.escape(info['screen_name'])}</b> (<code>@{html.escape(handle)}</code>)")
+        else:
+            await msg.answer("⚠️ TikTok username not found.")
+        return
+    await msg.answer(await _save_and_check_session(msg.from_user.id, _extract_sid(arg)))
+
+
+@dp.message(F.text.regexp(r"^\s*(?:sessionid\s*=\s*)?[0-9a-fA-F]{24,64}\s*$"))
+async def on_raw_session(msg: Message) -> None:
+    _ensure_user(msg)
+    if db.is_banned(msg.from_user.id):
+        return
+    raw = (msg.text or "").strip()
+    token = raw.split("=", 1)[1].strip() if "=" in raw else raw
+    await msg.answer(await _save_and_check_session(msg.from_user.id, token))
+
+
+async def _qr_flow(bot: Bot, uid: int) -> None:
+    lang = _lang(uid)
+    if uid in _qr_inflight:
+        await bot.send_message(uid, "QR login is already open — use the QR image above or wait.")
+        return
+    _qr_inflight.add(uid)
+    qr_path = str(Path(tempfile.gettempdir()) / f"qr_{uid}_{int(time.time())}.png")
+    try:
+        loop = asyncio.get_running_loop()
+        ready = asyncio.Event()
+        fut = loop.run_in_executor(
+            None,
+            lambda: tt_qr.run_qr_login(qr_path, lambda p: loop.call_soon_threadsafe(ready.set)),
+        )
+        try:
+            await asyncio.wait_for(ready.wait(), 45)
+            await bot.send_photo(
+                uid,
+                FSInputFile(qr_path),
+                caption=i18n.t(lang, "qr_same_phone"),
+            )
+        except Exception:
+            await bot.send_message(uid, "QR unavailable right now — use 👤 By @username instead (much faster!).", reply_markup=kb_connect(lang))
+            return
+        finally:
+            try:
+                if os.path.exists(qr_path):
+                    os.remove(qr_path)
+            except OSError:
+                pass
+
+        sid = None
+        try:
+            sid = await fut
+        except Exception:
+            pass
+        if sid:
+            await bot.send_message(uid, await _save_and_check_session(uid, sid), reply_markup=kb_after_start(lang, uid=uid))
+        else:
+            await bot.send_message(uid, "QR expired. Try 👤 By @username anytime.", reply_markup=kb_connect(lang))
+    finally:
+        _qr_inflight.discard(uid)
+
+
+@dp.callback_query(F.data == "qr_connect")
+async def cb_qr_connect(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    if db.is_banned(cb.from_user.id):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    db.register_user(cb.from_user.id, cb.from_user.username, cb.from_user.first_name)
+    await _answer(cb, "Opening QR…")
+    await cb.message.answer("Generating TikTok QR (~5–10s)…")
+    asyncio.create_task(_qr_flow(cb.bot, cb.from_user.id))
+
+
+@dp.message(Command("qr"))
+async def cmd_qr(msg: Message, state: FSMContext) -> None:
+    await state.clear()
+    _ensure_user(msg)
+    if db.is_banned(msg.from_user.id):
+        return
+    await msg.answer("Generating TikTok QR (~5–10s)…")
+    asyncio.create_task(_qr_flow(msg.bot, msg.from_user.id))
+
+
+# ───────────────────── Info, Stats & Admin Commands ─────────────────────
+
+
+@dp.callback_query(F.data == "lb")
+async def cb_lb_public(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    rows = db.leaderboard(10, include_admins=False)
+    if not rows:
+        await _edit(cb, i18n.t(lang, "lb_empty"), reply_markup=kb_after_start(lang, uid=cb.from_user.id))
+        await _answer(cb)
+        return
+    lines = [i18n.t(lang, "lb_title")]
+    seen_self = False
+    for i, r in enumerate(rows, 1):
+        uid_r = int(r["user_id"])
+        if uid_r == cb.from_user.id:
+            seen_self = True
+        nm = html.escape(db.mask_member_label(r, uid_r))
+        lvl, _ = db.member_level(r)
+        wins = int(r["wins_helped"] if "wins_helped" in r.keys() else 0)
+        pts = int(r["bonus_points"] if "bonus_points" in r.keys() else 0)
+        lines.append(f"{i}. <b>{nm}</b> [{lvl}] — <b>{r['helps_done']}</b> helps · {wins} wins · <b>{pts} pts</b>")
+    if not seen_self and not db.is_admin(cb.from_user.id):
+        me = db.get_user(cb.from_user.id)
+        if me:
+            nm_me = html.escape(db.mask_member_label(me, cb.from_user.id))
+            lvl_me, _ = db.member_level(me)
+            pts_me = int(me["bonus_points"] if "bonus_points" in me.keys() else 0)
+            lines.append(f"\n<i>Your rank: {nm_me} [{lvl_me}] — {me['helps_done']} helps · {pts_me} pts</i>")
+    await _edit(cb, "\n".join(lines), reply_markup=kb_after_start(lang, uid=cb.from_user.id))
+    await _answer(cb)
+
+
 @dp.message(Command("status"))
 async def cmd_status(msg: Message) -> None:
     s = db.stats()
@@ -435,6 +1493,254 @@ async def cmd_status(msg: Message) -> None:
         f"users: <b>{s['users']}</b>\nopen: <b>{s['open']}</b>\n"
         f"ready: <b>{s['ready']}</b>\nwinners: <b>{s['winners']}</b>\nhelps: <b>{s['helps']}</b>"
     )
+
+
+@dp.message(Command("value"))
+async def cmd_value(msg: Message) -> None:
+    lang = _ensure_user(msg)
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await msg.answer("Send your total value like: <code>/value 42.15</code>")
+        return
+    m = VALUE_RE.match(parts[1].strip())
+    if not m:
+        await msg.answer("Send a numeric value like: <code>/value 42.15</code>")
+        return
+    clean = m.group(1).replace(",", ".")
+    ok = db.set_target_value(msg.from_user.id, clean)
+    if ok:
+        await msg.answer(f"💰 Total value saved: <b>${html.escape(clean)}</b>")
+    else:
+        await msg.answer(i18n.t(lang, "no_target_yet"))
+
+
+@dp.message(Command("id"))
+async def cmd_id(msg: Message) -> None:
+    await msg.answer(f"Your Telegram ID: <code>{msg.from_user.id}</code>")
+
+
+@dp.message(Command("help"))
+async def cmd_help(msg: Message) -> None:
+    lang = _ensure_user(msg)
+    txt = i18n.t(lang, "howto", slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours)
+    if db.is_admin(msg.from_user.id) or msg.from_user.id in CONFIG.admin_ids:
+        txt += (
+            "\n\n<b>Admin</b>\n"
+            "/admin · /stats · /users · /targets · /winner · /priority\n"
+            "/proof on|off · /auto on|off · /ban &lt;id&gt; · /unban &lt;id|@user&gt; · /broadcast &lt;msg&gt;"
+        )
+    await msg.answer(txt, reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+
+
+@dp.callback_query(F.data == "open_admin")
+async def cb_open_admin(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await _edit(cb, dashboard.build_overview(), reply_markup=dashboard.kb_home())
+    await _answer(cb)
+
+
+@dp.callback_query(F.data == "adm:unban_prompt")
+async def cb_unban_prompt(cb: CallbackQuery, state: FSMContext) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await state.set_state(Form.waiting_unban)
+    await _edit(
+        cb,
+        "🔓 <b>Unban User</b>\n\nSend the user's Telegram <b>ID</b> or <b>@username</b> to unban them and clear their strikes.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Back", callback_data="adm:banned")]]),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_unban)
+async def on_unban_input(msg: Message, state: FSMContext) -> None:
+    if not db.is_admin(msg.from_user.id):
+        await state.clear()
+        return
+    q = (msg.text or "").strip()
+    u = db.find_user(q)
+    uid = int(u["user_id"]) if u else (int(q) if q.lstrip("-").isdigit() else None)
+    if uid is None:
+        await msg.answer("⚠️ User not found. Send a numeric Telegram ID (e.g. <code>5838893855</code>) or an exact <code>@username</code>, or /cancel.")
+        return
+    await state.clear()
+    db.unban_user(uid, "admin_prompt")
+    try:
+        await msg.bot.send_message(uid, "✅ You have been unbanned by an admin. Send /start to continue.")
+    except Exception:
+        pass
+    await msg.answer(f"✅ Unbanned <code>{uid}</code> (strikes cleared).", reply_markup=dashboard.kb_home())
+
+
+@dp.callback_query(F.data == "adm:prio_add")
+async def cb_prio_add(cb: CallbackQuery, state: FSMContext) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await state.set_state(Form.waiting_prio_user)
+    await _edit(
+        cb,
+        "⭐ <b>Add Priority User</b>\n\nSend their Telegram <b>ID</b> or <b>@username</b> (e.g. <code>5838893855</code> or <code>@alice</code>).\nAdd <code>1</code> or <code>2</code> at the end for VIP (1) or Top Priority (2, default).",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Back", callback_data="adm:prio")]]),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_prio_user)
+async def on_prio_input(msg: Message, state: FSMContext) -> None:
+    if not db.is_admin(msg.from_user.id):
+        await state.clear()
+        return
+    parts = (msg.text or "").strip().split()
+    if not parts:
+        await msg.answer("Send a Telegram ID or @username, or /cancel.")
+        return
+    u = db.find_user(parts[0])
+    if not u:
+        await msg.answer("⚠️ That user hasn't started the bot yet. Send a registered Telegram ID or @username, or /cancel.")
+        return
+    lvl = int(parts[1]) if len(parts) > 1 and parts[1] in ("0", "1", "2") else 2
+    await state.clear()
+    db.set_priority(int(u["user_id"]), lvl)
+    badge = "👑 Top" if lvl >= 2 else ("⭐ VIP" if lvl == 1 else "Normal")
+    await msg.answer(f"✅ Set priority for <code>{u['user_id']}</code> → <b>{badge}</b>.", reply_markup=dashboard.kb_home())
+
+
+@dp.callback_query(F.data == "adm:bc")
+async def cb_adm_bc(cb: CallbackQuery, state: FSMContext) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await state.set_state(Form.waiting_broadcast)
+    await _edit(
+        cb,
+        "📣 <b>Broadcast Message</b>\n\nSend the message to deliver to all active (non-banned) users.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Cancel", callback_data="adm:home")]]),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_broadcast)
+async def on_bc_input(msg: Message, state: FSMContext) -> None:
+    if not db.is_admin(msg.from_user.id):
+        await state.clear()
+        return
+    txt = (msg.text or "").strip()
+    if not txt:
+        await msg.answer("Send a text message or /cancel.")
+        return
+    await state.clear()
+    await broadcast(msg.bot, html.escape(txt))
+    await msg.answer("📣 Broadcast sent.", reply_markup=dashboard.kb_home())
+
+
+@dp.callback_query(F.data == "adm:win_now")
+async def cb_adm_win_now(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    res = scheduler.tick(force_winner=True)
+    for uid, a in res.get("assigned") or []:
+        await send_assignment(uid, a, cb.bot)
+    winners = res.get("winners") or []
+    if not winners:
+        await _answer(cb, "No eligible ready target yet.", True)
+        return
+    await _announce_winners(cb.bot, winners)
+    await _answer(cb, f"Picked {len(winners)} winner(s)!")
+    await _edit(cb, dashboard.build_overview(), reply_markup=dashboard.kb_home())
+
+
+@dp.callback_query(F.data == "adm:add_proof")
+async def cb_adm_add_proof(cb: CallbackQuery, state: FSMContext) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await state.set_state(Form.waiting_admin_proof)
+    await _edit(
+        cb,
+        "📸 <b>Add Verified Win Proof</b>\n\nSend a real TikTok winning screenshot photo here.\n<i>Optional caption format:</i> <code>$99.41 | Claimed free gifts!</code>",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Cancel", callback_data="adm:home")]]),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_admin_proof, F.photo)
+async def on_admin_proof_photo(msg: Message, state: FSMContext) -> None:
+    if not db.is_admin(msg.from_user.id):
+        await state.clear()
+        return
+    photo = msg.photo[-1]
+    raw_cap = (msg.caption or "").strip()
+    val, note = "", raw_cap
+    if "|" in raw_cap:
+        left, right = raw_cap.split("|", 1)
+        m = VALUE_RE.match(left.strip())
+        if m:
+            val = m.group(1).replace(",", ".")
+            note = right.strip()
+    pid = db.add_winner_proof(
+        user_id=msg.from_user.id,
+        handle="Verified Member",
+        value="",
+        note=note or "Verified TikTok win!",
+        photo_file_id=photo.file_id,
+        file_unique_id=photo.file_unique_id,
+        kind="screenshot",
+        approved=1,
+    )
+    await state.clear()
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📣 Broadcast Proof to All", callback_data=f"adm:bcproof:{pid}")],
+            [InlineKeyboardButton(text="🖼 View Proofs Wall", callback_data="proofs:0")],
+            [InlineKeyboardButton(text="« Admin Menu", callback_data="adm:home")],
+        ]
+    )
+    await msg.answer(f"✅ <b>Saved to Winner Proofs Wall (#{pid})!</b>", reply_markup=kb)
+
+
+@dp.message(Form.waiting_admin_proof)
+async def on_admin_proof_non_photo(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    await msg.answer("Please send a screenshot photo (with optional caption), or /cancel.")
+
+
+@dp.callback_query(F.data.startswith("adm:bcproof:"))
+async def cb_adm_bc_proof(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    pid = _cb_int(cb.data, 2)
+    rows = db.list_winner_proofs(offset=0, limit=50, include_pending=True)
+    p = next((r for r in rows if int(r["id"]) == pid), None) if pid else None
+    if not p or not p.get("photo_file_id"):
+        await _answer(cb, "Proof photo not found.", True)
+        return
+    val_txt = f" (${html.escape(p['value'])})" if p.get("value") else ""
+    cap = (
+        f"📸 <b>NEW VERIFIED WINNER PROOF{val_txt}!</b> 🏆\n\n"
+        f"{html.escape(p.get('note') or 'Real slash completed!')}\n\n"
+        "👉 Tap <b>/start → 📸 Winner Proofs</b> to browse all verified wins!"
+    )
+    for uid in db.active_user_ids():
+        try:
+            await cb.bot.send_photo(uid, p["photo_file_id"], caption=cap)
+        except Exception:
+            pass
+    await _answer(cb, "Broadcasted to members ✅")
+
+
+@dp.message(Command("admin"))
+async def cmd_admin(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    await msg.answer(dashboard.build_overview(), reply_markup=dashboard.kb_home())
 
 
 @dp.message(Command("stats"))
@@ -448,165 +1754,201 @@ async def cmd_stats(msg: Message) -> None:
     )
 
 
+async def _announce_winners(bot: Bot, winners: list[dict]) -> None:
+    for w in winners:
+        w_uid = int(w["user_id"])
+        is_adm = db.is_admin(w_uid)
+        url = (w.get("link") or "").strip() or link_engine.share_url(w["code"])
+        u_owner = db.get_user(w_uid)
+        handle = "Verified Member" if is_adm else db.mask_member_label(u_owner, w_uid)
+        # Never expose an admin's earnings/value or identity publicly
+        pub_val = "" if is_adm else (w.get("value") or "").strip()
+        card_path = win_cards.generate_winner_card(
+            target_id=int(w["id"]),
+            handle=handle,
+            code=w["code"],
+            slots_filled=int(w.get("slots_filled") or CONFIG.slots_per_split),
+            slots_needed=int(w.get("slots_needed") or CONFIG.slots_per_split),
+            value=pub_val,
+        )
+        if not is_adm:
+            existing = db.list_winner_proofs(offset=0, limit=30, include_pending=True)
+            if not any(int(r.get("target_id") or 0) == int(w["id"]) for r in existing):
+                db.add_winner_proof(
+                    user_id=w_uid,
+                    target_id=int(w["id"]),
+                    handle=handle,
+                    code=w["code"],
+                    value=pub_val,
+                    note="Verified Daily Draw Winner",
+                    kind="verified_card",
+                    approved=1,
+                )
+
+            txt = (
+                "<b>🏆 VERIFIED DAILY WINNER</b>\n\n"
+                f"Winner: <b>{html.escape(handle)}</b>\n"
+                f"Code: <code>{html.escape(w['code'])}</code>\n"
+                f"Link: {html.escape(url)}\n"
+                "Verified real slashes — tap <b>📸 Winner Proofs</b> to see the receipt card!"
+            )
+            await broadcast(bot, txt)
+        win_kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="🎉 Confirmed! My Slash Worked", callback_data=f"winok:{w['id']}")],
+                [InlineKeyboardButton(text="📸 Share Win Screenshot (+50 Pts)", callback_data=f"post_win_proof:{w['id']}")],
+                [InlineKeyboardButton(text="⚠️ Problem / Someone Lied", callback_data=f"winbad:{w['id']}")],
+            ]
+        )
+        win_cap = (
+            f"🏆 <b>CONGRATULATIONS — YOU WON &amp; YOU ARE ALL SET!</b> ✅\n\n"
+            f"Your link (<code>{html.escape(w['code'])}</code>) passed verification with real slashes and won today's draw.\n\n"
+            "Please confirm in TikTok that everything succeeded (and optionally share your reward screenshot for <b>+50 bonus pts</b>):"
+        )
+        try:
+            sent_w = await bot.send_photo(w["user_id"], FSInputFile(card_path), caption=win_cap, reply_markup=win_kb)
+            if sent_w.photo:
+                with db.conn() as c:
+                    c.execute(
+                        "UPDATE winner_proofs SET photo_file_id=? WHERE target_id=? AND kind='verified_card' AND photo_file_id=''",
+                        (sent_w.photo[-1].file_id, int(w["id"])),
+                    )
+        except Exception:
+            try:
+                await bot.send_message(w["user_id"], win_cap, reply_markup=win_kb)
+            except Exception:
+                pass
+        for hid in w.get("_supporters") or []:
+            try:
+                await bot.send_message(
+                    hid,
+                    f"🌟 <b>HARD-WORKER BONUS: +25 PTS!</b>\n\n"
+                    f"A link you slashed (<code>{html.escape(w['code'])}</code>) just WON today's draw! Keep helping to level up your rank &amp; leaderboard points.",
+                )
+            except Exception:
+                pass
+
+
+@dp.callback_query(F.data.startswith("winok:"))
+async def cb_win_ok(cb: CallbackQuery) -> None:
+    tid = _cb_int(cb.data, 1)
+    t_row = db.target_by_id(tid) if tid is not None else None
+    if not t_row or int(t_row["user_id"]) != cb.from_user.id:
+        await _answer(cb, "Not yours.", True)
+        return
+    db.log_event("winner_confirmed", cb.from_user.id, f"target:{tid}")
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📸 Share Win Screenshot (+50 Pts)", callback_data=f"post_win_proof:{tid}")],
+            [InlineKeyboardButton(text="🏠 Main Menu", callback_data="menu")],
+        ]
+    )
+    await _edit(
+        cb,
+        "🎉 <b>Awesome! Your verified win is locked in.</b>\n\nWant to inspire the community? Tap below to share your TikTok win screenshot (+50 bonus pts) or paste a new link anytime!",
+        reply_markup=kb,
+    )
+    await _answer(cb, "All set! ✅")
+
+
+@dp.callback_query(F.data.startswith("post_win_proof:"))
+async def cb_post_win_proof(cb: CallbackQuery, state: FSMContext) -> None:
+    tid = _cb_int(cb.data, 1)
+    t_row = db.target_by_id(tid) if tid is not None else None
+    if not t_row or int(t_row["user_id"]) != cb.from_user.id or t_row["status"] != "winner":
+        await _answer(cb, "Only the verified winner can upload this proof.", True)
+        return
+    await state.set_state(Form.waiting_win_proof)
+    await state.update_data(win_proof_tid=tid)
+    await _edit(
+        cb,
+        "📸 <b>Share Your Real Win Screenshot (+50 Bonus Pts!)</b>\n\nSend a screenshot of your TikTok reward / 0.00 slashed screen here (crop out personal info if you want).",
+        reply_markup=kb_cancel(_lang(cb.from_user.id)),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_win_proof, F.photo)
+async def on_win_proof_photo(msg: Message, state: FSMContext) -> None:
+    lang = _ensure_user(msg)
+    data = await state.get_data()
+    tid = int(data.get("win_proof_tid") or 0)
+    t_row = db.target_by_id(tid)
+    if not t_row or int(t_row["user_id"]) != msg.from_user.id or t_row["status"] != "winner":
+        await state.clear()
+        await msg.answer("Target not eligible for win proof.", reply_markup=kb_after_start(lang, uid=msg.from_user.id))
+        return
+    photo = msg.photo[-1]
+    if not db.claim_proof_hash(photo.file_unique_id, msg.from_user.id, -tid):
+        await msg.answer("⚠️ That screenshot was already uploaded! Send a fresh screenshot photo or /cancel.", reply_markup=kb_cancel(lang))
+        return
+    u = db.get_user(msg.from_user.id)
+    is_adm = db.is_admin(msg.from_user.id)
+    handle = "Verified Member" if is_adm else db.mask_member_label(u, msg.from_user.id)
+    val = "" if is_adm else (t_row["value"] or "").strip()
+    db.add_winner_proof(
+        user_id=msg.from_user.id,
+        target_id=tid,
+        handle=handle,
+        code=t_row["code"],
+        value=val,
+        note=(msg.caption or "").strip() or "Verified winner screenshot",
+        photo_file_id=photo.file_id,
+        file_unique_id=photo.file_unique_id,
+        kind="screenshot",
+        approved=1,
+    )
+    with db.conn() as c:
+        c.execute("UPDATE users SET bonus_points=bonus_points+50 WHERE user_id=?", (msg.from_user.id,))
+    await state.clear()
+    await msg.answer(
+        "🎉📸 <b>Win screenshot posted to 🏆 Winner Proofs (+50 bonus pts)!</b>\nThank you for proving real wins to the community!",
+        reply_markup=kb_after_start(lang, uid=msg.from_user.id),
+    )
+    await broadcast(
+        msg.bot,
+        f"📸 <b>{html.escape(handle)}</b> just shared a real TikTok win screenshot! Tap <b>/start → 📸 Winner Proofs</b> to view it.",
+    )
+
+
+@dp.message(Form.waiting_win_proof)
+async def on_win_proof_non_photo(msg: Message) -> None:
+    await msg.answer("Send a screenshot photo of your win, or /cancel.")
+
+
+@dp.callback_query(F.data.startswith("winbad:"))
+async def cb_win_bad(cb: CallbackQuery) -> None:
+    tid = _cb_int(cb.data, 1)
+    t_row = db.target_by_id(tid) if tid is not None else None
+    if not t_row or int(t_row["user_id"]) != cb.from_user.id:
+        await _answer(cb, "Not yours.", True)
+        return
+    db.log_event("winner_issue", cb.from_user.id, f"target:{tid}")
+    for adm in CONFIG.admin_ids:
+        try:
+            await cb.bot.send_message(
+                adm,
+                f"⚠️ Winner <code>{cb.from_user.id}</code> reported an issue on target <code>{html.escape(t_row['code'])}</code> (id {tid}). Check /admin → Targets.",
+            )
+        except Exception:
+            pass
+    await _edit(cb, "⚠️ Reported to admin for review. Check your helper alerts above and tap <b>❌ Report fake</b> on anyone who lied.")
+    await _answer(cb, "Reported to admin")
+
+
 @dp.message(Command("winner"))
 async def cmd_winner(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
         return
-    w = db.pick_daily_winner()
-    if not w:
-        await msg.answer("No ready target in the queue yet.")
+    res = scheduler.tick(force_winner=True)
+    for uid, a in res.get("assigned") or []:
+        await send_assignment(uid, a, msg.bot)
+    winners = res.get("winners") or []
+    if not winners:
+        await msg.answer("No eligible ready target in the queue right now.")
         return
-    await msg.answer(
-        f"<b>Winner selected</b>\nUser: <code>{w['user_id']}</code>\n"
-        f"Code: <code>{html.escape(w['code'])}</code>"
-    )
-
-
-@dp.message(Command("connect"))
-async def cmd_connect(msg: Message) -> None:
-    parts = (msg.text or "").split(maxsplit=1)
-    if len(parts) < 2 or not parts[1].strip():
-        await msg.answer(
-            "<b>Connect your TikTok account</b>\n\n"
-            "Send: <code>/connect sessionid=...</code>\n"
-            "The cookie is stored only for this bot and used to try the help click.",
-        )
-        return
-    sid = parts[1].strip().split("=", 1)[-1]
-    db.set_account(msg.from_user.id, sid)
-    info = await asyncio.to_thread(tt_session.check_session, sid)
-    if info.get("ok"):
-        await msg.answer(
-            f"✅ <b>Connected</b> — TikTok account: <b>{html.escape(info['screen_name'] or info['user_id'])}</b>"
-            f"\nuser_id: <code>{info['user_id']}</code>"
-        )
-    else:
-        await msg.answer(f"⚠️ Saved but TikTok rejected the session ({html.escape(str(info.get('error')))}).")
-
-
-@dp.message(F.text.regexp(r"^\s*(?:sessionid\s*=\s*)?[0-9a-fA-F]{24,64}\s*$"))
-async def on_raw_session(msg: Message) -> None:
-    """A bare hex token = a TikTok sessionid: save it without needing /connect."""
-    raw = (msg.text or "").strip()
-    token = raw.split("=", 1)[1].strip() if "=" in raw else raw
-    db.set_account(msg.from_user.id, token)
-    info = await asyncio.to_thread(tt_session.check_session, token)
-    if info.get("ok"):
-        await msg.answer(
-            f"✅ <b>Connected</b> — TikTok account: <b>{html.escape(info['screen_name'] or info['user_id'])}</b>"
-            f"\nuser_id: <code>{info['user_id']}</code>"
-        )
-    else:
-        await msg.answer(f"⚠️ Saved but TikTok rejected the session ({html.escape(str(info.get('error')))}).")
-
-
-@dp.message(Command("value"))
-async def cmd_value(msg: Message) -> None:
-    parts = (msg.text or "").split(maxsplit=1)
-    if len(parts) < 2:
-        await msg.answer("Send your total value like this: <code>/value 99.41</code>")
-        return
-    ok = db.set_target_value(msg.from_user.id, parts[1].strip())
-    if ok:
-        await msg.answer(f"💰 Total value saved: <b>{html.escape(parts[1].strip())}</b>")
-    else:
-        await msg.answer("Set your link first (tap 1️⃣ Enter my link).")
-
-
-async def _qr_flow(bot: Bot, uid: int) -> None:
-    loop = asyncio.get_running_loop()
-    qr_path = f"/tmp/opencode/qr_{uid}.png"
-    ready = asyncio.Event()
-    fut = loop.run_in_executor(None, lambda: tt_qr.run_qr_login(qr_path, lambda p: loop.call_soon_threadsafe(ready.set)))
-    try:
-        await asyncio.wait_for(ready.wait(), 40)
-        await bot.send_photo(uid, FSInputFile(qr_path), caption="Scan this QR with the TikTok app → confirm login.")
-    except Exception:
-        await bot.send_message(uid, "Could not open QR login. Try /connect sessionid=... instead.")
-    sid = None
-    try:
-        sid = await fut
-    except Exception:
-        pass
-    if sid:
-        db.set_account(uid, sid)
-        info = await asyncio.to_thread(tt_session.check_session, sid)
-        name = html.escape(info.get("screen_name") or "") if info.get("ok") else ""
-        await bot.send_message(uid, f"✅ TikTok connected: <b>{name}</b>" if name else "✅ TikTok connected.")
-    else:
-        await bot.send_message(uid, "QR expired. Tap 4️⃣ again to retry.")
-
-
-@dp.callback_query(F.data == "qr_connect")
-async def cb_qr_connect(cb: CallbackQuery) -> None:
-    await _answer(cb, "Opening QR login…")
-    await cb.message.answer("Opening TikTok QR login…")
-    asyncio.create_task(_qr_flow(cb.bot, cb.from_user.id))
-
-
-@dp.message(Command("qr"))
-async def cmd_qr(msg: Message) -> None:
-    await msg.answer("Opening TikTok QR login…")
-    asyncio.create_task(_qr_flow(msg.bot, msg.from_user.id))
-
-
-@dp.callback_query(F.data == "connect_help")
-async def cb_connect_help(cb: CallbackQuery) -> None:
-    await _edit(
-        cb,
-        "<b>Connect your TikTok</b>\n\n"
-        "1\ufe0f\u20e3 Open TikTok in a browser, log in\n"
-        "2\ufe0f\u20e3 Copy your <code>sessionid</code> cookie\n"
-        "3\ufe0f\u20e3 Send: <code>/connect sessionid=...</code>\n\n"
-        "The bot stores it and shows your TikTok account.\n"
-        "You can also just send the sessionid alone.",
-        reply_markup=kb_after_start(),
-    )
-    await _answer(cb, )
-
-
-@dp.callback_query(F.data == "lb")
-async def cb_lb_public(cb: CallbackQuery) -> None:
-    rows = db.leaderboard(10)
-    if not rows:
-        await _edit(cb, "<b>Leaderboard</b>\n\nEmpty for now.", reply_markup=kb_after_start())
-        await _answer(cb, )
-        return
-    lines = ["<b>🏆 Top helpers</b>\n"]
-    for i, r in enumerate(rows, 1):
-        nm = html.escape(r["username"] or r["first_name"] or str(r["user_id"]))
-        lines.append(f"{i}. {nm} — <b>{r['helps_done']}</b> helps")
-    await _edit(cb, "\n".join(lines), reply_markup=kb_after_start())
-    await _answer(cb, )
-
-
-@dp.message(Command("id"))
-async def cmd_id(msg: Message) -> None:
-    await msg.answer(f"Your Telegram ID: <code>{msg.from_user.id}</code>")
-
-
-@dp.message(Command("help"))
-async def cmd_help(msg: Message) -> None:
-    await msg.answer(
-        "/start — register and open the menu\n"
-        "/status — global stats\n"
-        "/help — this list\n\n"
-        "Tap <b>Enter claim code</b> to submit your code.\n"
-        "Tap <b>Get my next task</b> any time for a fresh assignment."
-    )
-
-
-@dp.message(F.text.regexp(r"https?://|tiktok\.com|/d/1/"))
-async def on_any_link(msg: Message, state: FSMContext) -> None:
-    """No button needed: paste a link anywhere and the bot takes it from here."""
-    await on_code(msg, state)
-
-
-@dp.message(Command("admin"))
-async def cmd_admin(msg: Message) -> None:
-    if not db.is_admin(msg.from_user.id):
-        return
-    await msg.answer(dashboard.build_overview(), reply_markup=dashboard.kb_home())
+    await _announce_winners(msg.bot, winners)
+    await msg.answer(f"Picked and announced <b>{len(winners)}</b> winner(s).")
 
 
 @dp.message(Command("users"))
@@ -649,9 +1991,12 @@ async def cmd_ban(msg: Message) -> None:
         await msg.answer("Usage: /ban <user_id>")
         return
     uid = int(parts[1])
+    if uid == msg.from_user.id or uid in CONFIG.admin_ids:
+        await msg.answer("Cannot ban an admin.")
+        return
     db.ban_user(uid, "admin_cmd")
     try:
-        await msg.bot.send_message(uid, "You have been banned by admin.")
+        await msg.bot.send_message(uid, i18n.t(_lang(uid), "banned"))
     except Exception:
         pass
     await msg.answer(f"Banned <code>{uid}</code>.")
@@ -661,13 +2006,40 @@ async def cmd_ban(msg: Message) -> None:
 async def cmd_unban(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
         return
-    parts = (msg.text or "").split()
-    if len(parts) < 2 or not parts[1].lstrip("-").isdigit():
-        await msg.answer("Usage: /unban <user_id>")
+    parts = (msg.text or "").split(maxsplit=1)
+    if len(parts) < 2:
+        await msg.answer("Usage: /unban &lt;user_id or @username&gt;")
         return
-    uid = int(parts[1])
+    q = parts[1].strip()
+    u = db.find_user(q)
+    uid = int(u["user_id"]) if u else (int(q) if q.lstrip("-").isdigit() else None)
+    if uid is None:
+        await msg.answer("User not found.")
+        return
     db.unban_user(uid, "admin_cmd")
-    await msg.answer(f"Unbanned <code>{uid}</code>.")
+    try:
+        await msg.bot.send_message(uid, "✅ You have been unbanned by an admin. Send /start to continue.")
+    except Exception:
+        pass
+    await msg.answer(f"✅ Unbanned <code>{uid}</code> (strikes cleared).")
+
+
+@dp.message(Command("priority"))
+async def cmd_priority(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    parts = (msg.text or "").split()
+    if len(parts) < 2:
+        await msg.answer("Usage: /priority &lt;user_id or @username&gt; [0|1|2]")
+        return
+    u = db.find_user(parts[1])
+    if not u:
+        await msg.answer("User not found.")
+        return
+    lvl = int(parts[2]) if len(parts) > 2 and parts[2] in ("0", "1", "2") else 2
+    db.set_priority(int(u["user_id"]), lvl)
+    badge = "👑 Top" if lvl >= 2 else ("⭐ VIP" if lvl == 1 else "Normal")
+    await msg.answer(f"Set priority for <code>{u['user_id']}</code> → <b>{badge}</b>.")
 
 
 @dp.message(Command("broadcast"))
@@ -691,7 +2063,44 @@ async def cmd_auto(msg: Message) -> None:
         await msg.answer("Usage: /auto on|off")
         return
     db.set_state("auto_confirm", "1" if parts[1] == "on" else "0")
-    await msg.answer(f"Auto-confirm is <b>{parts[1]}</b>. " + ("Slots can fill without a click." if parts[1]=="on" else "Slots only count real taps."))
+    await msg.answer(f"Auto-confirm is <b>{parts[1]}</b>.")
+
+
+@dp.message(Command("proof"))
+async def cmd_proof(msg: Message) -> None:
+    if not db.is_admin(msg.from_user.id):
+        return
+    parts = (msg.text or "").split()
+    if len(parts) < 2 or parts[1] not in ("on", "off"):
+        await msg.answer("Usage: /proof on|off")
+        return
+    db.set_state("proof_mode", "1" if parts[1] == "on" else "0")
+    await msg.answer(f"Screenshot proof is <b>{parts[1]}</b>.")
+
+
+@dp.message(F.text.func(lambda txt: not (txt or "").startswith("/")) & F.text.regexp(r"https?://|tiktok\.com|/d/1/"))
+async def on_any_link(msg: Message, state: FSMContext) -> None:
+    """No button needed: paste a link anywhere and the bot takes it from here."""
+    await on_code(msg, state)
+
+
+@dp.message(F.text.regexp(r"^\s*(?:sessionid\s*=\s*)?[0-9a-fA-F]{24,64}\s*$"))
+async def on_raw_session(msg: Message) -> None:
+    _ensure_user(msg)
+    if db.is_banned(msg.from_user.id):
+        return
+    raw = (msg.text or "").strip()
+    token = raw.split("=", 1)[1].strip() if "=" in raw else raw
+    await msg.answer(await _save_and_check_session(msg.from_user.id, token))
+
+
+@dp.message(F.text)
+async def on_fallback_text(msg: Message) -> None:
+    if not msg.from_user or (msg.text or "").startswith("/"):
+        return
+    lang = _ensure_user(msg)
+    txt, kb = _build_home_card(msg.from_user.id, lang)
+    await msg.answer(i18n.t(lang, "fallback_hint") + "\n\n" + txt, reply_markup=kb)
 
 
 async def broadcast(bot: Bot, text: str) -> None:
@@ -700,6 +2109,7 @@ async def broadcast(bot: Bot, text: str) -> None:
     for r in rows:
         try:
             await bot.send_message(r["user_id"], text)
+            await asyncio.sleep(0.04)
         except Exception:
             pass
 
@@ -711,36 +2121,221 @@ async def scheduler_events(bot: Bot) -> None:
                 await send_assignment(uid, a, bot)
             return
         if kind == "expiring":
-            for t in payload:
-                left = db.fmt_left(int(t["deadline_at"]) - int(time.time()))
+            for t_row in payload:
+                left = db.fmt_left(int(t_row["deadline_at"]) - int(time.time()))
                 txt = (
                     "<b>\u23f0 Time is running out</b>\n\n"
-                    f"Your code <code>{html.escape(t['code'])}</code> expires in <b>{left}</b>.\n"
-                    "Every helper who joins moves you closer to READY.\n"
-                    "Help others back so the queue keeps moving."
+                    f"Your code <code>{html.escape(t_row['code'])}</code> expires in <b>{left}</b>.\n"
+                    "Help others so the queue keeps moving."
                 )
                 try:
-                    await bot.send_message(t["user_id"], txt)
+                    await bot.send_message(t_row["user_id"], txt)
                 except Exception:
                     pass
             return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
-            for w in names:
-                txt = (
-                    "<b>Daily winner</b>\n\n"
-                    f"Code <code>{html.escape(w['code'])}</code> is the chosen one today.\n"
-                    "Open it and root for them."
-                )
-                await broadcast(bot, txt)
+            await _announce_winners(bot, names)
+            return
+        if kind == "ai_notices":
+            for uid, text in payload:
+                try:
+                    await bot.send_message(uid, text)
+                except Exception:
+                    pass
 
     await scheduler.loop(on_event)
+
+
+async def sync_bot_profile(bot: Bot) -> None:
+    """Keep Telegram profile name, bio, description, command menu, and avatar updated."""
+    names = {
+        "": "TikTok Slash & Free • Slash 4 Slash",
+        "en": "TikTok Slash & Free • Slash 4 Slash",
+        "ar": "تيك توك سلاش & فري • Slash 4 Slash",
+        "fr": "TikTok Slash & Free • Slash 4 Slash",
+        "es": "TikTok Slash & Free • Slash 4 Slash",
+        "zh": "TikTok Slash & Free 免费砍价互助",
+        "pt": "TikTok Slash & Free • Slash 4 Slash",
+        "ru": "TikTok Slash & Free • Slash 4 Slash",
+        "tr": "TikTok Slash & Free • Slash 4 Slash",
+    }
+    s = CONFIG.slots_per_split
+    shorts = {
+        "": f"TikTok Slash & Free Hub\n1. Paste link\n2. Slash 2/day\n3. Reach {s}/{s}\n• Live link check\n• Verified clicks • 24/7",
+        "en": f"TikTok Slash & Free Hub\n1. Paste link\n2. Slash 2/day\n3. Reach {s}/{s}\n• Live link check\n• Verified clicks • 24/7",
+        "ar": f"سلاش تيك توك الحقيقي\n1. أرسل رابطك\n2. ساعد 2 يومياً\n3. أكمل {s}/{s}\n• فحص مباشر للروابط\n• ضغطات موثقة 24/7",
+        "fr": f"TikTok Slash & Free\n1. Collez lien\n2. Aidez 2/jour\n3. Atteignez {s}/{s}\n• Liens vérifiés\n• Vrais clics • 24/7",
+        "es": f"TikTok Slash & Free\n1. Pega enlace\n2. Ayuda 2/día\n3. Llega a {s}/{s}\n• Enlaces verificados\n• Clics reales • 24/7",
+        "zh": f"TikTok Slash & Free 互助\n1. 提交链接\n2. 每日帮砍2次\n3. 满{s}/{s}进抽奖\n• 实时链接校验\n• 真实成员互助 • 24/7",
+        "pt": f"TikTok Slash & Free\n1. Cole link\n2. Ajude 2/dia\n3. Chegue a {s}/{s}\n• Links verificados\n• Cliques reais • 24/7",
+        "ru": f"TikTok Slash & Free\n1. Вставьте ссылку\n2. Помогите 2/день\n3. Соберите {s}/{s}\n• Проверка ссылок\n• Живые люди • 24/7",
+        "tr": f"TikTok Slash & Free\n1. Linki gönder\n2. Günde 2 yardım\n3. {s}/{s} tamamla\n• Doğrulanmış linkler\n• Gerçek üyeler • 24/7",
+    }
+    desc_en = (
+        "Welcome to TikTok Slash & Free (Slash 4 Slash) — the trusted 1-to-1 community queue "
+        "for Slash the Price & Cut Price cards.\n\n"
+        "HOW IT WORKS IN 3 STEPS:\n"
+        "1. Paste your TikTok Slash link (live link verification)\n"
+        "2. Slash 2 members/day & earn verified trust points\n"
+        f"3. Reach your goal (default {s} old-user clicks) → daily draw\n\n"
+        "WHY MEMBERS TRUST THIS QUEUE:\n"
+        "• Outbound click-gate & repeat shield verify real taps\n"
+        "• Custom goal (3–20) + New-User filter when at 99%\n"
+        "• 8-language step guide · Tap Start to begin"
+    )
+    descs = {
+        "": desc_en,
+        "en": desc_en,
+        "ar": (
+            "مرحباً بك في تبادل TikTok Slash & Free (Slash 4 Slash) الموثوق!\n\n"
+            "الخطوات الثلاث للبدء:\n"
+            "1. أرسل رابط السلاش (فحص مباشر لصلاحية الرابط)\n"
+            "2. ساعد عضوين يومياً واكسب نقاط ثقة موثقة\n"
+            f"3. أكمل هدفك (الافتراضي {s} ضغطات) وادخل السحب اليومي\n\n"
+            "لماذا يثق الأعضاء بهذه القائمة:\n"
+            "• بوابة التحقق من النقر ومنع التكرار تضمن ضغطات حقيقية\n"
+            "• تعديل عدد الضغطات + فلتر المستخدم الجديد عند 99%\n"
+            "• 8 لغات وشرح واضح · اضغط ابدأ الآن"
+        ),
+        "fr": (
+            "Bienvenue sur TikTok Slash & Free (Slash 4 Slash) — l'échange communautaire vérifié !\n\n"
+            "COMMENT ÇA MARCHE EN 3 ÉTAPES :\n"
+            "1. Collez votre lien TikTok (vérification en direct)\n"
+            "2. Slashez 2 membres/jour & gagnez des points de confiance\n"
+            f"3. Atteignez votre objectif ({s} clics par défaut) → tirage\n\n"
+            "POURQUOI NOUS FAIRE CONFIANCE :\n"
+            "• Contrôle du clic sortant & bouclier anti-doublon\n"
+            "• Objectif flexible (3–20) + filtre Nouvel utilisateur à 99%\n"
+            "• Guide en 8 langues · Appuyez sur Démarrer"
+        ),
+        "es": (
+            "¡Bienvenido a TikTok Slash & Free (Slash 4 Slash) — intercambio real 1 a 1!\n\n"
+            "CÓMO FUNCIONA EN 3 PASOS:\n"
+            "1. Pega tu enlace TikTok (verificación en vivo)\n"
+            "2. Ayuda a 2 miembros/día y suma puntos de confianza\n"
+            f"3. Llega a tu meta ({s} clics por defecto) y entra al sorteo\n\n"
+            "POR QUÉ CONFÍA LA COMUNIDAD:\n"
+            "• Control de clic saliente y bloqueo de repeticiones\n"
+            "• Meta ajustable (3–20) y filtro Usuario Nuevo al 99%\n"
+            "• 8 idiomas · Toca Iniciar para empezar"
+        ),
+        "zh": (
+            "欢迎来到 TikTok Slash & Free（Slash 4 Slash）真实互助队列！\n\n"
+            "3 步轻松完成砍价：\n"
+            "1. 粘贴你的 TikTok 链接（实时有效性校验）\n"
+            "2. 每天帮 2 位成员助力并累计信用分\n"
+            f"3. 达到目标（老号默认 {s} 次）自动进入每日真实抽奖\n\n"
+            "为什么成员信赖我们：\n"
+            "• 出站点击验证与截图去重，保障每次真实有效\n"
+            "• 支持自定义目标(3–20)及99%新用户筛选\n"
+            "• 支持 8 种语言 · 点击开始立即加入"
+        ),
+        "pt": (
+            "Bem-vindo ao TikTok Slash & Free (Slash 4 Slash) — troca real 1 para 1!\n\n"
+            "COMO FUNCIONA EM 3 PASSOS:\n"
+            "1. Cole seu link TikTok (verificação ao vivo)\n"
+            "2. Ajude 2 membros/dia e ganhe pontos de confiança\n"
+            f"3. Atinja sua meta ({s} cliques padrão) e entre no sorteio\n\n"
+            "POR QUE CONFIAR:\n"
+            "• Controle de clique e proteção contra repetições\n"
+            "• Meta ajustável (3–20) + filtro Usuário Novo nos 99%\n"
+            "• 8 idiomas · Toque em Começar"
+        ),
+        "ru": (
+            "Добро пожаловать в TikTok Slash & Free (Slash 4 Slash) — честный обмен 1-на-1!\n\n"
+            "КАК ЭТО РАБОТАЕТ ЗА 3 ШАГА:\n"
+            "1. Вставьте ссылку TikTok (живая проверка ссылки)\n"
+            "2. Помогите 2 участникам/день и копите рейтинг доверия\n"
+            f"3. Наберите цель ({s} кликов) и войдите в розыгрыш\n\n"
+            "ПОЧЕМУ НАМ ДОВЕРЯЮТ:\n"
+            "• Проверка переходов и защита от повторов\n"
+            "• Выбор цели (3–20) + фильтр «Новичок» на 99%\n"
+            "• 8 языков · Нажмите Старт"
+        ),
+        "tr": (
+            "TikTok Slash & Free (Slash 4 Slash) gerçek topluluk sırasına hoş geldiniz!\n\n"
+            "3 ADIMDA NASIL ÇALIŞIR:\n"
+            "1. TikTok Slash linkini yapıştır (canlı doğrulama)\n"
+            "2. Günde 2 üyeye yardım et ve güven puanı kazan\n"
+            f"3. Hedefine ulaş (varsayılan {s}) → günlük çekiliş\n\n"
+            "NEDEN GÜVENİLİR:\n"
+            "• Çıkış tıkı kontrolü ve tekrar koruması\n"
+            "• Esnek hedef (3–20) + %99'da Yeni Kullanıcı filtresi\n"
+            "• 8 dil desteği · Başlamak için dokun"
+        ),
+    }
+    cmds_en = [
+        BotCommand(command="start", description="Open main menu & step checklist"),
+        BotCommand(command="help", description="Step-by-step guide"),
+        BotCommand(command="lang", description="Choose language (8 languages)"),
+        BotCommand(command="value", description="Set total value (e.g. 42.15)"),
+        BotCommand(command="expiry", description="Set TikTok slash timer (e.g. 45m)"),
+        BotCommand(command="qr", description="Connect TikTok (optional)"),
+        BotCommand(command="status", description="Queue statistics"),
+        BotCommand(command="cancel", description="Cancel current input"),
+    ]
+    try:
+        profile_sig = hashlib.sha1(
+            repr((names, shorts, descs, [c.model_dump() for c in cmds_en])).encode()
+        ).hexdigest()[:16]
+        if db.get_state("profile_sha1", "") != profile_sig:
+            for lc, val in names.items():
+                await bot.set_my_name(name=val, language_code=lc or None)
+            for lc, val in shorts.items():
+                await bot.set_my_short_description(short_description=val, language_code=lc or None)
+            for lc, val in descs.items():
+                await bot.set_my_description(description=val, language_code=lc or None)
+            await bot.set_my_commands(commands=cmds_en)
+            await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+            db.set_state("profile_sha1", profile_sig)
+        if AVATAR_PATH.exists():
+            digest = hashlib.sha1(AVATAR_PATH.read_bytes()).hexdigest()[:16]
+            if db.get_state("avatar_sha1", "") != digest:
+                await bot.set_my_profile_photo(photo=InputProfilePhotoStatic(photo=FSInputFile(AVATAR_PATH)))
+                db.set_state("avatar_sha1", digest)
+        log.info("bot profile synced")
+    except Exception:
+        log.exception("sync_bot_profile failed")
 
 
 @dp.errors()
 async def on_error(event) -> bool:
     log.exception("handler error: %s", event.exception if hasattr(event, "exception") else event)
     return True
+
+
+async def health_sweep_loop(bot: Bot) -> None:
+    """Periodically re-check open links via TikTok share/page and expire dead ones."""
+    while True:
+        await asyncio.sleep(1800)
+        try:
+            with db.conn() as c:
+                rows = c.execute(
+                    "SELECT id, user_id, code, link FROM targets"
+                    " WHERE status='open' AND link != '' ORDER BY created_at ASC LIMIT 2"
+                ).fetchall()
+            for r in rows:
+                res = await link.extract_from_link(r["link"])
+                if not res.ok and res.reason in ("link_inactive", "api_event_unavailable", "api_no_quota"):
+                    ts = db.now()
+                    with db.conn() as c:
+                        c.execute("UPDATE targets SET status='expired' WHERE id=?", (r["id"],))
+                        c.execute(
+                            "UPDATE assignments SET status='expired', done_at=? WHERE target_id=? AND status='pending'",
+                            (ts, r["id"]),
+                        )
+                    db.log_event("health_expired", r["user_id"], f"code:{r['code']} reason:{res.reason}")
+                    try:
+                        await bot.send_message(
+                            r["user_id"],
+                            f"⚠️ Your TikTok link (<code>{html.escape(r['code'])}</code>) became inactive on TikTok. Paste a fresh share link anytime to re-enter!",
+                        )
+                    except Exception:
+                        pass
+                await asyncio.sleep(2)
+        except Exception:
+            log.exception("health_sweep_loop failed")
 
 
 async def main() -> None:
@@ -753,9 +2348,20 @@ async def main() -> None:
             link_preview_is_disabled=True,
         ),
     )
-    asyncio.create_task(scheduler_events(bot))
+    await sync_bot_profile(bot)
+    srv = await click_tracker.start_tracker()
+    t1 = asyncio.create_task(scheduler_events(bot))
+    t2 = asyncio.create_task(health_sweep_loop(bot))
+    _bg_tasks.update({t1, t2})
     log.info("bot starting")
-    await dp.start_polling(bot)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        for t in list(_bg_tasks):
+            t.cancel()
+        if srv:
+            srv.close()
+            await srv.wait_closed()
 
 
 if __name__ == "__main__":
