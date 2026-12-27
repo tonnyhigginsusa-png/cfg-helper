@@ -17,7 +17,9 @@ import asyncio
 import logging
 import time
 
+import ai_brain
 import db
+from config import CONFIG
 
 log = logging.getLogger("scheduler")
 
@@ -26,8 +28,14 @@ SKIP_STREAK_LIMIT = 3           # this many skips in a row -> strike
 AUTO_BAN_STRIKES = 3            # this many active strikes -> banned
 
 
-def assign_if_idle(helper_id: int, own_code: str | None = None) -> dict | None:
+def assign_if_idle(helper_id: int, own_code: str | None = None, allow_admin: bool = False) -> dict | None:
     if db.is_banned(helper_id):
+        return None
+    is_adm = db.is_admin(helper_id)
+    if is_adm and not allow_admin:
+        return None
+    u = db.get_user(helper_id)
+    if not is_adm and u and CONFIG.daily_slash_limit > 0 and int(u["helps_today"] or 0) >= CONFIG.daily_slash_limit:
         return None
     if db.pending_assignment(helper_id):
         return None
@@ -38,19 +46,26 @@ def assign_if_idle(helper_id: int, own_code: str | None = None) -> dict | None:
 
 
 def auto_fill() -> list:
-    """Bulk pass: hand every idle, unbanned member the least-filled open target.
-
-    Returns the list of (user_id, assignment) tuples so the bot can DM them.
-    This is what keeps the queue moving without anyone pressing a button.
-    """
+    """Bulk pass: hand idle, unbanned NON-ADMIN members with daily slashes left a target.
+    Helping is optional for Admins: never unsolicitedly push tasks onto admins."""
+    cap = CONFIG.daily_slash_limit
     with db.conn() as c:
-        users = c.execute(
-            "SELECT user_id FROM users WHERE banned=0"
-            " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')"
-        ).fetchall()
+        if cap > 0:
+            users = c.execute(
+                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0 AND helps_today < ?"
+                " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')",
+                (cap,),
+            ).fetchall()
+        else:
+            users = c.execute(
+                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0"
+                " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')"
+            ).fetchall()
     out = []
     for u in users:
         uid = u["user_id"]
+        if uid in CONFIG.admin_ids:
+            continue
         t = db.get_target_by_user(uid)
         own = t["code"] if t else None
         a = assign_if_idle(uid, own_code=own)
@@ -85,7 +100,16 @@ def tick(force_winner: bool = False) -> dict:
     out = {
         "expired": 0, "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
+        "ai_notices": [],
     }
+    today = db.today_str()
+    if db.get_state("last_daily_reset_day", "") != today:
+        db.daily_reset()
+        db.set_state("last_daily_reset_day", today)
+
+    ai_res = ai_brain.run_cycle(force=False)
+    out["ai_notices"] = ai_res.get("notices") or []
+
     out["expired"] = db.expire_stale()
     # warn owners whose target is close to the deadline (once per hour)
     seen = db.get_state("last_expiry_warn_hour", "0") or "0"
@@ -100,19 +124,13 @@ def tick(force_winner: bool = False) -> dict:
     out["ready"] = [dict(r) for r in db.queue_ready()]
     out["winners"] = []
     last = int(db.get_state("last_winner_at", "0") or 0)
-    if force_winner or time.time() - last >= 24 * 3600:
+    if force_winner or (ai_brain.is_autopilot() and time.time() - last >= 24 * 3600):
         # drain a batch of ready targets so bulk joins all get announced
         for _ in range(WINNERS_PER_ROUND):
             w = db.pick_daily_winner()
             if not w:
                 break
-            ok, why = db.eligible_for_winner(w["user_id"])
-            if ok:
-                out["winners"].append(w)
-            else:
-                with db.conn() as c:
-                    c.execute("UPDATE targets SET status='open' WHERE id=?", (w["id"],))
-                db.log_event("winner_reject", w["user_id"], why)
+            out["winners"].append(w)
         if out["winners"]:
             out["winner"] = out["winners"][0]
     return out
@@ -130,6 +148,8 @@ async def loop(on_event) -> None:
                 await on_event("assigned", res["assigned"])
             if res.get("expiring"):
                 await on_event("expiring", res["expiring"])
+            if res.get("ai_notices"):
+                await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
                 await on_event("ready", t)
             if res.get("winners"):
