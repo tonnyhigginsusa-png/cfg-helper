@@ -533,6 +533,21 @@ class BotCoreTests(unittest.TestCase):
             rendered = i18n.t(code, "hero_welcome", name="Alice", users=100, helps=500, winners=25, slots=8)
             self.assertLessEqual(len(rendered), 1024, f"hero_welcome too long for {code}: {len(rendered)}")
 
+    def test_slash_deadline_priority_and_auto_expire(self) -> None:
+        db.register_user(200, "alice", "Alice")
+        db.register_user(201, "bob", "Bob")
+        db.register_user(202, "helper", "Helper")
+        t_a = db.set_target(200, "NORMAL20")
+        t_b = db.set_target(201, "URGENT30M")
+        # Bob sets a 30m TikTok timer -> Bob jumps ahead of Alice in next_open_target
+        db.set_target_slash_deadline(201, db.now() + 1800)
+        pick = db.next_open_target(exclude_user=202, exclude_code=None, helper_id=202)
+        self.assertEqual(pick["id"], t_b["id"])
+        # Once Bob's slash_deadline_at passes, expire_stale marks it expired automatically
+        db.set_target_slash_deadline(201, db.now() - 5)
+        self.assertEqual(db.expire_stale(), 1)
+        self.assertEqual(db.target_by_id(t_b["id"])["status"], "expired")
+
 
 if __name__ == "__main__":
     unittest.main()
