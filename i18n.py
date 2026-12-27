@@ -1,0 +1,1077 @@
+"""Multi-language UI strings (EN, AR, FR, ES, ZH, PT, RU, TR) with newbie-friendly button guides & examples."""
+
+from __future__ import annotations
+
+LANGS = ("en", "ar", "fr", "es", "zh", "pt", "ru", "tr")
+LANG_LABELS = {
+    "en": "🇬🇧 English",
+    "ar": "🇸🇦 العربية",
+    "fr": "🇫🇷 Français",
+    "es": "🇪🇸 Español",
+    "zh": "🇨🇳 中文",
+    "pt": "🇧🇷 Português",
+    "ru": "🇷🇺 Русский",
+    "tr": "🇹🇷 Türkçe",
+}
+
+STRINGS: dict[str, dict[str, str]] = {
+    # ── Main Menu Buttons ──
+    "btn_enter_link": {
+        "en": "🔗 1. Send My Link",
+        "ar": "🔗 1. أرسل رابطي",
+        "fr": "🔗 1. Envoyer mon lien",
+        "es": "🔗 1. Enviar mi enlace",
+        "zh": "🔗 1. 发送我的链接",
+        "pt": "🔗 1. Enviar meu link",
+        "ru": "🔗 1. Отправить ссылку",
+        "tr": "🔗 1. Linkimi Gönder",
+    },
+    "btn_next_help": {
+        "en": "🤝 2. Help Someone",
+        "ar": "🤝 2. ساعد عضواً",
+        "fr": "🤝 2. Aider un membre",
+        "es": "🤝 2. Ayudar a alguien",
+        "zh": "🤝 2. 帮助他人",
+        "pt": "🤝 2. Ajudar alguém",
+        "ru": "🤝 2. Помочь другу",
+        "tr": "🤝 2. Birine Yardım Et",
+    },
+    "btn_my_status": {
+        "en": "📊 3. My Status",
+        "ar": "📊 3. حالتي وتقدمي",
+        "fr": "📊 3. Mon statut",
+        "es": "📊 3. Mi estado",
+        "zh": "📊 3. 我的状态",
+        "pt": "📊 3. Meu status",
+        "ru": "📊 3. Мой статус",
+        "tr": "📊 3. Durumum",
+    },
+    "btn_qr_connect": {
+        "en": "📱 4. Connect TikTok",
+        "ar": "📱 4. ربط تيك توك",
+        "fr": "📱 4. Lier TikTok",
+        "es": "📱 4. Conectar TikTok",
+        "zh": "📱 4. 绑定 TikTok",
+        "pt": "📱 4. Conectar TikTok",
+        "ru": "📱 4. Привязать TikTok",
+        "tr": "📱 4. TikTok Bağla",
+    },
+    "btn_set_value": {
+        "en": "💰 Set Value",
+        "ar": "💰 تعديل القيمة",
+        "fr": "💰 Définir valeur",
+        "es": "💰 Poner valor",
+        "zh": "💰 设置金额",
+        "pt": "💰 Definir valor",
+        "ru": "💰 Сумма",
+        "tr": "💰 Tutar Gir",
+    },
+    "btn_set_timer": {
+        "en": "⏱ Set Timer",
+        "ar": "⏱ وقت تيك توك",
+        "fr": "⏱ Minuteur",
+        "es": "⏱ Tiempo",
+        "zh": "⏱ 倒计时",
+        "pt": "⏱ Tempo",
+        "ru": "⏱ Таймер",
+        "tr": "⏱ Süre Gir",
+    },
+    "btn_clear_value": {
+        "en": "🗑 Clear Value & Timer",
+        "ar": "🗑 مسح القيمة والوقت",
+        "fr": "🗑 Effacer valeur & chrono",
+        "es": "🗑 Borrar valor y tiempo",
+        "zh": "🗑 清除金额和倒计时",
+        "pt": "🗑 Limpar valor e tempo",
+        "ru": "🗑 Сбросить сумму и таймер",
+        "tr": "🗑 Tutarı ve Süreyi Sil",
+    },
+    "btn_lb": {
+        "en": "🏆 Leaderboard",
+        "ar": "🏆 المتصدرون",
+        "fr": "🏆 Classement",
+        "es": "🏆 Clasificación",
+        "zh": "🏆 排行榜",
+        "pt": "🏆 Ranking",
+        "ru": "🏆 Топ",
+        "tr": "🏆 Liderler",
+    },
+    "btn_proofs": {
+        "en": "📸 Winner Proofs",
+        "ar": "📸 إثباتات الفوز",
+        "fr": "📸 Preuves Gagnants",
+        "es": "📸 Pruebas Reales",
+        "zh": "📸 中奖实拍",
+        "pt": "📸 Provas Reais",
+        "ru": "📸 Доказательства",
+        "tr": "📸 Kazanan Kanıtları",
+    },
+    "btn_howto": {
+        "en": "❓ Guide",
+        "ar": "❓ الشرح",
+        "fr": "❓ Guide",
+        "es": "❓ Guía",
+        "zh": "❓ 指南",
+        "pt": "❓ Guia",
+        "ru": "❓ Помощь",
+        "tr": "❓ Rehber",
+    },
+    "btn_lang": {
+        "en": "🌐 Language",
+        "ar": "🌐 اللغة",
+        "fr": "🌐 Langue",
+        "es": "🌐 Idioma",
+        "zh": "🌐 语言",
+        "pt": "🌐 Idioma",
+        "ru": "🌐 Язык",
+        "tr": "🌐 Dil",
+    },
+    "btn_admin": {
+        "en": "🛡 Admin Panel",
+        "ar": "🛡 لوحة الإدارة",
+        "fr": "🛡 Panneau Admin",
+        "es": "🛡 Panel Admin",
+        "zh": "🛡 管理面板",
+        "pt": "🛡 Painel Admin",
+        "ru": "🛡 Админ панель",
+        "tr": "🛡 Yönetim Paneli",
+    },
+    "btn_refresh": {
+        "en": "🔄 Refresh",
+        "ar": "🔄 تحديث",
+        "fr": "🔄 Actualiser",
+        "es": "🔄 Actualizar",
+        "zh": "🔄 刷新",
+        "pt": "🔄 Atualizar",
+        "ru": "🔄 Обновить",
+        "tr": "🔄 Yenile",
+    },
+    "btn_menu": {
+        "en": "🏠 Main Menu",
+        "ar": "🏠 القائمة الرئيسية",
+        "fr": "🏠 Menu principal",
+        "es": "🏠 Menú principal",
+        "zh": "🏠 主菜单",
+        "pt": "🏠 Menu principal",
+        "ru": "🏠 Главное меню",
+        "tr": "🏠 Ana Menü",
+    },
+    "btn_cancel": {
+        "en": "✖️ Cancel",
+        "ar": "✖️ إلغاء",
+        "fr": "✖️ Annuler",
+        "es": "✖️ Cancelar",
+        "zh": "✖️ 取消",
+        "pt": "✖️ Cancelar",
+        "ru": "✖️ Отмена",
+        "tr": "✖️ İptal",
+    },
+    "btn_done": {
+        "en": "✅ I helped",
+        "ar": "✅ قمت بالمساعدة",
+        "fr": "✅ J'ai aidé",
+        "es": "✅ Ya ayudé",
+        "zh": "✅ 我已助力",
+        "pt": "✅ Já ajudei",
+        "ru": "✅ Я помог(ла)",
+        "tr": "✅ Yardım Ettim",
+    },
+    "btn_cant_help": {
+        "en": "🚫 TikTok error / Can't help",
+        "ar": "🚫 خطأ تيك توك / تعذر",
+        "fr": "🚫 Erreur TikTok / Impossible",
+        "es": "🚫 Error TikTok / No pude",
+        "zh": "🚫 无法助力",
+        "pt": "🚫 Erro TikTok / Não deu",
+        "ru": "🚫 Ошибка TikTok",
+        "tr": "🚫 TikTok Hatası",
+    },
+    "btn_daily_cap": {
+        "en": "🛑 Used my 2/2 daily slashes",
+        "ar": "🛑 استنفدت 2/2 اليومية",
+        "fr": "🛑 Limite 2/2 atteinte",
+        "es": "🛑 Límite 2/2 de hoy",
+        "zh": "🛑 今日 2/2 次已用完",
+        "pt": "🛑 Limite 2/2 de hoje",
+        "ru": "🛑 Лимит 2/2 на сегодня",
+        "tr": "🛑 Günlük 2/2 doldu",
+    },
+    "btn_skip": {
+        "en": "⏭ Skip",
+        "ar": "⏭ تخطي",
+        "fr": "⏭ Passer",
+        "es": "⏭ Saltar",
+        "zh": "⏭ 跳过",
+        "pt": "⏭ Pular",
+        "ru": "⏭ Пропустить",
+        "tr": "⏭ Geç",
+    },
+    "btn_report_fake": {
+        "en": "❌ Report fake (didn't count)",
+        "ar": "❌ إبلاغ عن غش (لم يُحتسب)",
+        "fr": "❌ Signaler un faux (non compté)",
+        "es": "❌ Reportar falso (no contó)",
+        "zh": "❌ 举报虚假助力",
+        "pt": "❌ Denunciar falso (não contou)",
+        "ru": "❌ Пожаловаться (не засчитано)",
+        "tr": "❌ Sahte Bildir (sayılmadı)",
+    },
+    "btn_conn_user": {
+        "en": "👤 Easiest: By @username",
+        "ar": "👤 الأسهل: عبر اسم المستخدم @",
+        "fr": "👤 Plus simple : Par @pseudo",
+        "es": "👤 Más fácil: Por @usuario",
+        "zh": "👤 最简单：输入 @用户名",
+        "pt": "👤 Mais fácil: Por @usuario",
+        "ru": "👤 Проще всего: По @username",
+        "tr": "👤 En Kolay: @kullanıcıadı",
+    },
+    "btn_conn_qr": {
+        "en": "📷 By QR Code (Same Phone)",
+        "ar": "📷 عبر رمز QR (نفس الهاتف)",
+        "fr": "📷 Par code QR (Même tél.)",
+        "es": "📷 Por código QR (Mismo móvil)",
+        "zh": "📷 二维码扫码（同手机）",
+        "pt": "📷 Por QR Code (Mesmo celular)",
+        "ru": "📷 По QR-коду (с того же тел.)",
+        "tr": "📷 QR Kod ile (Aynı Telefon)",
+    },
+    "btn_conn_cookie": {
+        "en": "🍪 Advanced: Paste Cookie",
+        "ar": "🍪 متقدم: لصق الكوكيز",
+        "fr": "🍪 Avancé : Coller cookie",
+        "es": "🍪 Avanzado: Pegar cookie",
+        "zh": "🍪 高级：粘贴 Cookie",
+        "pt": "🍪 Avançado: Colar cookie",
+        "ru": "🍪 Продвинутый: Cookie",
+        "tr": "🍪 Gelişmiş: Cookie Yapıştır",
+    },
+
+    # ── Single Newbie-Friendly Menu Explaining EVERY Button With an Example ──
+    "welcome": {
+        "en": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>Trade real Slash &amp; Free clicks! Each TikTok account can slash ~2x/day (resets midnight EST).</i>\n\n"
+            "<b>YOUR PROGRESS</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 WHAT EVERY BUTTON DOES (WITH EXAMPLES)</b>\n"
+            "• <b>🔗 1. Send My Link</b> — Put your Slash link in the queue.\n"
+            "  <i>Ex: Tap it &amp; paste</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Help Someone</b> — Slash a member's link in TikTok, then tap <b>✅ I helped</b>.\n"
+            "  <i>Ex: Open link → Slash → come back &amp; tap ✅</i>\n"
+            "• <b>📊 3. My Status</b> — See your slashes (<code>1/{slots}</code>), value, timer &amp; daily limit.\n"
+            "• <b>📱 4. Connect TikTok</b> — Optional! Link your profile.\n"
+            "  <i>Ex: Tap it &amp; type</i> <code>@yourname</code>\n"
+            "• <b>💰 Set Value</b> — Save your $ total · <i>Ex:</i> <code>42.15</code>\n"
+            "• <b>⏱ Set Timer</b> — Save your TikTok countdown · <i>Ex:</i> <code>32m</code>\n"
+            "• <b>📸 Winner Proofs</b> — Browse real verified wins &amp; screenshots\n"
+            "• <b>🏆 Leaderboard</b> · <b>❓ Guide</b> · <b>🌐 Language</b>\n\n"
+            "👉 <b>Next step:</b> {next_hint}"
+        ),
+        "ar": (
+            "<b>⚔️ تيك توك سلاش آند فري (Slash 4 Slash)</b>\n"
+            "<i>تبادل ضغطات سلاش الحقيقية! كل حساب يمكنه المساعدة مرتين يومياً تقريباً (يتجدد منتصف الليل EST).</i>\n\n"
+            "<b>تقدمك الآن</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 شرح كل زر بالأمثلة</b>\n"
+            "• <b>🔗 1. أرسل رابطي</b> — أضف رابط السلاش الخاص بك.\n"
+            "  <i>مثال: اضغط والصق</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. ساعد عضواً</b> — افتح رابط عضو واضغط سلاش في تيك توك ثم <b>✅ قمت بالمساعدة</b>.\n"
+            "  <i>مثال: افتح الرابط ← ساعد ← ارجع واضغط ✅</i>\n"
+            "• <b>📊 3. حالتي وتقدمي</b> — راقب المساعدات (<code>1/{slots}</code>) والحد اليومي.\n"
+            "• <b>📱 4. ربط تيك توك</b> — اختياري! مثال: <code>@yourname</code>\n"
+            "• <b>💰 تعديل القيمة</b> (<code>42.15</code>) · <b>⏱ وقت تيك توك</b> (<code>32m</code>)\n"
+            "• <b>📸 إثباتات الفوز</b> — شاهد أحدث الفائزين واللقطات الحقيقية\n"
+            "• <b>🏆 المتصدرون</b> · <b>❓ الشرح</b> · <b>🌐 اللغة</b>\n\n"
+            "👉 <b>الخطوة التالية:</b> {next_hint}"
+        ),
+        "fr": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>Échangez de vrais clics Slash &amp; Free ! (~2 slashs/jour par compte, reset minuit EST).</i>\n\n"
+            "<b>VOTRE PROGRESSION</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 RÔLE DE CHAQUE BOUTON (AVEC EXEMPLES)</b>\n"
+            "• <b>🔗 1. Envoyer mon lien</b> — Ajouter votre lien Slash.\n"
+            "  <i>Ex : Touchez et collez</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Aider un membre</b> — Ouvrir, slasher dans TikTok, puis toucher <b>✅ J'ai aidé</b>.\n"
+            "  <i>Ex : Ouvrir → Slash → revenir &amp; toucher ✅</i>\n"
+            "• <b>📊 3. Mon statut</b> — Aides reçues (<code>1/{slots}</code>) et limite du jour.\n"
+            "• <b>📱 4. Lier TikTok</b> — Optionnel ! <i>Ex :</i> <code>@votre_pseudo</code>\n"
+            "• <b>💰 Définir valeur</b> (<code>42.15</code>) · <b>⏱ Minuteur</b> (<code>32m</code>)\n"
+            "• <b>📸 Preuves Gagnants</b> — Voir les vraies victoires vérifiées\n"
+            "• <b>🏆 Classement</b> · <b>❓ Guide</b> · <b>🌐 Langue</b>\n\n"
+            "👉 <b>Prochaine action :</b> {next_hint}"
+        ),
+        "es": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>¡Intercambia clics reales de Slash &amp; Free! (~2 clics al día por cuenta, reinicia medianoche EST).</i>\n\n"
+            "<b>TU PROGRESO</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 QUÉ HACE CADA BOTÓN (CON EJEMPLOS)</b>\n"
+            "• <b>🔗 1. Enviar mi enlace</b> — Pon tu enlace Slash en la cola.\n"
+            "  <i>Ej: Toca y pega</i> <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Ayudar a alguien</b> — Abre, haz Slash en TikTok y toca <b>✅ Ya ayudé</b>.\n"
+            "• <b>📊 3. Mi estado</b> — Ayudas (<code>1/{slots}</code>), valor y límite diario.\n"
+            "• <b>📱 4. Conectar TikTok</b> — Opcional (<code>@tuusuario</code>)\n"
+            "• <b>💰 Poner valor</b> (<code>42.15</code>) · <b>⏱ Tiempo</b> (<code>32m</code>)\n"
+            "• <b>📸 Pruebas Reales</b> — Ver ganadores y capturas verificadas\n"
+            "• <b>🏆 Clasificación</b> · <b>❓ Guía</b> · <b>🌐 Idioma</b>\n\n"
+            "👉 <b>Siguiente paso:</b> {next_hint}"
+        ),
+        "zh": (
+            "<b>⚔️ TikTok Slash &amp; Free（免费砍价互助）</b>\n"
+            "<i>真实互砍队列！每个账号每天约可帮别人砍 2 次（美东午夜重置）。</i>\n\n"
+            "<b>当前进度</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 按钮功能与示例</b>\n"
+            "• <b>🔗 1. 发送我的链接</b> — 粘贴你的链接：<code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. 帮助他人</b> — 打开链接助力后点 <b>✅ 我已助力</b>\n"
+            "• <b>📊 3. 我的状态</b> — 查看助力次数（<code>1/{slots}</code>）和今日剩余次数\n"
+            "• <b>📱 4. 绑定 TikTok</b> — 可选（输入 <code>@用户名</code>）\n"
+            "• <b>💰 设置金额</b>（<code>42.15</code>）· <b>⏱ 倒计时</b>（<code>32m</code>）\n"
+            "• <b>📸 中奖实拍</b> — 查看最新真实中奖记录与截图\n\n"
+            "👉 <b>下一步：</b> {next_hint}"
+        ),
+        "pt": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>Troque cliques reais no Slash &amp; Free! (~2 ajudas por dia por conta, reseta meia-noite EST).</i>\n\n"
+            "<b>SEU PROGRESSO</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 PARA QUE SERVE CADA BOTÃO</b>\n"
+            "• <b>🔗 1. Enviar meu link</b> — Cole seu link: <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Ajudar alguém</b> — Abra, ajude no TikTok e toque <b>✅ Já ajudei</b>\n"
+            "• <b>📊 3. Meu status</b> — Veja ajudas (<code>1/{slots}</code>) e limite diário\n"
+            "• <b>📱 4. Conectar TikTok</b> — Opcional (<code>@seuusuario</code>)\n"
+            "• <b>💰 Definir valor</b> (<code>42.15</code>) · <b>⏱ Tempo</b> (<code>32m</code>)\n"
+            "• <b>📸 Provas Reais</b> — Veja vitórias e prints verificados\n\n"
+            "👉 <b>Próximo passo:</b> {next_hint}"
+        ),
+        "ru": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>Честный взаимообмен кликами Slash &amp; Free (~2 помощи в день на аккаунт, сброс в полночь EST).</i>\n\n"
+            "<b>ВАШ ПРОГРЕСС</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 КНОПКИ И ПРИМЕРЫ</b>\n"
+            "• <b>🔗 1. Отправить ссылку</b> — вставьте <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Помочь другу</b> — откройте в TikTok и нажмите <b>✅ Я помог(ла)</b>\n"
+            "• <b>📊 3. Мой статус</b> — прогресс (<code>1/{slots}</code>) и дневной лимит\n"
+            "• <b>📱 4. Привязать TikTok</b> — по желанию (<code>@ваш_ник</code>)\n"
+            "• <b>💰 Сумма</b> (<code>42.15</code>) · <b>⏱ Таймер</b> (<code>32m</code>)\n"
+            "• <b>📸 Доказательства</b> — свежие фото и квитанции побед\n\n"
+            "👉 <b>Следующий шаг:</b> {next_hint}"
+        ),
+        "tr": (
+            "<b>⚔️ TikTok Slash &amp; Free • Slash 4 Slash</b>\n"
+            "<i>Gerçek Slash &amp; Free yardımlaşma! (Hesap başına günde ~2 yardım, EST gece yarısı sıfırlanır).</i>\n\n"
+            "<b>İLERLEMENİZ</b>\n"
+            "{checklist}\n\n"
+            "<b>📖 DÜĞMELER VE ÖRNEKLER</b>\n"
+            "• <b>🔗 1. Linkimi Gönder</b> — yapıştır: <code>https://www.tiktok.com/d/1/...</code>\n"
+            "• <b>🤝 2. Birine Yardım Et</b> — TikTok'ta tıkla ve <b>✅ Yardım Ettim</b>'e bas\n"
+            "• <b>📊 3. Durumum</b> — yardımlar (<code>1/{slots}</code>) ve günlük hak\n"
+            "• <b>📱 4. TikTok Bağla</b> — isteğe bağlı (<code>@kullanıcıadın</code>)\n"
+            "• <b>💰 Tutar Gir</b> (<code>42.15</code>) · <b>⏱ Süre Gir</b> (<code>32m</code>)\n"
+            "• <b>📸 Kazanan Kanıtları</b> — Gerçek kazanan görsellerini gör\n\n"
+            "👉 <b>Sıradaki adım:</b> {next_hint}"
+        ),
+    },
+
+    "ask_value": {
+        "en": "💰 <b>Update Total Value</b>\n\nType the number shown on your TikTok screen.\n<i>Example:</i> <code>42.15</code> or <code>99.41</code>",
+        "ar": "💰 <b>تحديث القيمة الإجمالية</b>\n\nاكتب الرقم الظاهر في شاشة تيك توك.\n<i>مثال:</i> <code>42.15</code> أو <code>99.41</code>",
+        "fr": "💰 <b>Modifier la valeur totale</b>\n\nEnvoyez le montant affiché sur TikTok.\n<i>Exemple :</i> <code>42.15</code> ou <code>99.41</code>",
+        "es": "💰 <b>Actualizar valor total</b>\n\nEscribe el número que ves en TikTok.\n<i>Ejemplo:</i> <code>42.15</code> o <code>99.41</code>",
+        "zh": "💰 <b>更新总金额</b>\n\n请输入 TikTok 页面上显示的数字。\n<i>示例：</i> <code>42.15</code> 或 <code>99.41</code>",
+        "pt": "💰 <b>Atualizar valor total</b>\n\nDigite o número mostrado no TikTok.\n<i>Exemplo:</i> <code>42.15</code> ou <code>99.41</code>",
+        "ru": "💰 <b>Обновить сумму</b>\n\nОтправьте сумму с экрана TikTok.\n<i>Пример:</i> <code>42.15</code> или <code>99.41</code>",
+        "tr": "💰 <b>Toplam Tutarı Güncelle</b>\n\nTikTok ekranındaki tutarı yazın.\n<i>Örnek:</i> <code>42.15</code> veya <code>99.41</code>",
+    },
+    "ask_timer": {
+        "en": "⏱ <b>Set TikTok Countdown Timer</b>\n\nType how much time is left in TikTok.\n<i>Examples:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "ar": "⏱ <b>تحديد وقت انتهاء تيك توك</b>\n\nاكتب الوقت المتبقي في تيك توك.\n<i>أمثلة:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "fr": "⏱ <b>Définir le minuteur TikTok</b>\n\nIndiquez le temps restant dans TikTok.\n<i>Exemples :</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "es": "⏱ <b>Configurar tiempo de TikTok</b>\n\nEscribe cuánto tiempo queda en TikTok.\n<i>Ejemplos:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "zh": "⏱ <b>设置 TikTok 倒计时</b>\n\n请输入 TikTok 剩余时间。\n<i>示例：</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "pt": "⏱ <b>Definir tempo do TikTok</b>\n\nDigite quanto tempo falta no TikTok.\n<i>Exemplos:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "ru": "⏱ <b>Установить таймер TikTok</b>\n\nНапишите, сколько времени осталось в TikTok.\n<i>Примеры:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+        "tr": "⏱ <b>TikTok Süresini Ayarla</b>\n\nTikTok'ta kalan süreyi yazın.\n<i>Örnekler:</i> <code>32m</code> · <code>2h 15m</code> · <code>00:32:58</code>",
+    },
+    "ask_username": {
+        "en": "👤 <b>Connect by @username (Easiest)</b>\n\nJust type your TikTok username.\n<i>Example:</i> <code>@yourname</code>",
+        "ar": "👤 <b>الربط باسم المستخدم @ (الأسهل)</b>\n\nفقط اكتب اسم حسابك في تيك توك.\n<i>مثال:</i> <code>@yourname</code>",
+        "fr": "👤 <b>Connexion par @pseudo (Plus simple)</b>\n\nTapez simplement votre pseudo TikTok.\n<i>Exemple :</i> <code>@yourname</code>",
+        "es": "👤 <b>Conectar por @usuario (Más fácil)</b>\n\nSolo escribe tu usuario de TikTok.\n<i>Ejemplo:</i> <code>@yourname</code>",
+        "zh": "👤 <b>通过 @用户名 绑定（最简单）</b>\n\n只需发送你的 TikTok 用户名。\n<i>示例：</i> <code>@yourname</code>",
+        "pt": "👤 <b>Conectar por @usuario (Mais fácil)</b>\n\nDigite apenas seu @ do TikTok.\n<i>Exemplo:</i> <code>@yourname</code>",
+        "ru": "👤 <b>Привязка по @username (Проще всего)</b>\n\nПросто отправьте ваш ник в TikTok.\n<i>Пример:</i> <code>@yourname</code>",
+        "tr": "👤 <b>@kullanıcıadı ile Bağla (En Kolay)</b>\n\nSadece TikTok kullanıcı adını yaz.\n<i>Örnek:</i> <code>@yourname</code>",
+    },
+
+    "step1_todo": {
+        "en": "⬜ <b>Step 1:</b> Send your TikTok invite link",
+        "ar": "⬜ <b>الخطوة 1:</b> أرسل رابط الدعوة الخاص بك",
+        "fr": "⬜ <b>Étape 1 :</b> Envoyez votre lien d'invitation",
+        "es": "⬜ <b>Paso 1:</b> Envía tu enlace de invitación",
+        "zh": "⬜ <b>第1步：</b> 发送你的 TikTok 邀请链接",
+        "pt": "⬜ <b>Passo 1:</b> Envie seu link de convite",
+        "ru": "⬜ <b>Шаг 1:</b> Отправьте свою ссылку TikTok",
+        "tr": "⬜ <b>Adım 1:</b> TikTok davet linkini gönder",
+    },
+    "step1_done": {
+        "en": "✅ <b>Step 1:</b> Link active (<code>{code}</code>)",
+        "ar": "✅ <b>الخطوة 1:</b> الرابط نشط (<code>{code}</code>)",
+        "fr": "✅ <b>Étape 1 :</b> Lien actif (<code>{code}</code>)",
+        "es": "✅ <b>Paso 1:</b> Enlace activo (<code>{code}</code>)",
+        "zh": "✅ <b>第1步：</b> 链接已保存 (<code>{code}</code>)",
+        "pt": "✅ <b>Passo 1:</b> Link ativo (<code>{code}</code>)",
+        "ru": "✅ <b>Шаг 1:</b> Ссылка активна (<code>{code}</code>)",
+        "tr": "✅ <b>Adım 1:</b> Link aktif (<code>{code}</code>)",
+    },
+    "step2_todo": {
+        "en": "⬜ <b>Step 2:</b> Help 1+ member to enter the draw",
+        "ar": "⬜ <b>الخطوة 2:</b> ساعد عضواً واحداً لدخول السحب",
+        "fr": "⬜ <b>Étape 2 :</b> Aidez 1+ membre pour entrer au tirage",
+        "es": "⬜ <b>Paso 2:</b> Ayuda a 1+ miembro para entrar al sorteo",
+        "zh": "⬜ <b>第2步：</b> 至少助力 1 位成员以解锁抽奖",
+        "pt": "⬜ <b>Passo 2:</b> Ajude 1+ membro para entrar no sorteio",
+        "ru": "⬜ <b>Шаг 2:</b> Помогите 1+ участнику для розыгрыша",
+        "tr": "⬜ <b>Adım 2:</b> Çekiliş için en az 1 kişiye yardım et",
+    },
+    "step2_done": {
+        "en": "✅ <b>Step 2:</b> Helped <b>{helps}</b> member(s)",
+        "ar": "✅ <b>الخطوة 2:</b> ساعدت <b>{helps}</b> عضو/أعضاء",
+        "fr": "✅ <b>Étape 2 :</b> Vous avez aidé <b>{helps}</b> membre(s)",
+        "es": "✅ <b>Paso 2:</b> Ayudaste a <b>{helps}</b> miembro(s)",
+        "zh": "✅ <b>第2步：</b> 已助力 <b>{helps}</b> 位成员",
+        "pt": "✅ <b>Passo 2:</b> Ajudou <b>{helps}</b> membro(s)",
+        "ru": "✅ <b>Шаг 2:</b> Вы помогли <b>{helps}</b> участн.",
+        "tr": "✅ <b>Adım 2:</b> <b>{helps}</b> kişiye yardım edildi",
+    },
+    "step3_wait": {
+        "en": "⏳ <b>Step 3:</b> {filled}/{needed} helpers received → draw",
+        "ar": "⏳ <b>الخطوة 3:</b> وصلت {filled}/{needed} مساعدات ← السحب",
+        "fr": "⏳ <b>Étape 3 :</b> {filled}/{needed} aides reçues → tirage",
+        "es": "⏳ <b>Paso 3:</b> {filled}/{needed} ayudas recibidas → sorteo",
+        "zh": "⏳ <b>第3步：</b> 已获 {filled}/{needed} 次助力 → 进入抽奖",
+        "pt": "⏳ <b>Passo 3:</b> {filled}/{needed} ajudas recebidas → sorteio",
+        "ru": "⏳ <b>Шаг 3:</b> Получено {filled}/{needed} помощи → розыгрыш",
+        "tr": "⏳ <b>Adım 3:</b> {filled}/{needed} yardım alındı → çekiliş",
+    },
+    "step3_ready": {
+        "en": "✅ <b>Step 3:</b> READY ({filled}/{needed}) — in the {hours}h draw!",
+        "ar": "✅ <b>الخطوة 3:</b> جاهز ({filled}/{needed}) — دخلت السحب!",
+        "fr": "✅ <b>Étape 3 :</b> PRÊT ({filled}/{needed}) — inscrit au tirage !",
+        "es": "✅ <b>Paso 3:</b> ¡LISTO ({filled}/{needed}) — en el sorteo!",
+        "zh": "✅ <b>第3步：</b> 已就绪 ({filled}/{needed}) — 已进入抽奖！",
+        "pt": "✅ <b>Passo 3:</b> PRONTO ({filled}/{needed}) — no sorteio!",
+        "ru": "✅ <b>Шаг 3:</b> ГОТОВО ({filled}/{needed}) — вы в розыгрыше!",
+        "tr": "✅ <b>Adım 3:</b> HAZIR ({filled}/{needed}) — çekiliştesin!",
+    },
+    "step3_winner": {
+        "en": "🏆 <b>Step 3:</b> Winner! Paste a new link to join again.",
+        "ar": "🏆 <b>الخطوة 3:</b> فائز! أرسل رابطاً جديداً للمشاركة مجدداً.",
+        "fr": "🏆 <b>Étape 3 :</b> Gagnant ! Envoyez un nouveau lien pour rejouer.",
+        "es": "🏆 <b>Paso 3:</b> ¡Ganador! Envía un nuevo enlace para volver.",
+        "zh": "🏆 <b>第3步：</b> 已中奖！发送新链接可再次参与。",
+        "pt": "🏆 <b>Passo 3:</b> Vencedor! Envie um novo link para jogar.",
+        "ru": "🏆 <b>Шаг 3:</b> Победитель! Отправьте новую ссылку.",
+        "tr": "🏆 <b>Adım 3:</b> Kazanan! Tekrar katılmak için yeni link gönder.",
+    },
+    "hint_1": {
+        "en": "Tap <b>🔗 1. Send My Link</b> below (or paste your link directly here).",
+        "ar": "اضغط <b>🔗 1. أرسل رابطي</b> بالأسفل (أو الصق رابطك هنا مباشرة).",
+        "fr": "Appuyez sur <b>🔗 1. Envoyer mon lien</b> (ou collez-le ici).",
+        "es": "Toca <b>🔗 1. Enviar mi enlace</b> (o pégalo aquí).",
+        "zh": "点击下方 <b>🔗 1. 发送我的链接</b>（或直接粘贴链接发送）。",
+        "pt": "Toque em <b>🔗 1. Enviar meu link</b> (ou cole aqui).",
+        "ru": "Нажмите <b>🔗 1. Отправить ссылку</b> (или просто вставьте её).",
+        "tr": "<b>🔗 1. Linkimi Gönder</b> düğmesine dokunun (veya linki yapıştırın).",
+    },
+    "hint_2": {
+        "en": "Tap <b>🤝 2. Help Someone</b> to help another member.",
+        "ar": "اضغط <b>🤝 2. ساعد عضواً</b> لمساعدة أحد الأعضاء.",
+        "fr": "Appuyez sur <b>🤝 2. Aider un membre</b> pour aider.",
+        "es": "Toca <b>🤝 2. Ayudar a alguien</b> para ayudar.",
+        "zh": "点击 <b>🤝 2. 帮助他人</b> 领取任务。",
+        "pt": "Toque em <b>🤝 2. Ajudar alguém</b> para ajudar.",
+        "ru": "Нажмите <b>🤝 2. Помочь другу</b>, чтобы получить задание.",
+        "tr": "Bir üyeye yardım etmek için <b>🤝 2. Birine Yardım Et</b>'e dokunun.",
+    },
+    "hint_3": {
+        "en": "Keep helping daily while your link fills to <b>{needed}/{needed}</b>!",
+        "ar": "استمر في المساعدة يومياً حتى يكتمل رابطك <b>{needed}/{needed}</b>!",
+        "fr": "Continuez d'aider chaque jour jusqu'à <b>{needed}/{needed}</b> !",
+        "es": "¡Sigue ayudando cada día hasta llegar a <b>{needed}/{needed}</b>!",
+        "zh": "每天坚持助力他人，直到你的链接集满 <b>{needed}/{needed}</b>！",
+        "pt": "Continue ajudando todo dia até completar <b>{needed}/{needed}</b>!",
+        "ru": "Помогайте другим каждый день, пока не наберётся <b>{needed}/{needed}</b>!",
+        "tr": "Linkin <b>{needed}/{needed}</b> dolana kadar her gün yardım etmeye devam et!",
+    },
+
+    "choose_lang": {
+        "en": "🌐 <b>Choose your language:</b>",
+        "ar": "🌐 <b>اختر لغتك:</b>",
+        "fr": "🌐 <b>Choisissez votre langue :</b>",
+        "es": "🌐 <b>Elige tu idioma:</b>",
+        "zh": "🌐 <b>选择语言：</b>",
+        "pt": "🌐 <b>Escolha seu idioma:</b>",
+        "ru": "🌐 <b>Выберите язык:</b>",
+        "tr": "🌐 <b>Dilinizi seçin:</b>",
+    },
+    "lang_saved": {
+        "en": "🎉 ✅ <b>You're accepted! Language: English</b>\n<i>🔥 Real community, real clicks — let's fill your {slots}/{slots} today!</i>",
+        "ar": "🎉 ✅ <b>تم قبولك بنجاح! اللغة: العربية</b>\n<i>🔥 مجتمع حقيقي وضغطات موثقة — لنكمل {slots}/{slots} اليوم!</i>",
+        "fr": "🎉 ✅ <b>Bienvenue dans l'équipe ! Langue : Français</b>\n<i>🔥 Vrais membres, vrais clics — remplissons vos {slots}/{slots} !</i>",
+        "es": "🎉 ✅ <b>¡Aceptado! Idioma: Español</b>\n<i>🔥 Comunidad real, clics verificados — ¡vamos por tu {slots}/{slots} hoy!</i>",
+        "zh": "🎉 ✅ <b>欢迎加入！语言：中文</b>\n<i>🔥 真实互助队列已激活，今天一起冲刺 {slots}/{slots}！</i>",
+        "pt": "🎉 ✅ <b>Você está dentro! Idioma: Português</b>\n<i>🔥 Comunidade real, cliques verificados — vamos bater {slots}/{slots}!</i>",
+        "ru": "🎉 ✅ <b>Вы в команде! Язык: Русский</b>\n<i>🔥 Честные участники и реальные клики — вперёд к {slots}/{slots}!</i>",
+        "tr": "🎉 ✅ <b>Aramıza hoş geldin! Dil: Türkçe</b>\n<i>🔥 Gerçek topluluk, gerçek tıklar — bugün {slots}/{slots} yapalım!</i>",
+    },
+    "ask_link": {
+        "en": "<b>🔗 STEP 1 — Paste your TikTok link</b>\n\nOpen TikTok → Share → Copy link → paste it here.\n<i>Example:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "ar": "<b>🔗 الخطوة 1 — الصق رابط تيك توك</b>\n\nافتح تيك توك ← مشاركة ← نسخ الرابط ← الصقه هنا.\n<i>مثال:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "fr": "<b>🔗 ÉTAPE 1 — Collez votre lien TikTok</b>\n\nTikTok → Partager → Copier le lien → collez ici.\n<i>Exemple :</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "es": "<b>🔗 PASO 1 — Pega tu enlace de TikTok</b>\n\nTikTok → Compartir → Copiar enlace → pégalo aquí.\n<i>Ejemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "zh": "<b>🔗 第1步 — 粘贴你的 TikTok 链接</b>\n\n打开 TikTok → 分享 → 复制链接 → 粘贴到这里。\n<i>示例：</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "pt": "<b>🔗 PASSO 1 — Cole seu link do TikTok</b>\n\nTikTok → Compartilhar → Copiar link → cole aqui.\n<i>Exemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "ru": "<b>🔗 ШАГ 1 — Вставьте ссылку TikTok</b>\n\nTikTok → Поделиться → Копировать → вставьте сюда.\n<i>Пример:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "tr": "<b>🔗 ADIM 1 — TikTok linkini yapıştır</b>\n\nTikTok → Paylaş → Bağlantıyı kopyala → buraya yapıştır.\n<i>Örnek:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+    },
+    "banned": {
+        "en": "⛔ You are banned from this bot.",
+        "ar": "⛔ تم حظرك من هذا البوت.",
+        "fr": "⛔ Vous êtes banni de ce bot.",
+        "es": "⛔ Estás bloqueado en este bot.",
+        "zh": "⛔ 你已被本机器人封禁。",
+        "pt": "⛔ Você foi banido deste bot.",
+        "ru": "⛔ Вы заблокированы в этом боте.",
+        "tr": "⛔ Bu bottan engellendiniz.",
+    },
+    "cancelled": {
+        "en": "Cancelled.",
+        "ar": "تم الإلغاء.",
+        "fr": "Annulé.",
+        "es": "Cancelado.",
+        "zh": "已取消。",
+        "pt": "Cancelado.",
+        "ru": "Отменено.",
+        "tr": "İptal edildi.",
+    },
+    "link_saved": {
+        "en": "<b>✅ Link saved!</b>\nCode: <code>{code}</code>{who}\nHelpers: <b>{filled}/{needed}</b> · Window: <b>{left}</b>\n\nNow help someone in Step 2!",
+        "ar": "<b>✅ تم حفظ الرابط!</b>\nالكود: <code>{code}</code>{who}\nالمساعدون: <b>{filled}/{needed}</b> · المدة: <b>{left}</b>\n\nالآن ساعد عضواً في الخطوة 2!",
+        "fr": "<b>✅ Lien enregistré !</b>\nCode : <code>{code}</code>{who}\nAides : <b>{filled}/{needed}</b> · Fenêtre : <b>{left}</b>\n\nPassez à l'étape 2 !",
+        "es": "<b>✅ ¡Enlace guardado!</b>\nCódigo: <code>{code}</code>{who}\nAyudas: <b>{filled}/{needed}</b> · Tiempo: <b>{left}</b>\n\n¡Ahora ayuda en el Paso 2!",
+        "zh": "<b>✅ 链接已保存！</b>\n邀请码：<code>{code}</code>{who}\n助力：<b>{filled}/{needed}</b> · 队列有效期：<b>{left}</b>\n\n现在去第2步帮别人助力吧！",
+        "pt": "<b>✅ Link salvo!</b>\nCódigo: <code>{code}</code>{who}\nAjudas: <b>{filled}/{needed}</b> · Prazo: <b>{left}</b>\n\nAgora ajude no Passo 2!",
+        "ru": "<b>✅ Ссылка сохранена!</b>\nКод: <code>{code}</code>{who}\nПомощь: <b>{filled}/{needed}</b> · Срок: <b>{left}</b>\n\nПереходите к Шагу 2!",
+        "tr": "<b>✅ Link kaydedildi!</b>\nKod: <code>{code}</code>{who}\nYardım: <b>{filled}/{needed}</b> · Süre: <b>{left}</b>\n\nŞimdi Adım 2'de birine yardım et!",
+    },
+    "dup_link": {
+        "en": "⚠️ That link already belongs to another user. Send your own link.",
+        "ar": "⚠️ هذا الرابط مسجل لمستخدم آخر. أرسل رابطك الخاص.",
+        "fr": "⚠️ Ce lien appartient déjà à un autre membre.",
+        "es": "⚠️ Ese enlace ya pertenece a otro usuario.",
+        "zh": "⚠️ 该链接已被其他用户使用，请发送你自己的链接。",
+        "pt": "⚠️ Esse link já pertence a outro usuário.",
+        "ru": "⚠️ Эта ссылка уже используется другим участником.",
+        "tr": "⚠️ Bu link başka bir kullanıcıya ait.",
+    },
+    "task_dm": {
+        "en": (
+            "<b>🤝 TASK — HELP A MEMBER</b>\n\n"
+            "1️⃣ Open this link:\n{url}\n"
+            "2️⃣ Tap the help/slash button inside TikTok\n"
+            "3️⃣ Come back and tap <b>✅ I helped</b>\n\n"
+            "<i>If TikTok blocks it, tap 🚫 (no penalty). Fake clicks = strike.</i>"
+        ),
+        "ar": (
+            "<b>🤝 مهمة — ساعد عضواً</b>\n\n"
+            "1️⃣ افتح الرابط:\n{url}\n"
+            "2️⃣ اضغط زر المساعدة داخل تيك توك\n"
+            "3️⃣ ارجع واضغط <b>✅ قمت بالمساعدة</b>\n\n"
+            "<i>إذا رفض تيك توك اضغط 🚫 (بدون مخالفة). الغش = مخالفة.</i>"
+        ),
+        "fr": (
+            "<b>🤝 TÂCHE — AIDEZ UN MEMBRE</b>\n\n"
+            "1️⃣ Ouvrez ce lien :\n{url}\n"
+            "2️⃣ Cliquez pour aider dans TikTok\n"
+            "3️⃣ Revenez et appuyez sur <b>✅ J'ai aidé</b>\n\n"
+            "<i>Si TikTok bloque, appuyez sur 🚫 (sans pénalité).</i>"
+        ),
+        "es": (
+            "<b>🤝 TAREA — AYUDA A UN MIEMBRO</b>\n\n"
+            "1️⃣ Abre este enlace:\n{url}\n"
+            "2️⃣ Toca ayudar dentro de TikTok\n"
+            "3️⃣ Vuelve y toca <b>✅ Ya ayudé</b>\n\n"
+            "<i>Si TikTok bloquea, toca 🚫 (sin penalización).</i>"
+        ),
+        "zh": (
+            "<b>🤝 任务 — 帮助一位成员</b>\n\n"
+            "1️⃣ 打开此链接：\n{url}\n"
+            "2️⃣ 在 TikTok 内点击助力按钮\n"
+            "3️⃣ 返回点击 <b>✅ 我已助力</b>\n\n"
+            "<i>若 TikTok 提示失败或达上限，请点 🚫（不扣分）。虚假点击将被处罚。</i>"
+        ),
+        "pt": (
+            "<b>🤝 TAREFA — AJUDE UM MEMBRO</b>\n\n"
+            "1️⃣ Abra este link:\n{url}\n"
+            "2️⃣ Toque para ajudar no TikTok\n"
+            "3️⃣ Volte e toque em <b>✅ Já ajudei</b>\n\n"
+            "<i>Se o TikTok bloquear, toque em 🚫 (sem punição).</i>"
+        ),
+        "ru": (
+            "<b>🤝 ЗАДАНИЕ — ПОМОГИТЕ УЧАСТНИКУ</b>\n\n"
+            "1️⃣ Откройте ссылку:\n{url}\n"
+            "2️⃣ Нажмите кнопку помощи в TikTok\n"
+            "3️⃣ Вернитесь и нажмите <b>✅ Я помог(ла)</b>\n\n"
+            "<i>Если TikTok не дал помочь — нажмите 🚫 (без штрафа).</i>"
+        ),
+        "tr": (
+            "<b>🤝 GÖREV — BİR ÜYEYE YARDIM ET</b>\n\n"
+            "1️⃣ Bu linki aç:\n{url}\n"
+            "2️⃣ TikTok içinde yardım butonuna dokun\n"
+            "3️⃣ Geri dön ve <b>✅ Yardım Ettim</b>'e dokun\n\n"
+            "<i>TikTok engellerse 🚫 dokun (cezasız). Sahte tıklama = uyarı.</i>"
+        ),
+    },
+    "no_tasks": {
+        "en": "⏳ No new links available right now (1 help per link / 24h). I'll notify you as soon as one opens!",
+        "ar": "⏳ لا توجد روابط جديدة الآن (مساعدة واحدة لكل رابط كل 24 ساعة). سأراسلك فور توفر مهمة!",
+        "fr": "⏳ Aucun nouveau lien disponible (1 aide / lien / 24h). Je vous écris dès qu'une tâche arrive !",
+        "es": "⏳ No hay enlaces nuevos ahora (1 ayuda por enlace / 24h). ¡Te avisaré pronto!",
+        "zh": "⏳ 暂无新任务（每个链接每 24 小时限助力一次）。有新任务会立刻通知你！",
+        "pt": "⏳ Sem novos links agora (1 ajuda por link / 24h). Avisarei assim que surgir!",
+        "ru": "⏳ Сейчас нет новых ссылок (1 помощь в 24ч). Я напишу, как только появятся!",
+        "tr": "⏳ Şu an yeni görev yok (link başına 24 saatte 1 yardım). Açılınca haber vereceğim!",
+    },
+    "too_fast": {
+        "en": "Too fast! Wait at least {sec}s and open the link in TikTok.",
+        "ar": "سريع جداً! انتظر {sec} ثوانٍ على الأقل وافتح الرابط في تيك توك.",
+        "fr": "Trop rapide ! Attendez {sec}s et ouvrez le lien dans TikTok.",
+        "es": "¡Muy rápido! Espera {sec}s y abre el enlace en TikTok.",
+        "zh": "太快了！请至少等待 {sec} 秒并在 TikTok 中打开链接。",
+        "pt": "Muito rápido! Espere {sec}s e abra o link no TikTok.",
+        "ru": "Слишком быстро! Подождите {sec} сек. и откройте ссылку.",
+        "tr": "Çok hızlı! En az {sec} sn bekleyin ve TikTok'ta açın.",
+    },
+    "ask_screenshot": {
+        "en": "📸 Send a screenshot of TikTok's confirmation screen, or tap Cancel.",
+        "ar": "📸 أرسل لقطة شاشة لتأكيد تيك توك، أو اضغط إلغاء.",
+        "fr": "📸 Envoyez une capture d'écran TikTok, ou Annuler.",
+        "es": "📸 Envía captura de confirmación de TikTok, o Cancelar.",
+        "zh": "📸 请发送 TikTok 助力成功的截图，或点击取消。",
+        "pt": "📸 Envie um print da confirmação do TikTok, ou Cancelar.",
+        "ru": "📸 Отправьте скриншот подтверждения из TikTok или Отмена.",
+        "tr": "📸 TikTok onay ekran görüntüsünü gönderin veya İptal'e basın.",
+    },
+    "recorded": {
+        "en": "✅ <b>Recorded!</b> Helped <code>{code}</code>. Checking next task…",
+        "ar": "✅ <b>تم التسجيل!</b> ساعدت <code>{code}</code>. جاري البحث عن المهمة التالية…",
+        "fr": "✅ <b>Enregistré !</b> Aide pour <code>{code}</code>. Tâche suivante…",
+        "es": "✅ <b>¡Registrado!</b> Ayuda a <code>{code}</code>. Siguiente tarea…",
+        "zh": "✅ <b>已记录！</b> 已助力 <code>{code}</code>，正在检查下一个任务…",
+        "pt": "✅ <b>Registrado!</b> Ajudou <code>{code}</code>. Próxima tarefa…",
+        "ru": "✅ <b>Засчитано!</b> Помощь для <code>{code}</code>. Ищу следующее задание…",
+        "tr": "✅ <b>Kaydedildi!</b> <code>{code}</code> için yardım edildi. Sıradaki görev…",
+    },
+    "cant_help_recorded": {
+        "en": "🚫 Noted — no penalty. Checking next task…",
+        "ar": "🚫 تم التسجيل بدون مخالفة. جاري البحث عن مهمة أخرى…",
+        "fr": "🚫 Noté — aucune pénalité. Tâche suivante…",
+        "es": "🚫 Anotado — sin penalización. Siguiente tarea…",
+        "zh": "🚫 已记录，不扣分。正在寻找下一个任务…",
+        "pt": "🚫 Anotado — sem punição. Próxima tarefa…",
+        "ru": "🚫 Учтено — без штрафа. Ищу следующее задание…",
+        "tr": "🚫 Kaydedildi — ceza yok. Sıradaki görev kontrol ediliyor…",
+    },
+    "owner_ping_helped": {
+        "en": "🤝 Someone helped your link (<b>{filled}/{needed}</b>). If TikTok didn't count it, tap ❌ below.",
+        "ar": "🤝 قام عضو بمساعدة رابطك (<b>{filled}/{needed}</b>). إذا لم تُحتسب في تيك توك اضغط ❌ بالأسفل.",
+        "fr": "🤝 Quelqu'un a aidé votre lien (<b>{filled}/{needed}</b>). Si non compté dans TikTok, touchez ❌.",
+        "es": "🤝 Alguien ayudó tu enlace (<b>{filled}/{needed}</b>). Si TikTok no lo contó, toca ❌.",
+        "zh": "🤝 有人助力了你的链接（<b>{filled}/{needed}</b>）。若 TikTok 未增加次数，请点下方 ❌ 举报。",
+        "pt": "🤝 Alguém ajudou seu link (<b>{filled}/{needed}</b>). Se não contou no TikTok, toque ❌.",
+        "ru": "🤝 Кто-то помог вашей ссылке (<b>{filled}/{needed}</b>). Если TikTok не засчитал — нажмите ❌.",
+        "tr": "🤝 Biri linkine yardım etti (<b>{filled}/{needed}</b>). TikTok saymadıysa ❌ dokun.",
+    },
+    "fake_reported_owner": {
+        "en": "✅ Reported. Slot removed and helper received a strike.",
+        "ar": "✅ تم الإبلاغ وأُلغيت النقطة وسُجلت مخالفة.",
+        "fr": "✅ Signalé. Aide retirée et avertissement envoyé.",
+        "es": "✅ Reportado. Ayuda retirada y advertencia enviada.",
+        "zh": "✅ 已举报，已撤销该次计数并对对方记一次警告。",
+        "pt": "✅ Denunciado. Ajuda removida e alerta aplicado.",
+        "ru": "✅ Жалоба принята. Помощь снята, выдан штраф.",
+        "tr": "✅ Bildirildi. Yardım silindi ve uyarı verildi.",
+    },
+    "fake_reported_helper": {
+        "en": "⚠️ Your help on <code>{code}</code> was reported fake. Strike {n}/3.",
+        "ar": "⚠️ تم الإبلاغ عن مساعدتك لـ <code>{code}</code> كغش. مخالفة {n}/3.",
+        "fr": "⚠️ Votre aide sur <code>{code}</code> a été signalée fausse. {n}/3.",
+        "es": "⚠️ Tu ayuda en <code>{code}</code> fue reportada falsa. {n}/3.",
+        "zh": "⚠️ 你对 <code>{code}</code> 的助力被举报为虚假。警告 {n}/3。",
+        "pt": "⚠️ Sua ajuda em <code>{code}</code> foi denunciada. Aviso {n}/3.",
+        "ru": "⚠️ Ваша помощь для <code>{code}</code> оспорена. Штраф {n}/3.",
+        "tr": "⚠️ <code>{code}</code> yardımın sahte bildirildi. Uyarı {n}/3.",
+    },
+    "connect_menu": {
+        "en": (
+            "<b>📱 CONNECT TIKTOK (OPTIONAL)</b>\n\n"
+            "You do <b>not</b> need to connect an account to use the queue!\n"
+            "If you want your profile badge shown, pick the easiest method:\n\n"
+            "• <b>👤 By @username</b> — just type <code>@yourname</code> (5 sec)\n"
+            "• <b>📷 By QR Code</b> — save image → TikTok Scan → Album\n"
+            "• <b>🍪 By Cookie</b> — paste <code>sessionid=...</code>"
+        ),
+        "ar": (
+            "<b>📱 ربط حساب تيك توك (اختياري)</b>\n\n"
+            "لا تحتاج لربط حسابك لتلعب أو ترسل رابطك!\n"
+            "إذا أردت توثيق ملفك اختر أسهل طريقة:\n\n"
+            "• <b>👤 عبر اسم المستخدم @</b> — فقط اكتب <code>@yourname</code> (الأسهل)\n"
+            "• <b>📷 عبر رمز QR</b> — احفظ الصورة ← تيك توك ← مسح ← الألبوم\n"
+            "• <b>🍪 عبر الكوكيز</b> — أرسل <code>sessionid=...</code>"
+        ),
+        "fr": (
+            "<b>📱 LIER TIKTOK (OPTIONNEL)</b>\n\n"
+            "Connexion non obligatoire pour utiliser la file !\n"
+            "Choisissez la méthode la plus simple :\n\n"
+            "• <b>👤 Par @pseudo</b> — tapez <code>@votre_pseudo</code> (5 sec)\n"
+            "• <b>📷 Par QR Code</b> — Enregistrer → TikTok Scanner → Album\n"
+            "• <b>🍪 Par Cookie</b> — coller <code>sessionid=...</code>"
+        ),
+        "es": (
+            "<b>📱 CONECTAR TIKTOK (OPCIONAL)</b>\n\n"
+            "¡No necesitas conectar cuenta para usar la cola!\n"
+            "Elige el método más fácil:\n\n"
+            "• <b>👤 Por @usuario</b> — escribe <code>@tuusuario</code> (5 seg)\n"
+            "• <b>📷 Por QR</b> — guardar imagen → TikTok Escanear → Álbum\n"
+            "• <b>🍪 Por Cookie</b> — pegar <code>sessionid=...</code>"
+        ),
+        "zh": (
+            "<b>📱 绑定 TikTok（可选）</b>\n\n"
+            "无需绑定账号即可正常参与互助！\n"
+            "如需认证个人资料，请选择最简单的方式：\n\n"
+            "• <b>👤 输入 @用户名</b> — 发送 <code>@你的用户名</code>（5秒完成）\n"
+            "• <b>📷 二维码扫码</b> — 保存图片 → TikTok 扫一扫 → 相册\n"
+            "• <b>🍪 粘贴 Cookie</b> — 发送 <code>sessionid=...</code>"
+        ),
+        "pt": (
+            "<b>📱 CONECTAR TIKTOK (OPCIONAL)</b>\n\n"
+            "Não precisa conectar conta para usar a fila!\n"
+            "Escolha o método mais fácil:\n\n"
+            "• <b>👤 Por @usuario</b> — digite <code>@seuusuario</code> (5 seg)\n"
+            "• <b>📷 Por QR Code</b> — salvar imagem → TikTok Escanear → Álbum\n"
+            "• <b>🍪 Por Cookie</b> — colar <code>sessionid=...</code>"
+        ),
+        "ru": (
+            "<b>📱 ПРИВЯЗАТЬ TIKTOK (НЕОБЯЗАТЕЛЬНО)</b>\n\n"
+            "Для очереди привязка не нужна! Но если хотите значок профиля:\n\n"
+            "• <b>👤 По @username</b> — введите <code>@ваш_ник</code> (5 сек)\n"
+            "• <b>📷 По QR-коду</b> — сохранить фото → TikTok Скан → Альбом\n"
+            "• <b>🍪 Через Cookie</b> — <code>sessionid=...</code>"
+        ),
+        "tr": (
+            "<b>📱 TIKTOK BAĞLA (İSTEĞE BAĞLI)</b>\n\n"
+            "Kuyruğu kullanmak için hesap bağlamak gerekmez!\n"
+            "En kolay yöntemi seçin:\n\n"
+            "• <b>👤 @kullanıcıadı ile</b> — <code>@adın</code> yaz (5 sn)\n"
+            "• <b>📷 QR Kod ile</b> — resmi kaydet → TikTok Tara → Albüm\n"
+            "• <b>🍪 Cookie ile</b> — <code>sessionid=...</code> yapıştır"
+        ),
+    },
+    "qr_same_phone": {
+        "en": "1️⃣ Save QR to Photos\n2️⃣ TikTok → Profile → ☰ → My QR code → Scan\n3️⃣ Tap Album/Photos (top right) → pick image → Confirm!",
+        "ar": "1️⃣ احفظ الصورة\n2️⃣ تيك توك ← الملف الشخصي ← ☰ ← رمز QR ← مسح\n3️⃣ اضغط الألبوم واختر الصورة ← تأكيد!",
+        "fr": "1️⃣ Enregistrer le QR\n2️⃣ TikTok → Profil → ☰ → Mon QR → Scanner\n3️⃣ Photos/Album (en haut à droite) → Confirmer !",
+        "es": "1️⃣ Guarda el QR\n2️⃣ TikTok → Perfil → ☰ → Mi código QR → Escanear\n3️⃣ Toca Álbum/Fotos → elige la imagen → ¡Confirmar!",
+        "zh": "1️⃣ 保存二维码到相册\n2️⃣ 打开 TikTok → 个人主页 → ☰ → 我的二维码 → 扫一扫\n3️⃣ 点击右上角相册选择图片 → 确认！",
+        "pt": "1️⃣ Salve o QR\n2️⃣ TikTok → Perfil → ☰ → Meu QR → Escanear\n3️⃣ Toque em Álbum/Fotos → escolha a imagem → Confirmar!",
+        "ru": "1️⃣ Сохраните QR\n2️⃣ TikTok → Профиль → ☰ → Мой QR → Сканировать\n3️⃣ Выберите из Альбома → Подтвердить!",
+        "tr": "1️⃣ QR'ı kaydet\n2️⃣ TikTok → Profil → ☰ → QR Kodum → Tara\n3️⃣ Albüm/Fotoğraflar'dan seç → Onayla!",
+    },
+    "howto": {
+        "en": (
+            "<b>❓ FULL GUIDE &amp; REAL TIKTOK RULES</b>\n\n"
+            "1️⃣ Tap <b>🔗 1. Send My Link</b> and paste your link.\n"
+            "2️⃣ Tap <b>🤝 2. Help Someone</b>, open their link in TikTok, help, then tap <b>✅ I helped</b>.\n"
+            "3️⃣ Hit your clicks goal (default <b>{slots}</b> for old/existing accounts — adjustable in <b>📊 My Status → 🎯 Clicks Goal</b>!) &amp; enter the <b>{hours}h</b> draw.\n\n"
+            "<b>💡 Old vs New TikTok accounts:</b>\n"
+            "• <b>Old/existing accounts</b> give smaller cuts (~5–10+ clicks for smaller carts, 15–20+ for larger carts)\n"
+            "• Near ~98–99%, switch <b>Link mode</b> in Status to <b>🆕 Needs New User</b>\n\n"
+            "<b>🛡 Fairness rules:</b>\n"
+            "• 1 help per link every 24h · ~2 slashes/day per account\n"
+            "• <b>❌ Report fake</b> removes fake clicks · 3 strikes = auto-ban"
+        ),
+        "ar": (
+            "<b>❓ الدليل الكامل وقوانين تيك توك الحقيقية</b>\n\n"
+            "1️⃣ اضغط <b>🔗 1. أرسل رابطي</b> والصق رابطك.\n"
+            "2️⃣ اضغط <b>🤝 2. ساعد عضواً</b>، افتح الرابط في تيك توك، ساعد، ثم اضغط <b>✅ قمت بالمساعدة</b>.\n"
+            "3️⃣ أكمل هدفك (الافتراضي <b>{slots}</b> للحسابات القديمة — قابل للتعديل من <b>📊 حالتي</b>) وادخل سحب <b>{hours} ساعة</b>!\n\n"
+            "<b>💡 الحسابات القديمة مقابل الجديدة:</b>\n"
+            "• الحسابات القديمة تعطي خصماً أصغر (~5–10+ ضغطات أو 15–20+ للسلات الكبيرة)\n"
+            "• عند ~98–99% غيّر الوضع في حالتي إلى <b>🆕 مستخدم جديد</b>\n\n"
+            "<b>🛡 قوانين النزاهة:</b>\n"
+            "• مساعدة واحدة لكل رابط كل 24 ساعة · 3 مخالفات = حظر تلقائي"
+        ),
+        "fr": (
+            "<b>❓ GUIDE COMPLET &amp; RÈGLES TIKTOK RÉELLES</b>\n\n"
+            "1️⃣ Touchez <b>🔗 1. Envoyer mon lien</b> et collez votre lien.\n"
+            "2️⃣ Touchez <b>🤝 2. Aider un membre</b>, ouvrez dans TikTok, aidez, puis touchez <b>✅ J'ai aidé</b>.\n"
+            "3️⃣ Atteignez votre objectif (défaut <b>{slots}</b> pour comptes existants — modifiable dans <b>📊 Mon statut</b>) pour le tirage (<b>{hours}h</b>) !\n\n"
+            "<b>💡 Anciens vs Nouveaux comptes :</b>\n"
+            "• Les comptes existants donnent de petits retraits (~5–10+ clics, ou 15–20+ gros paniers)\n"
+            "• À ~98–99%, activez <b>🆕 Nouvel utilisateur</b> dans Mon statut\n\n"
+            "<b>🛡 Règles :</b> 1 aide/lien/24h · 3 avertissements = bannissement auto"
+        ),
+        "es": (
+            "<b>❓ GUÍA COMPLETA Y REGLAS REALES DE TIKTOK</b>\n\n"
+            "1️⃣ Toca <b>🔗 1. Enviar mi enlace</b> y pega tu enlace.\n"
+            "2️⃣ Toca <b>🤝 2. Ayudar a alguien</b>, abre en TikTok, ayuda y toca <b>✅ Ya ayudé</b>.\n"
+            "3️⃣ Alcanza tu meta (por defecto <b>{slots}</b> clics de cuentas existentes, editable en <b>📊 Mi estado</b>) para entrar al sorteo de <b>{hours}h</b>.\n\n"
+            "<b>💡 Cuentas antiguas vs nuevas:</b>\n"
+            "• Cuentas existentes dan cortes pequeños (~5–10+ clics; 15–20+ si el valor es alto)\n"
+            "• Al llegar a ~98–99%, cambia a <b>🆕 Usuario Nuevo</b> en Mi estado"
+        ),
+        "zh": (
+            "<b>❓ 完整指南与 TikTok 真实规则</b>\n\n"
+            "1️⃣ 点击 <b>🔗 1. 发送我的链接</b> 并粘贴链接。\n"
+            "2️⃣ 点击 <b>🤝 2. 帮助他人</b>，打开助力后点 <b>✅ 我已助力</b>。\n"
+            "3️⃣ 达到目标次数（老号默认 <b>{slots}</b> 次，可在 <b>📊 我的状态</b> 调整）即可进入 <b>{hours}小时</b>抽奖！\n\n"
+            "<b>💡 老号与新号说明：</b>\n"
+            "• 已注册老号单次砍价较少（小额约需 5–10+ 次，高额约 15–20+ 次）\n"
+            "• 接近 98–99% 时可在状态页切换为 <b>🆕 仅限新用户</b>"
+        ),
+        "pt": (
+            "<b>❓ GUIA COMPLETO E REGRAS REAIS DO TIKTOK</b>\n\n"
+            "1️⃣ Toque em <b>🔗 1. Enviar meu link</b> e cole seu link.\n"
+            "2️⃣ Toque em <b>🤝 2. Ajudar alguém</b>, ajude no TikTok e toque em <b>✅ Já ajudei</b>.\n"
+            "3️⃣ Atinja sua meta (padrão <b>{slots}</b> cliques de contas antigas, ajustável em <b>📊 Meu status</b>) para entrar no sorteio de <b>{hours}h</b>!\n\n"
+            "<b>💡 Contas antigas vs novas:</b>\n"
+            "• Contas antigas dão cortes menores (~5–10+ cliques; 15–20+ em valores altos)\n"
+            "• Em ~98–99%, mude para <b>🆕 Usuário Novo</b> em Meu status"
+        ),
+        "ru": (
+            "<b>❓ ПОЛНОЕ РУКОВОДСТВО И ПРАВИЛА TIKTOK</b>\n\n"
+            "1️⃣ Нажмите <b>🔗 1. Отправить ссылку</b> и вставьте её.\n"
+            "2️⃣ Нажмите <b>🤝 2. Помочь другу</b>, помогите в TikTok и нажмите <b>✅ Я помог(ла)</b>.\n"
+            "3️⃣ Наберите цель (по умолч. <b>{slots}</b> для старых аккаунтов — настраивается в <b>📊 Мой статус</b>) для розыгрыша (<b>{hours}ч</b>)!\n\n"
+            "<b>💡 Старые и новые аккаунты:</b>\n"
+            "• Старые аккаунты снимают меньше (~5–10+ кликов, до 15–20+ при крупной корзине)\n"
+            "• На ~98–99% переключите режим в Статусе на <b>🆕 Нужен новичок</b>"
+        ),
+        "tr": (
+            "<b>❓ TAM REHBER VE GERÇEK TIKTOK KURALLARI</b>\n\n"
+            "1️⃣ <b>🔗 1. Linkimi Gönder</b>'e dokun ve linkini yapıştır.\n"
+            "2️⃣ <b>🤝 2. Birine Yardım Et</b>'e dokun, TikTok'ta yardım et ve <b>✅ Yardım Ettim</b>'e bas.\n"
+            "3️⃣ Hedefine ulaş (eski hesaplar için varsayılan <b>{slots}</b> — <b>📊 Durumum</b>'dan değiştirilebilir!) ve <b>{hours}s</b> çekilişe katıl.\n\n"
+            "<b>💡 Eski vs Yeni Hesaplar:</b>\n"
+            "• Eski hesaplar küçük indirim verir (~5–10+ tık, yüksek tutarda 15–20+)\n"
+            "• %98–99'da Durumum'dan <b>🆕 Yeni Kullanıcı</b> moduna geç"
+        ),
+    },
+    "no_target_yet": {
+        "en": "You haven't added a link yet! Tap <b>🔗 1. Send My Link</b> below (or paste your link directly here).",
+        "ar": "لم تضف رابطك بعد! اضغط <b>🔗 1. أرسل رابطي</b> بالأسفل (أو الصقه هنا).",
+        "fr": "Aucun lien ajouté ! Touchez <b>🔗 1. Envoyer mon lien</b> ci-dessous (ou collez-le ici).",
+        "es": "¡Aún no agregaste enlace! Toca <b>🔗 1. Enviar mi enlace</b> abajo (o pégalo aquí).",
+        "zh": "你还没有添加链接！请点击下方 <b>🔗 1. 发送我的链接</b>（或直接粘贴）。",
+        "pt": "Você ainda não adicionou link! Toque em <b>🔗 1. Enviar meu link</b> abaixo (ou cole aqui).",
+        "ru": "Вы ещё не добавили ссылку! Нажмите <b>🔗 1. Отправить ссылку</b> ниже (или вставьте её).",
+        "tr": "Henüz link eklemedin! Aşağıdan <b>🔗 1. Linkimi Gönder</b>'e dokun (veya yapıştır).",
+    },
+    "lb_empty": {
+        "en": "<b>🏆 Leaderboard</b>\n\nEmpty for now.",
+        "ar": "<b>🏆 المتصدرون</b>\n\nفارغة حالياً.",
+        "fr": "<b>🏆 Classement</b>\n\nVide pour l'instant.",
+        "es": "<b>🏆 Clasificación</b>\n\nVacío por ahora.",
+        "zh": "<b>🏆 排行榜</b>\n\n暂无数据。",
+        "pt": "<b>🏆 Ranking</b>\n\nVazio por enquanto.",
+        "ru": "<b>🏆 Топ помощников</b>\n\nПока пусто.",
+        "tr": "<b>🏆 Lider Tablosu</b>\n\nŞimdilik boş.",
+    },
+    "lb_title": {
+        "en": "<b>🏆 Top Helpers</b>\n",
+        "ar": "<b>🏆 أفضل المساعدين</b>\n",
+        "fr": "<b>🏆 Meilleurs Contributeurs</b>\n",
+        "es": "<b>🏆 Mejores Ayudantes</b>\n",
+        "zh": "<b>🏆 助力排行榜</b>\n",
+        "pt": "<b>🏆 Maiores Ajudantes</b>\n",
+        "ru": "<b>🏆 Топ помощников</b>\n",
+        "tr": "<b>🏆 En İyi Yardımcılar</b>\n",
+    },
+    "hero_welcome": {
+        "en": (
+            "🎉 <b>WELCOME TO TIKTOK SLASH &amp; FREE • SLASH 4 SLASH!</b> ⚔️🔥\n\n"
+            "👋 Glad you're here, <b>{name}</b>! You're officially welcomed into a real 1-to-1 community where everyday members finish their Slash &amp; Free cards together.\n\n"
+            "✨ <b>WHY YOU CAN TRUST THIS QUEUE FROM DAY ONE:</b>\n"
+            "• Every link is verified live &amp; every tap goes through our click-gate shield\n"
+            "• Real members build steady daily progress — zero bots, transparent proofs\n\n"
+            "🚀 <b>HOW YOUR WIN STARTS IN 3 SIMPLE STEPS:</b>\n"
+            "1️⃣ Paste your TikTok link (takes 10 seconds)\n"
+            "2️⃣ Help ~2 members/day &amp; grow your rank points\n"
+            "3️⃣ Reach your goal ({slots}/{slots} or custom) → enter the daily draw 🏆\n\n"
+            "📊 <b>LIVE RIGHT NOW:</b> 👥 <b>{users}</b> members · 🤝 <b>{helps}</b> helps · 🏆 <b>{winners}</b> wins\n\n"
+            "🌐 <b>Tap your language below to begin (اختَر لغتك · Langue · Idioma):</b>"
+        ),
+        "ar": (
+            "🎉 <b>مرحباً بك في TikTok Slash &amp; Free • تبادل السلاش الحقيقي!</b> ⚔️🔥\n\n"
+            "👋 أهلاً بك يا <b>{name}</b>! تم الترحيب بك الآن في مجتمع 1-إلى-1 الحقيقي حيث يكمل الأعضاء بطاقاتهم معاً خطوة بخطوة.\n\n"
+            "✨ <b>لماذا تطمئن وتثق بهذه القائمة من اللحظة الأولى:</b>\n"
+            "• فحص مباشر لصلاحية كل رابط وحماية كاملة ضد الضغطات الوهمية\n"
+            "• تقدم حقيقي ومستمر وإثباتات فوز واضحة للجميع\n\n"
+            "🚀 <b>ابدأ طريق الفوز في 3 خطوات سهلة:</b>\n"
+            "1️⃣ الصق رابط تيك توك الخاص بك (10 ثوانٍ)\n"
+            "2️⃣ ساعد ~2 أعضاء يومياً وارفع نقاطك ومستواك\n"
+            "3️⃣ أكمل هدفك (<b>{slots}/{slots}</b>) ← ادخل السحب اليومي 🏆\n\n"
+            "📊 <b>مباشر الآن:</b> 👥 <b>{users}</b> عضو · 🤝 <b>{helps}</b> مساعدة · 🏆 <b>{winners}</b> فوز\n\n"
+            "🌐 <b>اضغط على لغتك بالأسفل للبدء فوراً:</b>"
+        ),
+        "fr": (
+            "🎉 <b>BIENVENUE SUR TIKTOK SLASH &amp; FREE • SLASH 4 SLASH !</b> ⚔️🔥\n\n"
+            "👋 Ravi de vous accueillir, <b>{name}</b> ! Vous rejoignez une vraie communauté 1-à-1 où chacun s'entraide pour terminer sa carte.\n\n"
+            "✨ <b>POURQUOI AVOIR TOTALEMENT CONFIANCE :</b>\n"
+            "• Vérification en direct de chaque lien &amp; contrôle anti-triche\n"
+            "• Progrès réel jour après jour &amp; preuves vérifiées publiques\n\n"
+            "🚀 <b>3 ÉTAPES SIMPLES POUR GAGNER :</b>\n"
+            "1️⃣ Collez votre lien TikTok (10 secondes)\n"
+            "2️⃣ Aidez ~2 membres/jour et gagnez des points de rang\n"
+            "3️⃣ Atteignez votre objectif (<b>{slots}/{slots}</b>) → tirage quotidien 🏆\n\n"
+            "📊 <b>EN DIRECT :</b> 👥 <b>{users}</b> membres · 🤝 <b>{helps}</b> aides · 🏆 <b>{winners}</b> victoires\n\n"
+            "🌐 <b>Touchez votre langue ci-dessous pour commencer :</b>"
+        ),
+        "es": (
+            "🎉 <b>¡BIENVENIDO A TIKTOK SLASH &amp; FREE • SLASH 4 SLASH!</b> ⚔️🔥\n\n"
+            "👋 ¡Nos alegra tenerte, <b>{name}</b>! Ya eres parte de la comunidad real 1 a 1 donde todos avanzan juntos.\n\n"
+            "✨ <b>CONFIANZA TOTAL DESDE EL PRIMER DÍA:</b>\n"
+            "• Verificación en vivo de enlaces y control contra clics falsos\n"
+            "• Progreso real cada día y muro público de ganadores verificados\n\n"
+            "🚀 <b>EMPIEZA EN 3 PASOS FÁCILES:</b>\n"
+            "1️⃣ Pega tu enlace TikTok (en 10 segundos)\n"
+            "2️⃣ Ayuda a ~2 miembros/día y sube tu nivel\n"
+            "3️⃣ Llega a tu meta (<b>{slots}/{slots}</b>) → sorteo diario 🏆\n\n"
+            "📊 <b>EN VIVO:</b> 👥 <b>{users}</b> miembros · 🤝 <b>{helps}</b> ayudas · 🏆 <b>{winners}</b> premios\n\n"
+            "🌐 <b>Toca tu idioma abajo para comenzar:</b>"
+        ),
+        "zh": (
+            "🎉 <b>欢迎来到 TIKTOK SLASH &amp; FREE 免费砍价互助！</b> ⚔️🔥\n\n"
+            "👋 欢迎你，<b>{name}</b>！你已加入真实 1v1 互助社区，每天一步步稳步完成砍价目标。\n\n"
+            "✨ <b>为什么你可以完全放心：</b>\n"
+            "• 所有链接实时有效性校验，严格过滤虚假点击\n"
+            "• 真实成员每日互助，公开可查的真实获奖凭证\n\n"
+            "🚀 <b>3 步开启你的互助之旅：</b>\n"
+            "1️⃣ 粘贴你的 TikTok 链接（只需10秒）\n"
+            "2️⃣ 每天助力 ~2 位成员并提升个人等级\n"
+            "3️⃣ 集满目标（<b>{slots}/{slots}</b>）→ 进入每日抽奖 🏆\n\n"
+            "📊 <b>实时数据：</b> 👥 <b>{users}</b> 成员 · 🤝 <b>{helps}</b> 助力 · 🏆 <b>{winners}</b> 获奖\n\n"
+            "🌐 <b>请直接点击下方语言开始使用：</b>"
+        ),
+        "pt": (
+            "🎉 <b>BEM-VINDO AO TIKTOK SLASH &amp; FREE • SLASH 4 SLASH!</b> ⚔️🔥\n\n"
+            "👋 Olá, <b>{name}</b>! Você entrou em uma comunidade real 1 para 1 onde todos se ajudam a completar o card.\n\n"
+            "✨ <b>CONFIANÇA TOTAL DESDE O INÍCIO:</b>\n"
+            "• Verificação ao vivo de links e bloqueio contra cliques falsos\n"
+            "• Progresso diário transparente e mural de provas reais\n\n"
+            "🚀 <b>COMECE EM 3 PASSOS SIMPLES:</b>\n"
+            "1️⃣ Cole seu link TikTok (10 segundos)\n"
+            "2️⃣ Ajude ~2 membros/dia e suba no ranking\n"
+            "3️⃣ Chegue à meta (<b>{slots}/{slots}</b>) → sorteio diário 🏆\n\n"
+            "📊 <b>AO VIVO:</b> 👥 <b>{users}</b> membros · 🤝 <b>{helps}</b> ajudas · 🏆 <b>{winners}</b> vitórias\n\n"
+            "🌐 <b>Toque no seu idioma abaixo para começar:</b>"
+        ),
+        "ru": (
+            "🎉 <b>ДОБРО ПОЖАЛОВАТЬ В TIKTOK SLASH &amp; FREE!</b> ⚔️🔥\n\n"
+            "👋 Рады видеть вас, <b>{name}</b>! Вы в честном сообществе 1-на-1, где участники реально помогают друг другу дойти до цели.\n\n"
+            "✨ <b>ПОЧЕМУ ЗДЕСЬ МОЖНО ДОВЕРЯТЬ:</b>\n"
+            "• Живая проверка ссылок и защита от фейковых кликов\n"
+            "• Реальный ежедневный прогресс и открытая стена побед\n\n"
+            "🚀 <b>СТАРТ ЗА 3 ПРОСТЫХ ШАГА:</b>\n"
+            "1️⃣ Вставьте ссылку TikTok (10 секунд)\n"
+            "2️⃣ Помогите ~2 участникам/день и копите очки ранга\n"
+            "3️⃣ Наберите цель (<b>{slots}/{slots}</b>) → ежедневный розыгрыш 🏆\n\n"
+            "📊 <b>СЕЙЧАС:</b> 👥 <b>{users}</b> чел. · 🤝 <b>{helps}</b> помощей · 🏆 <b>{winners}</b> побед\n\n"
+            "🌐 <b>Нажмите на ваш язык ниже, чтобы начать:</b>"
+        ),
+        "tr": (
+            "🎉 <b>TIKTOK SLASH &amp; FREE'YE HOŞ GELDİN!</b> ⚔️🔥\n\n"
+            "👋 Aramıza katıldığına sevindik, <b>{name}</b>! Herkesin birbirine gerçek tıklama ile destek olduğu 1'e 1 topluluğumuza hoş geldin.\n\n"
+            "✨ <b>İLK GÜNDEN TAM GÜVEN:</b>\n"
+            "• Her link canlı doğrulanır, sahte tıklamalar engellenir\n"
+            "• Şeffaf günlük ilerleme ve gerçek kazanan kanıtları\n\n"
+            "🚀 <b>3 KOLAY ADIMDA BAŞLA:</b>\n"
+            "1️⃣ TikTok linkini yapıştır (10 saniye)\n"
+            "2️⃣ Günde ~2 üyeye yardım et &amp; sıralamada yüksel\n"
+            "3️⃣ Hedefe ulaş (<b>{slots}/{slots}</b>) → günlük çekiliş 🏆\n\n"
+            "📊 <b>CANLI VERİ:</b> 👥 <b>{users}</b> üye · 🤝 <b>{helps}</b> yardım · 🏆 <b>{winners}</b> kazanan\n\n"
+            "🌐 <b>Başlamak için aşağıdan dilini seç:</b>"
+        ),
+    },
+    "proofs_empty": {
+        "en": (
+            "<b>📸 VERIFIED WINNER PROOFS WALL</b>\n\n"
+            "📊 Live totals: 👥 <b>{users}</b> members · 🤝 <b>{helps}</b> real helps · 🏆 <b>{winners}</b> wins\n\n"
+            "Every confirmed daily winner gets an automatic <b>Verified Draw Receipt</b> here, plus real TikTok reward screenshots uploaded by winners!\n\n"
+            "🚀 <i>Submit your link &amp; help 1 member today to claim one of the very first verified spots!</i>"
+        ),
+        "ar": (
+            "<b>📸 حائط إثباتات الفائزين الموثقة</b>\n\n"
+            "📊 الإجمالي المباشر: 👥 <b>{users}</b> عضو · 🤝 <b>{helps}</b> مساعدة · 🏆 <b>{winners}</b> فائز\n\n"
+            "يحصل كل فائز مؤكد على <b>إيصال سحب موثق</b> هنا تلقائياً بالإضافة إلى لقطات شاشة الجوائز الحقيقية!\n\n"
+            "🚀 <i>أرسل رابطك وساعد عضواً اليوم لتكون من أوائل الفائزين الموثقين!</i>"
+        ),
+        "fr": (
+            "<b>📸 MUR DES PREUVES GAGNANTES</b>\n\n"
+            "📊 En direct : 👥 <b>{users}</b> membres · 🤝 <b>{helps}</b> aides · 🏆 <b>{winners}</b> gagnants\n\n"
+            "Chaque gagnant confirmé reçoit ici un <b>Reçu de Tirage Vérifié</b> automatique ainsi que ses vraies captures TikTok !\n\n"
+            "🚀 <i>Ajoutez votre lien aujourd'hui pour décrocher les premières victoires vérifiées !</i>"
+        ),
+        "es": (
+            "<b>📸 MURO DE PRUEBAS VERIFICADAS</b>\n\n"
+            "📊 En vivo: 👥 <b>{users}</b> miembros · 🤝 <b>{helps}</b> ayudas · 🏆 <b>{winners}</b> ganadores\n\n"
+            "Cada ganador verificado recibe aquí su <b>Recibo Verificado</b> automático junto a capturas reales de TikTok.\n\n"
+            "🚀 <i>¡Envía tu enlace hoy y sé de los primeros ganadores verificados!</i>"
+        ),
+        "zh": (
+            "<b>📸 真实中奖实拍墙</b>\n\n"
+            "📊 实时数据：👥 <b>{users}</b> 成员 · 🤝 <b>{helps}</b> 助力 · 🏆 <b>{winners}</b> 获奖\n\n"
+            "每位确认获奖的成员都会在这里生成<b>真实抽奖凭证</b>并可上传 TikTok 领奖截图！\n\n"
+            "🚀 <i>立即提交你的链接，抢先成为首批真实中奖成员！</i>"
+        ),
+        "pt": (
+            "<b>📸 MURAL DE PROVAS VERIFICADAS</b>\n\n"
+            "📊 Ao vivo: 👥 <b>{users}</b> membros · 🤝 <b>{helps}</b> ajudas · 🏆 <b>{winners}</b> vencedores\n\n"
+            "Cada vencedor confirmado ganha um <b>Recibo Verificado</b> automático aqui além de prints reais!\n\n"
+            "🚀 <i>Envie seu link hoje para conquistar as primeiras vitórias!</i>"
+        ),
+        "ru": (
+            "<b>📸 СТЕНА ПРОВЕРЕННЫХ ПОБЕД</b>\n\n"
+            "📊 Сейчас: 👥 <b>{users}</b> чел. · 🤝 <b>{helps}</b> помощей · 🏆 <b>{winners}</b> побед\n\n"
+            "Каждый подтверждённый победитель автоматически получает здесь <b>Квитанцию розыгрыша</b> и может прикрепить скриншот приза!\n\n"
+            "🚀 <i>Отправьте ссылку сегодня и станьте одним из первых победителей!</i>"
+        ),
+        "tr": (
+            "<b>📸 DOĞRULANMIŞ KAZANAN KANITLARI</b>\n\n"
+            "📊 Canlı: 👥 <b>{users}</b> üye · 🤝 <b>{helps}</b> yardım · 🏆 <b>{winners}</b> kazanan\n\n"
+            "Onaylanan her kazanan burada otomatik <b>Doğrulanmış Çekiliş Makbuzu</b> ve gerçek ödül ekran görüntüsü yayınlar!\n\n"
+            "🚀 <i>İlk kazananlardan biri olmak için bugün linkini gönder!</i>"
+        ),
+    },
+    "fallback_hint": {
+        "en": "Tap a button below or paste your TikTok link directly:",
+        "ar": "اختر زراً من الأسفل أو الصق رابط تيك توك مباشرة:",
+        "fr": "Touchez un bouton ci-dessous ou collez votre lien TikTok :",
+        "es": "Toca un botón abajo o pega tu enlace de TikTok:",
+        "zh": "请点击下方按钮，或直接粘贴你的 TikTok 链接：",
+        "pt": "Toque em um botão abaixo ou cole seu link do TikTok:",
+        "ru": "Нажмите кнопку ниже или вставьте ссылку TikTok:",
+        "tr": "Aşağıdaki düğmeye dokunun veya TikTok linkinizi yapıştırın:",
+    },
+}
+
+
+def t(lang: str | None, key: str, **kwargs) -> str:
+    code = lang if lang in LANGS else "en"
+    entry = STRINGS.get(key) or {}
+    tmpl = entry.get(code) or entry.get("en") or key
+    return tmpl.format(**kwargs) if kwargs else tmpl
