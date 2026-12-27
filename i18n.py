@@ -1107,6 +1107,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "Нажмите кнопку ниже или вставьте ссылку TikTok:",
         "tr": "Aşağıdaki düğmeye dokunun veya TikTok linkinizi yapıştırın:",
     },
+    "nudge_pending": {
+        "en": "⏰ <b>Friendly Reminder — Your turn to slash!</b>\n\nTarget <code>{code}</code> is waiting for your tap. One quick click moves the queue forward &amp; boosts your priority points (+5 pts)!\n\n👇 Tap below to open it right on your phone:",
+        "ar": "⏰ <b>تذكير لطيف — حان دورك للمساعدة!</b>\n\nالرابط <code>{code}</code> بانتظار ضغطتك. مساعدة واحدة سريعة تحرك الدور وتزيد نقاط أولويتك (+5 نقاط)!\n\n👇 اضغط بالأسفل لفتحه مباشرة على هاتفك:",
+        "fr": "⏰ <b>Petit rappel — À vous d'aider !</b>\n\nLe lien <code>{code}</code> attend votre clic. Un geste rapide fait avancer la file et vous donne +5 pts de priorité !\n\n👇 Touchez ci-dessous pour l'ouvrir sur votre téléphone :",
+        "es": "⏰ <b>Recordatorio — ¡Es tu turno de ayudar!</b>\n\nEl enlace <code>{code}</code> espera tu toque. ¡Un clic rápido mueve la fila y te suma +5 pts de prioridad!\n\n👇 Toca abajo para abrirlo en tu teléfono:",
+        "zh": "⏰ <b>温馨提醒 — 轮到你助力啦！</b>\n\n目标 <code>{code}</code> 正在等待你的点击。只需点一下即可推进队列并获得 +5 优先积分！\n\n👇 点击下方直接在手机打开：",
+        "pt": "⏰ <b>Lembrete rápido — Sua vez de ajudar!</b>\n\nO link <code>{code}</code> está aguardando seu toque. Um clique rápido faz a fila andar e soma +5 pts de prioridade!\n\n👇 Toque abaixo para abrir no celular:",
+        "ru": "⏰ <b>Напоминание — ваша очередь помочь!</b>\n\nСсылка <code>{code}</code> ждёт вашего перехода. Один быстрый клик двигает очередь и даёт +5 баллов приоритета!\n\n👇 Нажмите ниже, чтобы открыть на телефоне:",
+        "tr": "⏰ <b>Küçük Hatırlatma — Yardım sırası sende!</b>\n\n<code>{code}</code> linki dokunuşunu bekliyor. Tek hızlı tık sırayı ilerletir ve +5 öncelik puanı kazandırır!\n\n👇 Telefonunda açmak için aşağıya dokun:",
+    },
+    "nudge_new_link": {
+        "en": "🔥 <b>New TikTok Link Just Entered the Queue!</b>\n\nA fresh link is live and ready for slashes right now. Tap below to help &amp; earn +5 bonus pts toward today's draw!",
+        "ar": "🔥 <b>رابط تيك توك جديد دخل الدور الآن!</b>\n\nرابط جديد جاهز للمساعدة حالاً. اضغط بالأسفل للمساعدة واكسب +5 نقاط إضافية لفرصتك اليوم!",
+        "fr": "🔥 <b>Un nouveau lien TikTok vient d'entrer dans la file !</b>\n\nUn lien tout neuf attend votre clic. Touchez ci-dessous pour aider et gagner +5 pts bonus aujourd'hui !",
+        "es": "🔥 <b>¡Nuevo enlace de TikTok recién entró a la fila!</b>\n\nHay un enlace nuevo listo ahora mismo. ¡Toca abajo para ayudar y ganar +5 pts extra hoy!",
+        "zh": "🔥 <b>新 TikTok 链接刚刚加入队列！</b>\n\n一条新链接已上线等待助力。点击下方立即帮忙并赚取 +5 奖励积分！",
+        "pt": "🔥 <b>Novo link do TikTok acabou de entrar na fila!</b>\n\nUm link novo está disponível agora. Toque abaixo para ajudar e ganhar +5 pts bônus hoje!",
+        "ru": "🔥 <b>Новая ссылка TikTok только что добавлена в очередь!</b>\n\nСвежая ссылка уже ждёт перехода. Нажмите ниже, чтобы помочь и получить +5 бонусных баллов!",
+        "tr": "🔥 <b>Sıraya Az Önce Yeni Bir TikTok Linki Girdi!</b>\n\nYeni bir link şu an yardım bekliyor. Aşağıya dokunup yardım et ve +5 bonus puan kazan!",
+    },
 }
 
 
