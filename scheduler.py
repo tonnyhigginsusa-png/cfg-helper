@@ -100,7 +100,7 @@ def tick(force_winner: bool = False) -> dict:
     out = {
         "expired": 0, "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
-        "ai_notices": [], "alive_checks": [],
+        "ai_notices": [], "alive_checks": [], "help_nudges": [],
     }
     today = db.today_str()
     if db.get_state("last_daily_reset_day", "") != today:
@@ -120,6 +120,7 @@ def tick(force_winner: bool = False) -> dict:
         db.set_state("last_expiry_warn_hour", hour_key)
     out["requeued"] = db.requeue_ready_without_help()
     out["assigned"] = auto_fill()
+    out["help_nudges"] = db.due_help_nudges(cooldown_hours=4, pending_age_sec=1800, limit=25)
     # auto-confirm is OFF by default: a slot must be a real "I did it" tap.
     out["auto_done"] = auto_confirm() if db.get_state("auto_confirm", "0") == "1" else []
     out["ready"] = [dict(r) for r in db.queue_ready()]
@@ -151,6 +152,8 @@ async def loop(on_event) -> None:
                 await on_event("expiring", res["expiring"])
             if res.get("alive_checks"):
                 await on_event("alive_check", res["alive_checks"])
+            if res.get("help_nudges"):
+                await on_event("help_nudge", res["help_nudges"])
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
