@@ -235,10 +235,8 @@ def kb_status(lang: str = "en", need_type: str = "any", slots_needed: int | None
             ],
             [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
             [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
-            [
-                InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value"),
-                InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
-            ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
             [
                 InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
                 InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
@@ -265,10 +263,8 @@ def kb_assignment(
             rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=open_url)])
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_daily_cap"), callback_data=f"limit:{assignment_id}")])
-    rows.append([
-        InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}"),
-        InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}"),
-    ])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -700,10 +696,8 @@ async def cb_set_value(cb: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(Form.waiting_value)
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value"),
-                InlineKeyboardButton(text=i18n.t(lang, "btn_cancel"), callback_data="menu"),
-            ]
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_clear_value"), callback_data="clear_value")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_cancel"), callback_data="menu")],
         ]
     )
     await _edit(cb, i18n.t(lang, "ask_value"), reply_markup=kb)
