@@ -20,7 +20,7 @@ jobs:
       - name: Syntax & unit tests
         env:
           TELEGRAM_BOT_TOKEN: "000000000:TEST_TOKEN_NOT_REAL"
-          ADMIN_IDS: "1"
+          ADMIN_IDS: "100"
           DB_PATH: "/tmp/ci_test.db"
         run: |
           python -m py_compile ai_brain.py bot.py click_tracker.py config.py dashboard.py db.py db_trust.py i18n.py link_engine.py scheduler.py tt_qr.py tt_session.py win_cards.py
