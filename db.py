@@ -31,7 +31,12 @@ CREATE TABLE IF NOT EXISTS users (
     helps_today INTEGER NOT NULL DEFAULT 0,
     last_help_at INTEGER NOT NULL DEFAULT 0,
     banned      INTEGER NOT NULL DEFAULT 0,
-    is_admin    INTEGER NOT NULL DEFAULT 0
+    is_admin    INTEGER NOT NULL DEFAULT 0,
+    lang        TEXT NOT NULL DEFAULT 'en',
+    trust_score INTEGER NOT NULL DEFAULT 50,
+    priority    INTEGER NOT NULL DEFAULT 0,
+    wins_helped INTEGER NOT NULL DEFAULT 0,
+    bonus_points INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS targets (
@@ -44,8 +49,12 @@ CREATE TABLE IF NOT EXISTS targets (
     created_at  INTEGER NOT NULL,
     status      TEXT NOT NULL DEFAULT 'open',      -- open | ready | winner | expired
     slots_filled INTEGER NOT NULL DEFAULT 0,
-    slots_needed INTEGER NOT NULL DEFAULT 3,
+    slots_needed INTEGER NOT NULL DEFAULT 8,
     deadline_at INTEGER NOT NULL,
+    slash_deadline_at INTEGER NOT NULL DEFAULT 0,
+    need_type   TEXT NOT NULL DEFAULT 'any',       -- any | new_user
+    sharer_id   TEXT NOT NULL DEFAULT '',
+    owner_confirmed INTEGER NOT NULL DEFAULT 0,
     helped_by   TEXT NOT NULL DEFAULT '',          -- csv of helper user_ids
     UNIQUE(user_id)
 );
@@ -58,16 +67,25 @@ CREATE TABLE IF NOT EXISTS assignments (
     assigned_at INTEGER NOT NULL,
     status      TEXT NOT NULL DEFAULT 'pending',   -- pending | done | skipped
     result      TEXT NOT NULL DEFAULT '',          -- success | failed
+    clicked_at  INTEGER NOT NULL DEFAULT 0,
     done_at     INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS proof_hashes (
+    file_unique_id TEXT PRIMARY KEY,
+    user_id        INTEGER NOT NULL,
+    assignment_id  INTEGER NOT NULL,
+    created_at     INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS help_log (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    helper_id   INTEGER NOT NULL,
-    target_id   INTEGER NOT NULL,
-    code        TEXT NOT NULL,
-    source      TEXT NOT NULL DEFAULT 'click',
-    created_at  INTEGER NOT NULL
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    helper_id     INTEGER NOT NULL,
+    target_id     INTEGER NOT NULL,
+    assignment_id INTEGER NOT NULL DEFAULT 0,
+    code          TEXT NOT NULL,
+    source        TEXT NOT NULL DEFAULT 'click',
+    created_at    INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS accounts (
@@ -108,9 +126,25 @@ CREATE TABLE IF NOT EXISTS bot_log (
     created_at  INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS winner_proofs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER NOT NULL,
+    target_id       INTEGER NOT NULL DEFAULT 0,
+    handle          TEXT NOT NULL DEFAULT '',
+    code            TEXT NOT NULL DEFAULT '',
+    value           TEXT NOT NULL DEFAULT '',
+    note            TEXT NOT NULL DEFAULT '',
+    photo_file_id   TEXT NOT NULL DEFAULT '',
+    file_unique_id  TEXT NOT NULL DEFAULT '',
+    kind            TEXT NOT NULL DEFAULT 'screenshot',
+    approved        INTEGER NOT NULL DEFAULT 1,
+    created_at      INTEGER NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_targets_status ON targets(status, deadline_at);
 CREATE INDEX IF NOT EXISTS idx_assign_helper ON assignments(helper_id, status);
 CREATE INDEX IF NOT EXISTS idx_strikes_user ON strikes(user_id, active);
+CREATE INDEX IF NOT EXISTS idx_proofs_created ON winner_proofs(approved, created_at DESC);
 """
 
 
@@ -141,12 +175,35 @@ def init_db() -> None:
         hcols = [r["name"] for r in c.execute("PRAGMA table_info(help_log)")]
         if "source" not in hcols:
             c.execute("ALTER TABLE help_log ADD COLUMN source TEXT NOT NULL DEFAULT 'auto'")
+        if "assignment_id" not in hcols:
+            c.execute("ALTER TABLE help_log ADD COLUMN assignment_id INTEGER NOT NULL DEFAULT 0")
         acols = [r["name"] for r in c.execute("PRAGMA table_info(assignments)")]
         if "result" not in acols:
             c.execute("ALTER TABLE assignments ADD COLUMN result TEXT NOT NULL DEFAULT ''")
+        if "clicked_at" not in acols:
+            c.execute("ALTER TABLE assignments ADD COLUMN clicked_at INTEGER NOT NULL DEFAULT 0")
         tcols = [r["name"] for r in c.execute("PRAGMA table_info(targets)")]
         if "value" not in tcols:
             c.execute("ALTER TABLE targets ADD COLUMN value TEXT NOT NULL DEFAULT ''")
+        if "slash_deadline_at" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN slash_deadline_at INTEGER NOT NULL DEFAULT 0")
+        if "need_type" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN need_type TEXT NOT NULL DEFAULT 'any'")
+        if "sharer_id" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN sharer_id TEXT NOT NULL DEFAULT ''")
+        if "owner_confirmed" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN owner_confirmed INTEGER NOT NULL DEFAULT 0")
+        ucols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
+        if "lang" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'")
+        if "trust_score" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN trust_score INTEGER NOT NULL DEFAULT 50")
+        if "priority" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
+        if "wins_helped" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN wins_helped INTEGER NOT NULL DEFAULT 0")
+        if "bonus_points" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0")
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
@@ -164,22 +221,31 @@ def set_state(k: str, v: str) -> None:
 
 
 def is_admin(user_id: int) -> bool:
+    if user_id in CONFIG.admin_ids:
+        return True
     with conn() as c:
         r = c.execute("SELECT is_admin FROM users WHERE user_id=?", (user_id,)).fetchone()
         return bool(r and r["is_admin"])
 
 
 def ensure_admin(user_id: int) -> bool:
-    """Force-promote a configured admin id even if the row predates the config."""
+    """Force-promote a configured admin id, set top priority, and clear any helper tasks."""
     if user_id not in CONFIG.admin_ids:
         return False
+    ts = now()
     with conn() as c:
-        c.execute("UPDATE users SET is_admin=1 WHERE user_id=?", (user_id,))
+        c.execute("UPDATE users SET is_admin=1, priority=2 WHERE user_id=?", (user_id,))
+        c.execute(
+            "UPDATE assignments SET status='skipped', done_at=? WHERE helper_id=? AND status='pending'",
+            (ts, user_id),
+        )
     return True
 
 
 def claim_first_admin(user_id: int) -> bool:
-    """If no admin exists yet, promote this user. Returns True if promoted."""
+    """Only auto-promote when ADMIN_IDS is explicitly empty and no admin exists."""
+    if CONFIG.admin_ids:
+        return False
     with conn() as c:
         r = c.execute("SELECT 1 FROM users WHERE is_admin=1 LIMIT 1").fetchone()
         if r:
@@ -197,10 +263,11 @@ def register_user(user_id: int, username: str | None, first_name: str | None) ->
                 (username, first_name, user_id),
             )
             return False
-        is_admin = 1 if user_id in CONFIG.admin_ids else 0
+        is_adm = 1 if user_id in CONFIG.admin_ids else 0
+        prio = 2 if is_adm else 0
         c.execute(
-            "INSERT INTO users(user_id,username,first_name,joined_at,is_admin) VALUES(?,?,?,?,?)",
-            (user_id, username, first_name, now(), is_admin),
+            "INSERT INTO users(user_id,username,first_name,joined_at,is_admin,priority) VALUES(?,?,?,?,?,?)",
+            (user_id, username, first_name, now(), is_adm, prio),
         )
         return True
 
@@ -210,21 +277,66 @@ def get_user(user_id: int) -> sqlite3.Row | None:
         return c.execute("SELECT * FROM users WHERE user_id=?", (user_id,)).fetchone()
 
 
-def set_target(user_id: int, code: str, label_code: str | None = None, link: str = "") -> dict:
+def get_lang(user_id: int) -> str:
+    from i18n import LANGS
+
+    with conn() as c:
+        r = c.execute("SELECT lang FROM users WHERE user_id=?", (user_id,)).fetchone()
+        val = (r["lang"] if r else "en") or "en"
+        return val if val in LANGS else "en"
+
+
+def set_lang(user_id: int, lang: str) -> None:
+    from i18n import LANGS
+
+    clean = lang if lang in LANGS else "en"
+    with conn() as c:
+        c.execute("UPDATE users SET lang=? WHERE user_id=?", (clean, user_id))
+
+
+def set_target(
+    user_id: int,
+    code: str,
+    label_code: str | None = None,
+    link: str = "",
+    sharer_id: str = "",
+) -> dict:
     """Create or update the user's own target (the code/link they want helped)."""
+    clean_code = code.strip()
+    clean_link = link.strip()
+    clean_sharer = (sharer_id or "").strip()
+    ts = now()
     with conn() as c:
         cur = c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
         if cur:
-            c.execute(
-                "UPDATE targets SET code=?, label_code=?, link=? WHERE user_id=?",
-                (code.strip(), label_code, link.strip(), user_id),
-            )
+            reset = cur["status"] in ("expired", "winner") or cur["code"] != clean_code
+            if reset:
+                deadline = ts + CONFIG.deadline_hours * 3600
+                c.execute(
+                    "UPDATE targets SET code=?, label_code=?, link=?, sharer_id=?, value='',"
+                    " slash_deadline_at=0, need_type='any', owner_confirmed=0,"
+                    " created_at=?, deadline_at=?, status='open', slots_filled=0, slots_needed=?,"
+                    " helped_by='' WHERE user_id=?",
+                    (clean_code, label_code, clean_link, clean_sharer, ts, deadline, CONFIG.slots_per_split, user_id),
+                )
+                c.execute(
+                    "UPDATE assignments SET status='expired', done_at=?"
+                    " WHERE target_id=? AND status='pending'",
+                    (ts, cur["id"]),
+                )
+            else:
+                c.execute(
+                    "UPDATE targets SET label_code=COALESCE(?, label_code),"
+                    " sharer_id=COALESCE(NULLIF(?, ''), sharer_id),"
+                    " link=COALESCE(NULLIF(?, ''), link) WHERE user_id=?",
+                    (label_code, clean_sharer, clean_link, user_id),
+                )
             return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
-        deadline = now() + CONFIG.deadline_hours * 3600
+        deadline = ts + CONFIG.deadline_hours * 3600
         c.execute(
-            "INSERT INTO targets(user_id,code,label_code,link,created_at,deadline_at,slots_needed)"
-            " VALUES(?,?,?,?,?,?,?)",
-            (user_id, code.strip(), label_code, link.strip(), now(), deadline, CONFIG.slots_per_split),
+            "INSERT INTO targets(user_id,code,label_code,link,sharer_id,created_at,deadline_at,slots_needed)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (user_id, clean_code, label_code, clean_link, clean_sharer, ts, deadline, CONFIG.slots_per_split),
         )
         return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
 
@@ -235,9 +347,78 @@ def set_target_value(user_id: int, value: str) -> bool:
         return cur.rowcount > 0
 
 
+def set_target_slash_deadline(user_id: int, ends_at: int) -> bool:
+    with conn() as c:
+        cur = c.execute("UPDATE targets SET slash_deadline_at=? WHERE user_id=?", (int(ends_at), user_id))
+        return cur.rowcount > 0
+
+
+def toggle_target_need_type(user_id: int) -> str | None:
+    with conn() as c:
+        t = c.execute("SELECT need_type FROM targets WHERE user_id=?", (user_id,)).fetchone()
+        if not t:
+            return None
+        nxt = "new_user" if (t["need_type"] or "any") == "any" else "any"
+        c.execute("UPDATE targets SET need_type=? WHERE user_id=?", (nxt, user_id))
+        return nxt
+
+
+def set_target_slots_needed(user_id: int, slots_needed: int) -> dict | None:
+    """Adjust how many clicks a user's target needs (for small/medium/high-value carts)."""
+    goal = max(1, min(CONFIG.max_helpers_per_target, int(slots_needed)))
+    with conn() as c:
+        t = c.execute("SELECT id, slots_filled, status FROM targets WHERE user_id=?", (user_id,)).fetchone()
+        if not t:
+            return None
+        status = t["status"]
+        if status in ("open", "ready"):
+            status = "ready" if int(t["slots_filled"]) >= goal else "open"
+        c.execute(
+            "UPDATE targets SET slots_needed=?, status=? WHERE user_id=?",
+            (goal, status, user_id),
+        )
+        return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
+
+
+def mark_daily_limit_reached(user_id: int, limit: int) -> None:
+    with conn() as c:
+        c.execute(
+            "UPDATE users SET helps_today=MAX(helps_today, ?) WHERE user_id=?",
+            (int(limit), user_id),
+        )
+
+
 def target_by_code(code: str):
     with conn() as c:
         return c.execute("SELECT * FROM targets WHERE code=? OR link=? LIMIT 1", (code, code)).fetchone()
+
+
+def target_by_sharer(sharer_id: str):
+    sid = (sharer_id or "").strip()
+    if not sid:
+        return None
+    with conn() as c:
+        return c.execute("SELECT * FROM targets WHERE sharer_id=? LIMIT 1", (sid,)).fetchone()
+
+
+def confirm_target_ready(user_id: int) -> bool:
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE targets SET owner_confirmed=1 WHERE user_id=? AND status='ready'",
+            (user_id,),
+        )
+        return cur.rowcount > 0
+
+
+def recent_fail_count(helper_id: int, hours: int = 24) -> int:
+    with conn() as c:
+        return int(
+            c.execute(
+                "SELECT COUNT(*) n FROM assignments"
+                " WHERE helper_id=? AND status='failed' AND result='cant_help' AND done_at >= ?",
+                (helper_id, now() - hours * 3600),
+            ).fetchone()["n"]
+        )
 
 
 def get_target_by_user(user_id: int) -> sqlite3.Row | None:
@@ -259,38 +440,76 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
     """Pick the next target for a helper.
 
     Order: admin-owned first, urgent (deadline <2h), least loaded, oldest deadline.
-    A helper is never handed a target they already helped -- UNLESS no other
-    open target is left (small pool), where repeats are allowed so a target can
-    still reach its slot count.
+    Enforces a strict once-per-24h rule per helper->target pair (and skips targets
+    where this helper recently hit a TikTok block or dispute).
+    Excludes banned owners and already-expired targets / slash timers.
+    While an eligible admin-owned target is still open for this helper,
+    non-admin targets (when slots_needed > 1) reserve their final slot.
     """
-    base = (
-        "SELECT t.*, u.is_admin AS owner_admin,"
-        " (t.slots_filled + (SELECT COUNT(*) FROM assignments a"
-        "   WHERE a.target_id=t.id AND a.status='pending')) AS load"
-        " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
-        " WHERE t.status='open'"
-        " AND (t.slots_filled + (SELECT COUNT(*) FROM assignments a2"
-        "   WHERE a2.target_id=t.id AND a2.status='pending')) < t.slots_needed"
-        " AND t.user_id != ? AND t.code != ?"
-    )
-    tail = (
-        " ORDER BY (CASE WHEN COALESCE(owner_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
-        " (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
-        " (CAST(load AS REAL)/t.slots_needed) ASC,"
-        " t.deadline_at ASC, t.id ASC LIMIT 1"
-    )
+    ts = now()
     with conn() as c:
-        already = ""
+        blocked_ids: list[int] = []
         if helper_id is not None:
             rows = c.execute(
-                "SELECT DISTINCT target_id FROM help_log WHERE helper_id=?", (helper_id,)
+                "SELECT DISTINCT target_id FROM help_log WHERE helper_id=? AND created_at >= ?",
+                (helper_id, ts - 86400),
             ).fetchall()
-            already = ",".join(str(r["target_id"]) for r in rows) or "-1"
-        params = [exclude_user, exclude_code or "", now() + 2 * 3600]
-        row = c.execute(base + f" AND t.id NOT IN ({already})" + tail, params).fetchone()
-        if row:
-            return row
-        return c.execute(base + tail, params).fetchone()
+            frows = c.execute(
+                "SELECT DISTINCT target_id FROM assignments"
+                " WHERE helper_id=? AND status IN ('failed') AND done_at >= ?",
+                (helper_id, ts - 6 * 3600),
+            ).fetchall()
+            drows = c.execute(
+                "SELECT DISTINCT target_id FROM assignments"
+                " WHERE helper_id=? AND result='disputed' AND done_at >= ?",
+                (helper_id, ts - 86400),
+            ).fetchall()
+            blocked_ids = sorted({int(r["target_id"]) for r in (*rows, *frows, *drows)})
+
+        load_expr = (
+            "(t.slots_filled + (SELECT COUNT(*) FROM assignments a"
+            " WHERE a.target_id=t.id AND a.status='pending'))"
+        )
+        adm_load_expr = (
+            "(t3.slots_filled + (SELECT COUNT(*) FROM assignments a3"
+            " WHERE a3.target_id=t3.id AND a3.status='pending'))"
+        )
+        blk_sql = f" AND t3.id NOT IN ({','.join('?' for _ in blocked_ids)})" if blocked_ids else ""
+        cap_expr = (
+            "(CASE WHEN COALESCE(u.is_admin,0)=1 OR COALESCE(u.priority,0) > 0 OR t.slots_needed <= 1 THEN t.slots_needed"
+            " WHEN EXISTS(SELECT 1 FROM targets t3 JOIN users u3 ON u3.user_id=t3.user_id"
+            f"   WHERE t3.status='open' AND (COALESCE(u3.is_admin,0)=1 OR COALESCE(u3.priority,0) > 0)"
+            f"   AND COALESCE(u3.banned,0)=0"
+            f"   AND t3.deadline_at > ? AND (t3.slash_deadline_at=0 OR t3.slash_deadline_at > ?)"
+            f"   AND {adm_load_expr} < t3.slots_needed AND t3.user_id != ?{blk_sql}) THEN t.slots_needed - 1"
+            " ELSE t.slots_needed END)"
+        )
+        base = (
+            f"SELECT t.*, u.is_admin AS owner_admin, COALESCE(u.priority,0) AS owner_prio,"
+            f" COALESCE(u.bonus_points,0) AS owner_bonus, {load_expr} AS load"
+            " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+            f" WHERE t.status='open' AND COALESCE(u.banned,0)=0"
+            " AND t.deadline_at > ? AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
+            f" AND {load_expr} < {cap_expr}"
+            " AND t.user_id != ? AND t.code != ?"
+        )
+        tail = (
+            " ORDER BY (CASE WHEN COALESCE(owner_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
+            " owner_prio DESC,"
+            " owner_bonus DESC,"
+            " (CASE WHEN COALESCE(t.need_type,'any')='any' THEN 0 ELSE 1 END) ASC,"
+            " (CASE WHEN t.deadline_at <= ? THEN 0 ELSE 1 END) ASC,"
+            " (CAST(load AS REAL)/t.slots_needed) ASC,"
+            " t.deadline_at ASC, t.id ASC LIMIT 1"
+        )
+        params: list = [ts, ts, ts, ts, exclude_user, *blocked_ids, exclude_user, exclude_code or ""]
+        if blocked_ids:
+            placeholders = ",".join("?" for _ in blocked_ids)
+            return c.execute(
+                base + f" AND t.id NOT IN ({placeholders})" + tail,
+                [*params, *blocked_ids, ts + 2 * 3600],
+            ).fetchone()
+        return c.execute(base + tail, [*params, ts + 2 * 3600]).fetchone()
 
 
 def assign_helper(helper_id: int, target_id: int, code: str) -> dict:
@@ -302,48 +521,109 @@ def assign_helper(helper_id: int, target_id: int, code: str) -> dict:
         return dict(c.execute("SELECT * FROM assignments WHERE id=?", (cur.lastrowid,)).fetchone())
 
 
-def complete_assignment(assignment_id: int, source: str = "click") -> dict | None:
+def mark_assignment_clicked(assignment_id: int) -> dict | None:
+    """Stamp outbound click time (only once) and return target info for redirect."""
+    ts = now()
     with conn() as c:
         a = c.execute("SELECT * FROM assignments WHERE id=?", (assignment_id,)).fetchone()
         if not a or a["status"] != "pending":
             return None
-        c.execute("UPDATE assignments SET status='done', done_at=? WHERE id=?", (now(), assignment_id))
+        if not int(a["clicked_at"] or 0):
+            c.execute("UPDATE assignments SET clicked_at=? WHERE id=?", (ts, assignment_id))
+        t = c.execute("SELECT code, link FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        return {
+            "id": int(a["id"]),
+            "code": a["code"],
+            "link": (t["link"] if t else "") or "",
+            "clicked_at": int(a["clicked_at"] or ts),
+        }
+
+
+def claim_proof_hash(file_unique_id: str, user_id: int, assignment_id: int) -> bool:
+    """Return True if this screenshot file_unique_id has never been used before."""
+    fid = (file_unique_id or "").strip()
+    if not fid:
+        return True
+    with conn() as c:
+        exists = c.execute(
+            "SELECT 1 FROM proof_hashes WHERE file_unique_id=? LIMIT 1",
+            (fid,),
+        ).fetchone()
+        if exists:
+            return False
         c.execute(
-            "INSERT INTO help_log(helper_id,target_id,code,source,created_at) VALUES(?,?,?,?,?)",
-            (a["helper_id"], a["target_id"], a["code"], source, now()),
+            "INSERT INTO proof_hashes(file_unique_id, user_id, assignment_id, created_at) VALUES(?,?,?,?)",
+            (fid, user_id, assignment_id, now()),
         )
+        return True
+
+
+def complete_assignment(assignment_id: int, source: str = "click") -> dict | None:
+    ts = now()
+    with conn() as c:
+        a = c.execute("SELECT * FROM assignments WHERE id=?", (assignment_id,)).fetchone()
+        if not a or a["status"] != "pending":
+            return None
+        t = c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        if not t or t["status"] != "open":
+            c.execute("UPDATE assignments SET status='expired', done_at=? WHERE id=?", (ts, assignment_id))
+            return None
+        c.execute("UPDATE assignments SET status='done', done_at=? WHERE id=?", (ts, assignment_id))
+        c.execute(
+            "INSERT INTO help_log(helper_id,target_id,assignment_id,code,source,created_at) VALUES(?,?,?,?,?,?)",
+            (a["helper_id"], a["target_id"], assignment_id, a["code"], source, ts),
+        )
+        bonus = 5 if source == "click" else 0
         c.execute(
             "UPDATE users SET helps_done=helps_done+1, helps_today=helps_today+1,"
-            " last_help_at=? WHERE user_id=?",
-            (now(), a["helper_id"]),
+            " bonus_points=bonus_points+?, last_help_at=? WHERE user_id=?",
+            (bonus, ts, a["helper_id"]),
         )
-        t = c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        if source == "click" and CONFIG.daily_slash_limit > 0:
+            ht = c.execute("SELECT helps_today FROM users WHERE user_id=?", (a["helper_id"],)).fetchone()
+            if ht and int(ht["helps_today"]) == CONFIG.daily_slash_limit:
+                c.execute(
+                    "UPDATE users SET bonus_points=bonus_points+10 WHERE user_id=?",
+                    (a["helper_id"],),
+                )
         helped = [x for x in (t["helped_by"] or "").split(",") if x]
         if str(a["helper_id"]) not in helped:
             helped.append(str(a["helper_id"]))
-        filled = int(t["slots_filled"]) + 1
+        filled = min(int(t["slots_needed"]), int(t["slots_filled"]) + 1)
         status = "ready" if filled >= int(t["slots_needed"]) else "open"
-
-        # admin priority: while the admin's own target is still open, other
-        # targets are capped at slots_needed-1 so the admin's target is the
-        # first one to reach READY (and therefore the first winner).
-        owner_admin = c.execute(
-            "SELECT is_admin FROM users WHERE user_id=?", (t["user_id"],)
-        ).fetchone()
-        is_admin_target = bool(owner_admin and owner_admin["is_admin"])
-        if not is_admin_target and status == "ready":
-            admin_open = c.execute(
-                "SELECT COUNT(*) n FROM targets t2 JOIN users u2 ON u2.user_id=t2.user_id"
-                " WHERE t2.status='open' AND u2.is_admin=1"
-            ).fetchone()["n"]
-            if admin_open:
-                filled = int(t["slots_needed"]) - 1
-                status = "open"
         c.execute(
             "UPDATE targets SET slots_filled=?, helped_by=?, status=? WHERE id=?",
             (filled, ",".join(helped), status, a["target_id"]),
         )
-        return dict(c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone())
+        if status == "ready":
+            c.execute(
+                "UPDATE assignments SET status='expired', done_at=?"
+                " WHERE target_id=? AND status='pending'",
+                (ts, a["target_id"]),
+            )
+        out = dict(c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone())
+        out["_assignment_id"] = assignment_id
+        out["_helper_id"] = a["helper_id"]
+        return out
+
+
+def fail_assignment(assignment_id: int, reason: str = "cant_help") -> dict | None:
+    """Close a pending assignment when TikTok blocks/refuses the help (no slot, no strike)."""
+    ts = now()
+    with conn() as c:
+        a = c.execute("SELECT * FROM assignments WHERE id=?", (assignment_id,)).fetchone()
+        if not a or a["status"] != "pending":
+            return None
+        c.execute(
+            "UPDATE assignments SET status='failed', result=?, done_at=? WHERE id=?",
+            (reason, ts, assignment_id),
+        )
+        fails = c.execute(
+            "SELECT COUNT(DISTINCT helper_id) n FROM assignments"
+            " WHERE target_id=? AND status='failed' AND done_at >= ?",
+            (a["target_id"], ts - 86400),
+        ).fetchone()["n"]
+        return {"target_id": a["target_id"], "code": a["code"], "fail_count": int(fails)}
 
 
 def set_account(user_id: int, session: str) -> None:
@@ -414,34 +694,90 @@ def queue_ready() -> list[sqlite3.Row]:
         ).fetchall()
 
 
-def pick_daily_winner() -> sqlite3.Row | None:
-    """Lift one 'ready' target as the daily winner. Spreads across users."""
+def pick_daily_winner() -> dict | None:
+    """Lift one eligible 'ready' target as the daily winner. Spreads across users."""
     with conn() as c:
-        win = c.execute(
-            "SELECT t.*, u.is_admin AS owner_admin FROM targets t"
+        rows = c.execute(
+            "SELECT t.*, u.is_admin AS owner_admin, COALESCE(u.priority,0) AS owner_prio,"
+            " COALESCE(u.bonus_points,0) AS owner_bonus FROM targets t"
             " LEFT JOIN users u ON u.user_id=t.user_id"
             " WHERE t.status='ready'"
+            " AND (COALESCE(t.owner_confirmed,0)=1 OR COALESCE(u.is_admin,0)=1 OR COALESCE(u.priority,0) > 0)"
+            " AND NOT EXISTS(SELECT 1 FROM help_log h WHERE h.target_id=t.id AND h.source='auto')"
             " ORDER BY (CASE WHEN COALESCE(u.is_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
-            " t.deadline_at ASC, t.id ASC LIMIT 1"
-        ).fetchone()
-        if not win:
-            return None
-        c.execute("UPDATE targets SET status='winner' WHERE id=?", (win["id"],))
-        c.execute(
-            "INSERT INTO campaign(k,v) VALUES('last_winner_at',?)"
-            " ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-            (str(now()),),
-        )
-        return dict(c.execute("SELECT * FROM targets WHERE id=?", (win["id"],)).fetchone())
+            " owner_prio DESC,"
+            " owner_bonus DESC,"
+            " t.deadline_at ASC, t.id ASC"
+        ).fetchall()
+    for win in rows:
+        ok, why = eligible_for_winner(win["user_id"])
+        if not ok:
+            log_event("winner_reject", win["user_id"], why)
+            continue
+        if not is_admin(win["user_id"]) and active_strikes(win["user_id"]) > 0:
+            log_event("winner_reject", win["user_id"], "active_strikes")
+            continue
+        ts = now()
+        with conn() as c:
+            c.execute("UPDATE targets SET status='winner' WHERE id=?", (win["id"],))
+            c.execute(
+                "INSERT INTO campaign(k,v) VALUES('last_winner_at',?)"
+                " ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                (str(ts),),
+            )
+            # Credit helpers whose verified clicks helped this target win!
+            sup_rows = c.execute(
+                "SELECT DISTINCT helper_id FROM help_log WHERE target_id=? AND source='click'",
+                (win["id"],),
+            ).fetchall()
+            supporters = [int(r["helper_id"]) for r in sup_rows if int(r["helper_id"]) != int(win["user_id"])]
+            for hid in supporters:
+                c.execute(
+                    "UPDATE users SET wins_helped=wins_helped+1, bonus_points=bonus_points+25 WHERE user_id=?",
+                    (hid,),
+                )
+            out = dict(c.execute("SELECT * FROM targets WHERE id=?", (win["id"],)).fetchone())
+            out["_supporters"] = supporters
+            return out
+    return None
+
+
+def member_level(u: dict | sqlite3.Row | None) -> tuple[str, str]:
+    """Compute member rank badge and next-level milestone."""
+    if not u:
+        return "🌱 Starter", "3 helps → ⚡ Helper"
+    if int(u["is_admin"] or 0) == 1 or int(u["user_id"]) in CONFIG.admin_ids:
+        return "👑 Admin VIP", "Helping Optional (Priority)"
+    helps = int(u["helps_done"] or 0)
+    wins = int(u["wins_helped"] if "wins_helped" in u.keys() else 0)
+    if helps >= 50 and wins >= 4:
+        return "🏆 Elite Champion", "Max Prestige Rank"
+    if helps >= 25 and wins >= 2:
+        return "💎 Pro Supporter", "50 helps & 4 wins → 🏆 Elite"
+    if helps >= 10 or wins >= 1:
+        return "🔥 Active Slasher", "25 helps & 2 wins → 💎 Pro"
+    if helps >= 3:
+        return "⚡ Helper", "10 helps or 1 win → 🔥 Active"
+    return "🌱 Starter", "3 helps → ⚡ Helper"
 
 
 def expire_stale() -> int:
+    ts = now()
     with conn() as c:
-        cur = c.execute(
-            "UPDATE targets SET status='expired' WHERE status='open' AND deadline_at < ?",
-            (now(),),
+        rows = c.execute(
+            "SELECT id FROM targets WHERE status='open' AND deadline_at < ?",
+            (ts,),
+        ).fetchall()
+        if not rows:
+            return 0
+        ids = [int(r["id"]) for r in rows]
+        placeholders = ",".join("?" for _ in ids)
+        c.execute(f"UPDATE targets SET status='expired' WHERE id IN ({placeholders})", ids)
+        c.execute(
+            f"UPDATE assignments SET status='expired', done_at=? WHERE target_id IN ({placeholders}) AND status='pending'",
+            [ts, *ids],
         )
-        return cur.rowcount
+        return len(ids)
 
 
 def stats() -> dict:
@@ -455,21 +791,109 @@ def stats() -> dict:
         }
 
 
+def mask_member_label(u: dict | sqlite3.Row | None, user_id: int) -> str:
+    """Return a privacy-safe label showing only start+end chars (never full handle; admins always hidden)."""
+    if u and ((int(u["is_admin"] or 0) == 1 if "is_admin" in u.keys() else False) or int(user_id) in CONFIG.admin_ids):
+        return "Verified Member"
+    if not u and int(user_id) in CONFIG.admin_ids:
+        return "Verified Member"
+    if u:
+        uname = (u["username"] or "").strip().lstrip("@") if "username" in u.keys() else ""
+        fname = (u["first_name"] or "").strip() if "first_name" in u.keys() else ""
+        raw = uname or fname
+        if raw:
+            if len(raw) >= 5:
+                return f"{raw[:2]}***{raw[-2:]}"
+            if len(raw) >= 3:
+                return f"{raw[0]}***{raw[-1]}"
+            return f"{raw[0]}***"
+    tail = str(user_id)[-3:]
+    return f"Member #{tail}"
+
+
+def add_winner_proof(
+    user_id: int,
+    target_id: int = 0,
+    handle: str = "",
+    code: str = "",
+    value: str = "",
+    note: str = "",
+    photo_file_id: str = "",
+    file_unique_id: str = "",
+    kind: str = "screenshot",
+    approved: int = 1,
+) -> int:
+    """Save a verified winner proof (screenshot file_id or generated draw receipt)."""
+    ts = now()
+    with conn() as c:
+        cur = c.execute(
+            """INSERT INTO winner_proofs(
+                user_id, target_id, handle, code, value, note,
+                photo_file_id, file_unique_id, kind, approved, created_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                user_id,
+                target_id,
+                handle[:48],
+                code[:48],
+                value[:32],
+                note[:240],
+                photo_file_id,
+                file_unique_id,
+                kind,
+                1 if approved else 0,
+                ts,
+            ),
+        )
+        return int(cur.lastrowid)
+
+
+def count_winner_proofs(include_pending: bool = False) -> int:
+    with conn() as c:
+        q = "SELECT COUNT(*) n FROM winner_proofs" + ("" if include_pending else " WHERE approved=1")
+        return int(c.execute(q).fetchone()["n"])
+
+
+def list_winner_proofs(offset: int = 0, limit: int = 1, include_pending: bool = False) -> list[dict]:
+    with conn() as c:
+        where = "" if include_pending else " WHERE approved=1"
+        rows = c.execute(
+            f"SELECT * FROM winner_proofs{where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            (limit, max(0, offset)),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def approve_winner_proof(proof_id: int) -> None:
+    with conn() as c:
+        c.execute("UPDATE winner_proofs SET approved=1 WHERE id=?", (proof_id,))
+
+
+def delete_winner_proof(proof_id: int) -> None:
+    with conn() as c:
+        c.execute("DELETE FROM winner_proofs WHERE id=?", (proof_id,))
+
+
 # ── re-export the trust layer so `import db` exposes everything ──
 from db_trust import (  # noqa: E402,F401
     active_strikes,
     add_strike,
+    adjust_trust,
+    admin_users,
     all_targets,
     all_users,
     ban_user,
+    banned_users,
     cheaters,
     clear_strikes,
     delete_target,
     demote_admin,
+    dispute_assignment,
     eligible_for_winner,
     expiry_digest,
     expiry_of,
     extend_deadline,
+    find_user,
     fmt_left,
     force_ready,
     help_breakdown,
@@ -479,10 +903,14 @@ from db_trust import (  # noqa: E402,F401
     leaderboard,
     log_event,
     pending_rows,
+    priority_users,
     promote_admin,
     recent_log,
     requeue_ready_without_help,
     reset_helps,
+    reset_priority_owner_only,
+    set_priority,
+    set_trust,
     stale_helpers,
     streak_bump,
     target_by_id,
