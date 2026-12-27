@@ -41,6 +41,7 @@ jobs:
       - name: Install deps
         run: pip install -r requirements.txt
       - name: Restore persisted DB & proofs cache (keeps all joined users safe!)
+        id: cache-restore
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -49,6 +50,17 @@ jobs:
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             bot-state-
+      - name: Restore latest bot-db artifact fallback if cache missed
+        if: steps.cache-restore.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f bot.db ]; then
+            RID=$(gh run list -R "${{ github.repository }}" -w bot.yml -L 20 --json databaseId,status -q '[.[] | select(.status=="completed")][0].databaseId' || true)
+            if [ -n "$RID" ]; then
+              gh run download "$RID" -R "${{ github.repository }}" -n bot-db || true
+            fi
+          fi
       - name: Run bot (cloud 24/7 schedule; stop local PC service before starting)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -65,11 +77,16 @@ jobs:
           X_SCHEME: ${{ secrets.X_SCHEME }}
           X_DHOST: ${{ secrets.X_DHOST }}
           X_API_SHARE: ${{ secrets.X_API_SHARE }}
+          DB_SEED_B64: ${{ secrets.DB_SEED_B64 }}
           DB_PATH: bot.db
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
             echo "TELEGRAM_BOT_TOKEN secret not configured; skipping run."
             exit 0
+          fi
+          python -c "import db; db.init_db()"
+          if [ -n "${DB_SEED_B64:-}" ]; then
+            python -c "import base64,gzip,os,tempfile,db; raw=gzip.decompress(base64.b64decode(os.environ['DB_SEED_B64'])); p=tempfile.NamedTemporaryFile(suffix='.db',delete=False).name; open(p,'wb').write(raw); print('seed merge:', db.merge_users_and_targets_from_db(p)); os.remove(p)"
           fi
           # Run up to 5h45m (20700s) then cleanly exit & checkpoint DB before the 6h GitHub limit
           END_AT=$(( $(date +%s) + 20700 ))
@@ -105,4 +122,4 @@ jobs:
           path: |
             bot.db
             assets/proofs
-          retention-days: 30
+          retention-days: 90
