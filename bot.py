@@ -600,6 +600,24 @@ async def on_code(msg: Message, state: FSMContext) -> None:
     await state.clear()
     left = int(tgt["deadline_at"]) - int(time.time())
     who = f" · <b>{html.escape(label_code)}</b>" if label_code else ""
+    timer_kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="⚡ 45m", callback_data="t_preset:45"),
+                InlineKeyboardButton(text="⏱ 2h", callback_data="t_preset:120"),
+                InlineKeyboardButton(text="⏱ 6h", callback_data="t_preset:360"),
+            ],
+            [
+                InlineKeyboardButton(text="⏱ 12h", callback_data="t_preset:720"),
+                InlineKeyboardButton(text="⏱ 24h (New)", callback_data="t_preset:1440"),
+                InlineKeyboardButton(text="✍️ Exact", callback_data="set_timer"),
+            ],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
+            ],
+        ]
+    )
     await msg.answer(
         i18n.t(
             lang,
@@ -609,8 +627,9 @@ async def on_code(msg: Message, state: FSMContext) -> None:
             filled=tgt["slots_filled"],
             needed=tgt["slots_needed"],
             left=db.fmt_left(left),
-        ),
-        reply_markup=kb_after_start(lang, uid=msg.from_user.id),
+        )
+        + "\n\n⏱ <b>How much time is left on TikTok?</b> (Max 8/8 slashes in 24h — tap below so urgent links get priority!)",
+        reply_markup=timer_kb,
     )
     await push_next_to(msg.from_user.id, msg.bot)
     try:
@@ -966,7 +985,32 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
         await _answer(cb)
     else:
         await _answer(cb)
-        await cb.message.answer(i18n.t(lang, "no_tasks"), reply_markup=kb_after_start(lang, uid=uid))
+        empty_kb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code")],
+                [
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+                ],
+            ]
+        )
+        await cb.message.answer(i18n.t(lang, "no_tasks"), reply_markup=empty_kb)
+        try:
+            for wu in db.empty_queue_wakeup_targets(exclude_uid=uid, min_gap_sec=7200):
+                w_uid = int(wu["user_id"])
+                w_lang = wu.get("lang") or "en"
+                if wu.get("is_adm"):
+                    w_txt = "🙋 <b>A member tapped 🤝 Help Someone and the queue has 0 open links right now.</b>\n\nSend your fresh TikTok link anytime so they can slash it immediately!"
+                    w_kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=i18n.t(w_lang, "btn_enter_link"), callback_data="enter_code")]])
+                else:
+                    w_txt = i18n.t(w_lang, "nudge_submit_link")
+                    w_kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=i18n.t(w_lang, "btn_enter_link"), callback_data="enter_code")]])
+                try:
+                    await cb.bot.send_message(w_uid, w_txt, reply_markup=w_kb)
+                except Exception:
+                    pass
+        except Exception:
+            log.exception("empty queue wakeup failed")
 
 
 async def push_next_to(user_id: int, bot: Bot, allow_admin: bool = False) -> bool:
@@ -2494,6 +2538,37 @@ async def scheduler_events(bot: Bot) -> None:
                         i18n.t(u_lang, "alive_check_msg", code=html.escape(t_row["code"])),
                         reply_markup=chk_kb,
                     )
+                except Exception:
+                    pass
+            return
+        if kind == "expired_rows":
+            for e_row in payload:
+                u_id = int(e_row["user_id"])
+                u_lang = _lang(u_id)
+                exp_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[[InlineKeyboardButton(text=i18n.t(u_lang, "btn_replace_link"), callback_data="replace_link")]]
+                )
+                try:
+                    await bot.send_message(
+                        u_id,
+                        i18n.t(u_lang, "nudge_target_expired", code=html.escape(e_row["code"])),
+                        reply_markup=exp_kb,
+                    )
+                except Exception:
+                    pass
+            return
+        if kind == "submit_nudge":
+            for s_row in payload:
+                u_id = int(s_row["user_id"])
+                u_lang = s_row.get("lang") or "en"
+                sub_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_enter_link"), callback_data="enter_code")],
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_my_status"), callback_data="my_status")],
+                    ]
+                )
+                try:
+                    await bot.send_message(u_id, i18n.t(u_lang, "nudge_submit_link"), reply_markup=sub_kb)
                 except Exception:
                     pass
             return
