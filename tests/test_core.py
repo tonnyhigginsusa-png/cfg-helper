@@ -736,6 +736,28 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual(released, 8)
         self.assertEqual(db.get_user(301)["banned"], 0)
 
+    def test_sqlite_row_safe_in_pending_assignment_and_dashboard_render(self) -> None:
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock
+        import bot as bot_mod
+        import dashboard
+
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        t = db.set_target(100, "ROW_TEST")
+        db.assign_helper(201, t["id"], t["code"])
+
+        pending_row = db.pending_assignment(201)
+        self.assertIsNotNone(pending_row)
+        mock_bot = MagicMock()
+        mock_bot.send_message = AsyncMock()
+        asyncio.run(bot_mod.send_assignment(201, pending_row, mock_bot))
+        mock_bot.send_message.assert_awaited_once()
+
+        rendered = dashboard._render_user(201)
+        self.assertIsNotNone(rendered)
+        self.assertIn("USER 201", rendered[0])
+
 
 if __name__ == "__main__":
     unittest.main()
