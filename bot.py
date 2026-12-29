@@ -472,10 +472,19 @@ async def on_start(msg: Message, state: FSMContext) -> None:
             await msg.answer(cap, reply_markup=kb_lang())
         return
     txt, kb = _build_home_card(u.id, lang)
-    greet = f"👋 <b>Welcome back, {first}!</b> Let's keep slashing &amp; winning 🔥\n\n"
+    s = db.stats()
+    greet = i18n.t(
+        lang,
+        "welcome_back",
+        name=first,
+        users=s["users"],
+        helps=s["helps"],
+        winners=s["winners"],
+        slots=CONFIG.slots_per_split,
+    )
     if promoted:
         txt += "\n\n<b>You are the first admin.</b> Send /admin for the panel."
-    await msg.answer(greet + txt, reply_markup=kb)
+    await msg.answer(greet + "\n\n" + txt, reply_markup=kb)
 
 
 @dp.message(Command("lang"))
