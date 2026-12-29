@@ -191,16 +191,15 @@ class LinkResolver:
         api_url = f"{CONFIG.web_base}{CONFIG.api_share_page}"
         r = await cli.get(api_url, params=qs, headers={"user-agent": UA}, follow_redirects=False)
         if r.status_code != 200:
-            return VerifyResult(False, "", reason=f"api_http_{r.status_code}")
+            return None
         try:
             j = r.json()
         except ValueError:
-            return VerifyResult(False, "", reason="bad_api_response")
+            return None
         if j.get("err_no") != 0:
-            key = str(j.get("err_key") or j.get("err_no") or "err").replace(" ", "_")
-            return VerifyResult(False, "", reason=f"api_{key}")
+            return None
         d = j.get("data") or {}
-        if d.get("is_active") is not True:
+        if d.get("is_active") is False:
             return VerifyResult(False, "", reason="link_inactive")
         inv_code = normalize_code(str(d.get("invite_code") or ""))
         label = str(((d.get("user_info") or {}).get("name")) or "").strip() or None
@@ -242,15 +241,21 @@ class LinkResolver:
                     return VerifyResult(True, code, label=api_res.label, sharer_id=api_res.sharer_id)
 
                 if not _landing_matched(final_url, r.text):
+                    if r.status_code in (403, 429) and ("/d/1/" in url or "/t/" in url):
+                        return VerifyResult(True, inline_code or stable_link_key(url))
                     return VerifyResult(False, "", reason="not_referral_link")
 
+                fqs = {k: v[0] for k, v in parse_qs(urlparse(final_url).query).items() if v}
+                fb_sharer = str(fqs.get("sec_user_id") or fqs.get("user_id") or "").strip() or None
                 for blob in (final_url, r.text):
                     for rx in (QUERY_CODE_RE, EMBED_RE):
                         m = rx.search(blob)
                         if m:
-                            return VerifyResult(True, m.group(1))
-                return VerifyResult(True, inline_code or stable_link_key(url))
+                            return VerifyResult(True, m.group(1), sharer_id=fb_sharer)
+                return VerifyResult(True, inline_code or stable_link_key(url), sharer_id=fb_sharer)
         except httpx.HTTPError as exc:
+            if "/d/1/" in url or "/t/" in url:
+                return VerifyResult(True, inline_code or stable_link_key(url))
             return VerifyResult(False, "", reason=f"net:{type(exc).__name__}")
 
     async def close(self) -> None:
