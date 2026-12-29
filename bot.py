@@ -1003,7 +1003,22 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
                 ],
             ]
         )
-        await cb.message.answer(i18n.t(lang, "no_tasks"), reply_markup=empty_kb)
+        open_others = db.count_open_others(uid)
+        if open_others == 0:
+            if is_adm:
+                empty_msg = (
+                    "📭 <b>0 other open links in the queue right now.</b>\n\n"
+                    "Only your link is currently open — members who haven't posted a link yet are being reminded now, "
+                    "and you'll be notified as soon as someone adds theirs!"
+                )
+            else:
+                empty_msg = (
+                    "📭 <b>No other open links in the queue right now!</b>\n\n"
+                    "Paste your TikTok link below to go live, and we'll notify you as soon as a new link opens!"
+                )
+        else:
+            empty_msg = i18n.t(lang, "no_tasks")
+        await cb.message.answer(empty_msg, reply_markup=empty_kb)
         try:
             for wu in db.empty_queue_wakeup_targets(exclude_uid=uid, min_gap_sec=7200):
                 w_uid = int(wu["user_id"])
