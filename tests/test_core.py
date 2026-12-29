@@ -714,6 +714,28 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual(sorted(x["user_id"] for x in sn), [201, 202])
         self.assertEqual(db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800), [])
 
+    def test_pending_load_does_not_starve_active_helpers(self) -> None:
+        import time as _t
+
+        db.register_user(100, "owner", "Owner")
+        t_adm = db.set_target(100, "OPEN8")  # 0/8 filled
+        for uid in range(301, 309):
+            db.register_user(uid, f"u{uid}", f"U{uid}")
+            a = db.assign_helper(uid, t_adm["id"], t_adm["code"])
+            with db.conn() as c:
+                c.execute("UPDATE assignments SET assigned_at=? WHERE id=?", (int(_t.time()) - 4000, a["id"]))
+
+        # 9th active helper MUST still get OPEN8 even with 8 unclicked pending rows!
+        db.register_user(399, "active", "Active")
+        nxt = db.next_open_target(exclude_user=399, helper_id=399)
+        self.assertIsNotNone(nxt)
+        self.assertEqual(nxt["id"], t_adm["id"])
+
+        # release_stale_pending clears the 8 old unclicked pending tasks cleanly
+        released = db.release_stale_pending(max_age_sec=3600)
+        self.assertEqual(released, 8)
+        self.assertEqual(db.get_user(301)["banned"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
