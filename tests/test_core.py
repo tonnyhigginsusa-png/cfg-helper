@@ -686,6 +686,33 @@ class BotCoreTests(unittest.TestCase):
         for lang in i18n.LANGS:
             self.assertNotEqual(i18n.t(lang, "nudge_pending", code="XYZ"), "nudge_pending")
             self.assertNotEqual(i18n.t(lang, "nudge_new_link"), "nudge_new_link")
+            self.assertNotEqual(i18n.t(lang, "nudge_submit_link"), "nudge_submit_link")
+            self.assertNotEqual(i18n.t(lang, "nudge_target_expired", code="XYZ"), "nudge_target_expired")
+
+    def test_empty_queue_wakeup_and_submit_nudges(self) -> None:
+        import time as _t
+
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        db.register_user(202, "bob", "Bob")
+        with db.conn() as c:
+            c.execute("UPDATE users SET joined_at=? WHERE user_id IN (201,202)", (int(_t.time()) - 3600,))
+        # Alice sets a target that immediately expires
+        t_a = db.set_target(201, "EXP_1")
+        with db.conn() as c:
+            c.execute("UPDATE targets SET deadline_at=? WHERE id=?", (int(_t.time()) - 10, t_a["id"]))
+        exp_rows = db.expire_stale_rows()
+        self.assertEqual([r["user_id"] for r in exp_rows], [201])
+
+        # Bob taps Help Someone when queue is empty -> admin 100 & expired Alice 201 get woken up (throttled)
+        w = db.empty_queue_wakeup_targets(exclude_uid=202, min_gap_sec=7200)
+        self.assertEqual([x["user_id"] for x in w], [100, 201])
+        self.assertEqual(db.empty_queue_wakeup_targets(exclude_uid=202, min_gap_sec=7200), [])
+
+        # Both Alice (expired) and Bob (no target) qualify for submit nudge once per 6h (admin excluded)
+        sn = db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800)
+        self.assertEqual(sorted(x["user_id"] for x in sn), [201, 202])
+        self.assertEqual(db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800), [])
 
 
 if __name__ == "__main__":
