@@ -89,7 +89,7 @@ async def _edit(cb: CallbackQuery, text: str, reply_markup=None) -> None:
         await cb.message.edit_text(text, reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
-            raise
+            await cb.message.answer(text, reply_markup=reply_markup)
 
 
 class Form(StatesGroup):
@@ -1024,6 +1024,7 @@ async def push_next_to(user_id: int, bot: Bot, allow_admin: bool = False) -> boo
 
 
 async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
+    a = dict(a)
     lang = _lang(user_id)
     code = a["code"]
     link_url = ""
