@@ -443,6 +443,20 @@ def get_target_by_user(user_id: int) -> sqlite3.Row | None:
         return c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
 
 
+def count_open_others(exclude_user: int) -> int:
+    """Count open, non-expired targets owned by other non-banned users."""
+    ts = now()
+    with conn() as c:
+        row = c.execute(
+            "SELECT COUNT(*) n FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+            " WHERE t.status='open' AND COALESCE(u.banned,0)=0"
+            " AND t.slots_filled < t.slots_needed AND t.deadline_at > ?"
+            " AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?) AND t.user_id != ?",
+            (ts, ts, exclude_user),
+        ).fetchone()
+        return int(row["n"]) if row else 0
+
+
 def pending_assignment(helper_id: int) -> sqlite3.Row | None:
     ts = now()
     with conn() as c:
@@ -1258,6 +1272,10 @@ def empty_queue_wakeup_targets(exclude_uid: int, min_gap_sec: int = 7200) -> lis
                   OR EXISTS(
                       SELECT 1 FROM targets t
                       WHERE t.user_id = u.user_id AND t.status = 'expired'
+                  )
+                  OR NOT EXISTS(
+                      SELECT 1 FROM targets t3
+                      WHERE t3.user_id = u.user_id
                   )
               )
               AND NOT EXISTS(
