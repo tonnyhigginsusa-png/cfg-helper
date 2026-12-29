@@ -1137,6 +1137,80 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "🔗 <b>Добавьте ссылку TikTok, чтобы получать клики!</b>\n\nУ вас ещё нет активной ссылки в очереди. Вставьте ссылку сейчас, чтобы участники помогли вам!",
         "tr": "🔗 <b>Yardım Almak İçin TikTok Linkini Gönder!</b>\n\nSırada henüz aktif bir linkin yok. Linkini şimdi yapıştır, üyeler sana da destek olsun!",
     },
+    "welcome_back": {
+        "en": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • OFFICIAL COMMUNITY QUEUE</b>\n"
+            "👋 Welcome back, <b>{name}</b>! You're in the right place to finish your card faster.\n\n"
+            "📊 <b>Live Community:</b> 👥 {users} members · 🤝 {helps} verified helps · 🏆 {winners} winners\n\n"
+            "🔥 <b>HOW TO WIN IN 3 SIMPLE STEPS:</b>\n"
+            "1️⃣ Tap <b>🔗 1. Send My Link</b> &amp; paste your TikTok link (tap your remaining time)\n"
+            "2️⃣ Tap <b>🤝 2. Help Someone</b>, open on your phone &amp; tap <b>✅ I Helped</b>\n"
+            "3️⃣ Reach <b>{slots}/{slots}</b> &amp; collect priority points — <i>help others now and the community pushes yours next!</i>"
+        ),
+        "ar": (
+            "⚔️ <b>تيك توك سلاش أند فري • طابور المساعدة الرسمي</b>\n"
+            "👋 أهلاً بعودتك، <b>{name}</b>! أنت في المكان الصحيح لإكمال بطاقتك بسرعة.\n\n"
+            "📊 <b>إحصائيات المجتمع المباشرة:</b> 👥 {users} عضو · 🤝 {helps} مساعدة موثقة · 🏆 {winners} فائز\n\n"
+            "🔥 <b>كيف تفوز في 3 خطوات سهلة:</b>\n"
+            "1️⃣ اضغط <b>🔗 1. أرسل رابطي</b> والصق رابط تيك توك (واختر الوقت المتبقي)\n"
+            "2️⃣ اضغط <b>🤝 2. ساعد شخصاً</b>، افتح الرابط من هاتفك ثم اضغط <b>✅ ساعدت</b>\n"
+            "3️⃣ أكمل <b>{slots}/{slots}</b> واجمع نقاط الأولوية — <i>ساعد عضواً الآن وسيدفع الجميع رابطك تالياً!</i>"
+        ),
+        "fr": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • FILE OFFICIELLE D'ENTRAIDE</b>\n"
+            "👋 Bon retour, <b>{name}</b> ! Vous êtes au bon endroit pour finir votre carte plus vite.\n\n"
+            "📊 <b>En direct :</b> 👥 {users} membres · 🤝 {helps} aides vérifiées · 🏆 {winners} gagnants\n\n"
+            "🔥 <b>COMMENT GAGNER EN 3 ÉTAPES :</b>\n"
+            "1️⃣ Touchez <b>🔗 1. Envoyer mon lien</b> et collez votre lien TikTok\n"
+            "2️⃣ Touchez <b>🤝 2. Aider un membre</b>, ouvrez sur téléphone et validez <b>✅ J'ai aidé</b>\n"
+            "3️⃣ Atteignez <b>{slots}/{slots}</b> et cumulez des points — <i>aidez un membre maintenant, la file pousse le vôtre ensuite !</i>"
+        ),
+        "es": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • FILA OFICIAL DE AYUDA</b>\n"
+            "👋 ¡Bienvenido de nuevo, <b>{name}</b>! Estás en el lugar indicado para completar tu tarjeta rápido.\n\n"
+            "📊 <b>Comunidad en vivo:</b> 👥 {users} miembros · 🤝 {helps} ayudas reales · 🏆 {winners} ganadores\n\n"
+            "🔥 <b>CÓMO GANAR EN 3 PASOS:</b>\n"
+            "1️⃣ Toca <b>🔗 1. Enviar mi enlace</b> y pega tu enlace de TikTok\n"
+            "2️⃣ Toca <b>🤝 2. Ayudar a alguien</b>, ábrelo en tu teléfono y pulsa <b>✅ Ya ayudé</b>\n"
+            "3️⃣ Llega a <b>{slots}/{slots}</b> y suma puntos — <i>¡ayuda hoy y toda la comunidad empuja tu enlace después!</i>"
+        ),
+        "zh": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • 官方互助队列</b>\n"
+            "👋 欢迎回来，<b>{name}</b>！大家一起真实互助，更快完成你的免单卡。\n\n"
+            "📊 <b>实时数据：</b> 👥 {users} 成员 · 🤝 {helps} 次真实助力 · 🏆 {winners} 位赢家\n\n"
+            "🔥 <b>3 步轻松赢取奖励：</b>\n"
+            "1️⃣ 点击 <b>🔗 1. 发送我的链接</b> 并粘贴你的 TikTok 链接\n"
+            "2️⃣ 点击 <b>🤝 2. 帮别人助力</b>，在手机打开后点击 <b>✅ 我已助力</b>\n"
+            "3️⃣ 集满 <b>{slots}/{slots}</b> 并赚取优先积分 — <i>现在帮别人点一下，下一个就轮到大家推你的链接！</i>"
+        ),
+        "pt": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • FILA OFICIAL DA COMUNIDADE</b>\n"
+            "👋 Bem-vindo de volta, <b>{name}</b>! Você está no lugar certo para completar mais rápido.\n\n"
+            "📊 <b>Ao vivo:</b> 👥 {users} membros · 🤝 {helps} ajudas reais · 🏆 {winners} ganhadores\n\n"
+            "🔥 <b>COMO VENCER EM 3 PASSOS:</b>\n"
+            "1️⃣ Toque em <b>🔗 1. Enviar meu link</b> e cole seu link do TikTok\n"
+            "2️⃣ Toque em <b>🤝 2. Ajudar alguém</b>, abra no celular e toque em <b>✅ Já ajudei</b>\n"
+            "3️⃣ Alcance <b>{slots}/{slots}</b> e ganhe pontos — <i>ajude um membro agora e a comunidade empurra o seu link em seguida!</i>"
+        ),
+        "ru": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • ОФИЦИАЛЬНАЯ ОЧЕРЕДЬ</b>\n"
+            "👋 С возвращением, <b>{name}</b>! Здесь реальные участники помогают друг другу быстрее забрать приз.\n\n"
+            "📊 <b>Статистика:</b> 👥 {users} участников · 🤝 {helps} кликов · 🏆 {winners} победителей\n\n"
+            "🔥 <b>КАК ПОБЕДИТЬ ЗА 3 ШАГА:</b>\n"
+            "1️⃣ Нажмите <b>🔗 1. Отправить ссылку</b> и вставьте вашу ссылку TikTok\n"
+            "2️⃣ Нажмите <b>🤝 2. Помочь участнику</b>, откройте на телефоне и нажмите <b>✅ Я помог</b>\n"
+            "3️⃣ Наберите <b>{slots}/{slots}</b> и копите баллы — <i>помогите сейчас, и очередь продвинет вашу ссылку следующей!</i>"
+        ),
+        "tr": (
+            "⚔️ <b>TIKTOK SLASH &amp; FREE • RESMİ YARDIM SIRASI</b>\n"
+            "👋 Tekrar hoş geldin, <b>{name}</b>! Kartını çok daha hızlı tamamlamak için doğru yerdesin.\n\n"
+            "📊 <b>Canlı Topluluk:</b> 👥 {users} üye · 🤝 {helps} gerçek yardım · 🏆 {winners} kazanan\n\n"
+            "🔥 <b>3 ADIMDA NASIL KAZANILIR:</b>\n"
+            "1️⃣ <b>🔗 1. Linkimi Gönder</b>'e dokun ve TikTok linkini yapıştır\n"
+            "2️⃣ <b>🤝 2. Birine Yardım Et</b>'e dokun, telefonda aç ve <b>✅ Yardım Ettim</b>'e bas\n"
+            "3️⃣ <b>{slots}/{slots}</b> hedefine ulaş ve öncelik puanı kazan — <i>şimdi birine destek ol, sırada senin linkin öne çıksın!</i>"
+        ),
+    },
     "nudge_target_expired": {
         "en": "⏰ <b>Your 20h Queue Timer Ended</b> (<code>{code}</code>)\n\nMembers are online ready to slash right now — tap below to paste your fresh TikTok link and jump back in!",
         "ar": "⏰ <b>انتهت مدة الدور (20 ساعة)</b> لرابطك (<code>{code}</code>)\n\nالأعضاء متصلون وجاهزون للمساعدة الآن — اضغط بالأسفل لإرسال رابطك الجديد فوراً!",
