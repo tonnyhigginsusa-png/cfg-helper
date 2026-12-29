@@ -2811,24 +2811,6 @@ async def main() -> None:
     try:
         await dp.start_polling(bot)
     finally:
-        if CONFIG.admin_ids:
-            tmp_snap = str(Path(tempfile.gettempdir()) / f"shutdown_backup_{int(time.time())}.db")
-            try:
-                snap = db.dump_clean_snapshot(tmp_snap)
-                s = db.stats()
-                await bot.send_document(
-                    CONFIG.admin_ids[0],
-                    FSInputFile(snap, filename="bot_backup.db"),
-                    caption=f"💾 Auto-backup on cycle restart — 👥 {s['users']} users · 🤝 {s['helps']} helps",
-                )
-            except Exception:
-                pass
-            finally:
-                try:
-                    if os.path.exists(tmp_snap):
-                        os.remove(tmp_snap)
-                except OSError:
-                    pass
         for t in list(_bg_tasks):
             t.cancel()
         if srv:
