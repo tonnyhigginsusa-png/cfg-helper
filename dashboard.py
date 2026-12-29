@@ -37,7 +37,7 @@ async def _edit(cb: CallbackQuery, text: str, reply_markup=None) -> None:
         await cb.message.edit_text(text[:4050], reply_markup=reply_markup)
     except TelegramBadRequest as exc:
         if "message is not modified" not in str(exc):
-            raise
+            await cb.message.answer(text[:4050], reply_markup=reply_markup)
 
 
 def _name(r) -> str:
@@ -597,7 +597,7 @@ def _render_user(uid: int) -> tuple[str, InlineKeyboardMarkup] | None:
     info = db.user_full(uid)
     if not info:
         return None
-    u, t, strikes = info["user"], info["target"], info["strikes"]
+    u, t, strikes = dict(info["user"]), info["target"], info["strikes"]
     prio = int(u.get("priority") or 0)
     trust = int(u.get("trust_score") if u.get("trust_score") is not None else 50)
     wins_h = int(u.get("wins_helped") or 0)
