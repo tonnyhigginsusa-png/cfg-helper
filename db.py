@@ -850,16 +850,16 @@ def confirm_link_alive(user_id: int, target_id: int) -> bool:
         return cur.rowcount > 0
 
 
-def expire_stale() -> int:
+def expire_stale_rows() -> list[dict]:
     ts = now()
     with conn() as c:
         rows = c.execute(
-            "SELECT id FROM targets WHERE status='open'"
+            "SELECT id, user_id, code FROM targets WHERE status='open'"
             " AND (deadline_at < ? OR (slash_deadline_at > 0 AND slash_deadline_at < ?))",
             (ts, ts),
         ).fetchall()
         if not rows:
-            return 0
+            return []
         ids = [int(r["id"]) for r in rows]
         placeholders = ",".join("?" for _ in ids)
         c.execute(f"UPDATE targets SET status='expired' WHERE id IN ({placeholders})", ids)
@@ -867,7 +867,11 @@ def expire_stale() -> int:
             f"UPDATE assignments SET status='expired', done_at=? WHERE target_id IN ({placeholders}) AND status='pending'",
             [ts, *ids],
         )
-        return len(ids)
+        return [dict(r) for r in rows]
+
+
+def expire_stale() -> int:
+    return len(expire_stale_rows())
 
 
 def stats() -> dict:
@@ -1166,6 +1170,81 @@ def new_link_notify_users(
             uph = ",".join("?" * len(uids))
             c.execute(f"UPDATE users SET last_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
         return out
+
+
+def due_submit_nudges(
+    cooldown_hours: int = 6,
+    min_age_sec: int = 1800,
+    limit: int = 25,
+) -> list[dict]:
+    """Return unbanned non-admin users who have no open/ready link so they can post one."""
+    ts = now()
+    cutoff_nudge = ts - max(60, int(cooldown_hours) * 3600)
+    cutoff_join = ts - max(0, int(min_age_sec))
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang
+            FROM users u
+            WHERE u.banned = 0
+              AND u.is_admin = 0
+              AND u.user_id NOT IN ({ph})
+              AND u.joined_at <= ?
+              AND COALESCE(u.last_nudge_at, 0) <= ?
+              AND NOT EXISTS(
+                  SELECT 1 FROM targets t
+                  WHERE t.user_id = u.user_id AND t.status IN ('open', 'ready')
+              )
+            ORDER BY u.joined_at DESC
+            LIMIT ?
+            """,
+            [*admins, cutoff_join, cutoff_nudge, limit],
+        ).fetchall()
+        out = [dict(r) for r in rows]
+        if out:
+            uids = sorted({int(r["user_id"]) for r in out})
+            uph = ",".join("?" * len(uids))
+            c.execute(f"UPDATE users SET last_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
+        return out
+
+
+def empty_queue_wakeup_targets(exclude_uid: int, min_gap_sec: int = 7200) -> list[dict]:
+    """Return admins & expired-link owners to ping when a helper hits an empty queue."""
+    ts = now()
+    last = int(get_state("last_empty_wakeup_at", "0") or 0)
+    if ts - last < min_gap_sec:
+        return []
+    set_state("last_empty_wakeup_at", str(ts))
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang,
+                   CASE WHEN u.is_admin=1 OR u.user_id IN ({ph}) THEN 1 ELSE 0 END AS is_adm
+            FROM users u
+            WHERE u.banned = 0
+              AND u.user_id != ?
+              AND (
+                  u.is_admin = 1
+                  OR u.user_id IN ({ph})
+                  OR EXISTS(
+                      SELECT 1 FROM targets t
+                      WHERE t.user_id = u.user_id AND t.status = 'expired'
+                  )
+              )
+              AND NOT EXISTS(
+                  SELECT 1 FROM targets t2
+                  WHERE t2.user_id = u.user_id AND t2.status = 'open'
+              )
+            ORDER BY is_adm DESC, u.last_help_at DESC
+            LIMIT 12
+            """,
+            [*admins, exclude_uid, *admins],
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 # ── re-export the trust layer so `import db` exposes everything ──
