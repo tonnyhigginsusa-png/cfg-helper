@@ -112,6 +112,7 @@ def tick(force_winner: bool = False) -> dict:
 
     out["expired_rows"] = db.expire_stale_rows()
     out["expired"] = len(out["expired_rows"])
+    db.release_stale_pending(max_age_sec=3600)
     out["alive_checks"] = db.targets_needing_alive_check(age_hours=4)
     # warn owners whose target is close to the deadline (once per hour)
     seen = db.get_state("last_expiry_warn_hour", "0") or "0"
