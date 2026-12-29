@@ -98,9 +98,9 @@ def auto_confirm() -> list:
 def tick(force_winner: bool = False) -> dict:
     """One scheduler pass. Returns what changed so the bot can broadcast."""
     out = {
-        "expired": 0, "winner": None, "ready": [], "requeued": 0,
+        "expired": 0, "expired_rows": [], "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
-        "ai_notices": [], "alive_checks": [], "help_nudges": [],
+        "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [],
     }
     today = db.today_str()
     if db.get_state("last_daily_reset_day", "") != today:
@@ -110,7 +110,8 @@ def tick(force_winner: bool = False) -> dict:
     ai_res = ai_brain.run_cycle(force=False)
     out["ai_notices"] = ai_res.get("notices") or []
 
-    out["expired"] = db.expire_stale()
+    out["expired_rows"] = db.expire_stale_rows()
+    out["expired"] = len(out["expired_rows"])
     out["alive_checks"] = db.targets_needing_alive_check(age_hours=4)
     # warn owners whose target is close to the deadline (once per hour)
     seen = db.get_state("last_expiry_warn_hour", "0") or "0"
@@ -121,6 +122,7 @@ def tick(force_winner: bool = False) -> dict:
     out["requeued"] = db.requeue_ready_without_help()
     out["assigned"] = auto_fill()
     out["help_nudges"] = db.due_help_nudges(cooldown_hours=4, pending_age_sec=1800, limit=25)
+    out["submit_nudges"] = db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800, limit=25)
     # auto-confirm is OFF by default: a slot must be a real "I did it" tap.
     out["auto_done"] = auto_confirm() if db.get_state("auto_confirm", "0") == "1" else []
     out["ready"] = [dict(r) for r in db.queue_ready()]
@@ -152,8 +154,12 @@ async def loop(on_event) -> None:
                 await on_event("expiring", res["expiring"])
             if res.get("alive_checks"):
                 await on_event("alive_check", res["alive_checks"])
+            if res.get("expired_rows"):
+                await on_event("expired_rows", res["expired_rows"])
             if res.get("help_nudges"):
                 await on_event("help_nudge", res["help_nudges"])
+            if res.get("submit_nudges"):
+                await on_event("submit_nudge", res["submit_nudges"])
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
