@@ -496,7 +496,7 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             f"   AND COALESCE(u3.banned,0)=0 AND COALESCE(t3.cooldown_until,0) <= ?"
             f"   AND t3.deadline_at > ? AND (t3.slash_deadline_at=0 OR t3.slash_deadline_at > ?)"
             f"   AND {adm_pend_expr} < 2 AND {adm_rec3h_expr} < 3"
-            f"   AND {adm_load_expr} < t3.slots_needed AND t3.user_id != ?{blk_sql}) THEN t.slots_needed - 1"
+            f"   AND t3.slots_filled < t3.slots_needed AND t3.user_id != ?{blk_sql}) THEN t.slots_needed - 1"
             " ELSE t.slots_needed END)"
         )
         base = (
@@ -506,7 +506,7 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
             f" WHERE t.status='open' AND COALESCE(u.banned,0)=0 AND COALESCE(t.cooldown_until,0) <= ?"
             " AND t.deadline_at > ? AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
-            f" AND {load_expr} < {cap_expr}"
+            f" AND t.slots_filled < {cap_expr}"
             " AND t.user_id != ? AND t.code != ?"
         )
         eff_dl = (
@@ -872,6 +872,19 @@ def expire_stale_rows() -> list[dict]:
 
 def expire_stale() -> int:
     return len(expire_stale_rows())
+
+
+def release_stale_pending(max_age_sec: int = 3600) -> int:
+    """Release unclicked pending assignments older than max_age_sec without issuing strikes."""
+    ts = now()
+    cutoff = ts - max(300, int(max_age_sec))
+    with conn() as c:
+        cur = c.execute(
+            "UPDATE assignments SET status='expired', done_at=? "
+            "WHERE status='pending' AND COALESCE(clicked_at, 0)=0 AND assigned_at < ?",
+            (ts, cutoff),
+        )
+        return cur.rowcount
 
 
 def stats() -> dict:
