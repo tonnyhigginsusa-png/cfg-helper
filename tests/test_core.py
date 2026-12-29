@@ -758,6 +758,28 @@ class BotCoreTests(unittest.TestCase):
         self.assertIsNotNone(rendered)
         self.assertIn("USER 201", rendered[0])
 
+    def test_link_engine_falls_back_when_share_api_blocks_cloud_ip(self) -> None:
+        async def run():
+            lr = link_engine.LinkResolver()
+            r1 = MagicMock()
+            r1.status_code = 200
+            r1.url = "https://www.tiktok.com/ug/incentive/share/tts_referral_v2?region=US&sec_user_id=MS4wTEST"
+            r1.text = ""
+            r2 = MagicMock()
+            r2.status_code = 200
+            r2.json.return_value = {"err_no": 10006, "err_key": "no quota"}
+            cli = AsyncMock()
+            cli.get = AsyncMock(side_effect=[r1, r2])
+            ctx = AsyncMock()
+            ctx.__aenter__.return_value = cli
+            ctx.__aexit__.return_value = None
+            with patch("link_engine.httpx.AsyncClient", return_value=ctx):
+                res = await lr.extract_from_link("https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/")
+            self.assertTrue(res.ok)
+            self.assertEqual(res.sharer_id, "MS4wTEST")
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()
