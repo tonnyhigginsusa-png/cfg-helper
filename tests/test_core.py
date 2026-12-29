@@ -781,6 +781,21 @@ class BotCoreTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_replaced_link_clears_old_code_cooldown_and_dead_pending(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        t1 = db.set_target(100, "OLD_CODE_1")
+        a1 = db.assign_helper(201, t1["id"], t1["code"])
+        db.complete_assignment(a1["id"], source="click")
+        # Same link is blocked within 24h
+        self.assertIsNone(db.next_open_target(exclude_user=201, helper_id=201))
+        # Owner submits a brand-new link -> reuses same target_id with NEW_CODE_2 -> MUST be immediately visible!
+        t2 = db.set_target(100, "NEW_CODE_2")
+        self.assertEqual(t2["id"], t1["id"])
+        nxt = db.next_open_target(exclude_user=201, helper_id=201)
+        self.assertIsNotNone(nxt)
+        self.assertEqual(nxt["code"], "NEW_CODE_2")
+
 
 if __name__ == "__main__":
     unittest.main()
