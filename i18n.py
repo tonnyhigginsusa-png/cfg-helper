@@ -1127,6 +1127,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "🔥 <b>Новая ссылка TikTok только что добавлена в очередь!</b>\n\nСвежая ссылка уже ждёт перехода. Нажмите ниже, чтобы помочь и получить +5 бонусных баллов!",
         "tr": "🔥 <b>Sıraya Az Önce Yeni Bir TikTok Linki Girdi!</b>\n\nYeni bir link şu an yardım bekliyor. Aşağıya dokunup yardım et ve +5 bonus puan kazan!",
     },
+    "nudge_submit_link": {
+        "en": "🔗 <b>Drop Your TikTok Link to Get Slashes!</b>\n\nYou don't have an active link in the queue yet. Paste your TikTok Slash link now so members can help yours while you help theirs!",
+        "ar": "🔗 <b>أضف رابط تيك توك الخاص بك لتحصل على المساعدات!</b>\n\nليس لديك رابط نشط في الدور بعد. الصق رابطك الآن ليبدأ الأعضاء بمساعدتك فوراً!",
+        "fr": "🔗 <b>Ajoutez votre lien TikTok pour recevoir des clics !</b>\n\nVous n'avez pas encore de lien actif. Collez votre lien maintenant pour entrer dans la file !",
+        "es": "🔗 <b>¡Agrega tu enlace de TikTok para recibir ayuda!</b>\n\nAún no tienes un enlace activo. ¡Pega tu enlace ahora para entrar a la fila!",
+        "zh": "🔗 <b>提交你的 TikTok 链接即可获得助力！</b>\n\n你目前还没有排队中的链接。现在粘贴链接，大家即可互相助力！",
+        "pt": "🔗 <b>Envie seu link do TikTok para receber ajuda!</b>\n\nVocê ainda não tem um link ativo. Cole seu link agora para entrar na fila!",
+        "ru": "🔗 <b>Добавьте ссылку TikTok, чтобы получать клики!</b>\n\nУ вас ещё нет активной ссылки в очереди. Вставьте ссылку сейчас, чтобы участники помогли вам!",
+        "tr": "🔗 <b>Yardım Almak İçin TikTok Linkini Gönder!</b>\n\nSırada henüz aktif bir linkin yok. Linkini şimdi yapıştır, üyeler sana da destek olsun!",
+    },
+    "nudge_target_expired": {
+        "en": "⏰ <b>Your 20h Queue Timer Ended</b> (<code>{code}</code>)\n\nMembers are online ready to slash right now — tap below to paste your fresh TikTok link and jump back in!",
+        "ar": "⏰ <b>انتهت مدة الدور (20 ساعة)</b> لرابطك (<code>{code}</code>)\n\nالأعضاء متصلون وجاهزون للمساعدة الآن — اضغط بالأسفل لإرسال رابطك الجديد فوراً!",
+        "fr": "⏰ <b>Votre délai de 20h est terminé</b> (<code>{code}</code>)\n\nDes membres sont prêts à aider maintenant — touchez ci-dessous pour mettre votre nouveau lien !",
+        "es": "⏰ <b>Tu turno de 20h terminó</b> (<code>{code}</code>)\n\nHay miembros listos para ayudar ahora — ¡toca abajo para pegar tu nuevo enlace!",
+        "zh": "⏰ <b>你的 20 小时排队已结束</b> (<code>{code}</code>)\n\n现在有成员在线可以助力 — 点击下方更换新 TikTok 链接继续排队！",
+        "pt": "⏰ <b>Seu prazo de 20h terminou</b> (<code>{code}</code>)\n\nHá membros prontos para ajudar agora — toque abaixo para enviar seu novo link!",
+        "ru": "⏰ <b>Ваши 20 часов в очереди истекли</b> (<code>{code}</code>)\n\nУчастники готовы помочь прямо сейчас — нажмите ниже, чтобы вставить новую ссылку!",
+        "tr": "⏰ <b>20 Saatlik Sıra Süren Doldu</b> (<code>{code}</code>)\n\nÜyeler şu an yardım etmeye hazır — yeni TikTok linkini koymak için aşağıya dokun!",
+    },
 }
 
 
