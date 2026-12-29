@@ -444,12 +444,16 @@ def get_target_by_user(user_id: int) -> sqlite3.Row | None:
 
 
 def pending_assignment(helper_id: int) -> sqlite3.Row | None:
+    ts = now()
     with conn() as c:
         return c.execute(
             "SELECT a.*, t.code AS t_code, t.user_id AS target_user FROM assignments a"
             " JOIN targets t ON t.id=a.target_id"
-            " WHERE a.helper_id=? AND a.status='pending' ORDER BY a.id LIMIT 1",
-            (helper_id,),
+            " WHERE a.helper_id=? AND a.status='pending' AND a.code=t.code"
+            " AND t.status='open' AND t.slots_filled < t.slots_needed"
+            " AND t.deadline_at > ? AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
+            " ORDER BY a.id LIMIT 1",
+            (helper_id, ts, ts),
         ).fetchone()
 
 
@@ -467,17 +471,18 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
         blocked_ids: list[int] = []
         if helper_id is not None:
             rows = c.execute(
-                "SELECT DISTINCT target_id FROM help_log WHERE helper_id=? AND created_at >= ?",
+                "SELECT DISTINCT h.target_id FROM help_log h JOIN targets t0 ON t0.id=h.target_id"
+                " WHERE h.helper_id=? AND h.created_at >= ? AND h.code=t0.code",
                 (helper_id, ts - 86400),
             ).fetchall()
             frows = c.execute(
-                "SELECT DISTINCT target_id FROM assignments"
-                " WHERE helper_id=? AND status IN ('failed', 'skipped') AND done_at >= ?",
+                "SELECT DISTINCT a.target_id FROM assignments a JOIN targets t0 ON t0.id=a.target_id"
+                " WHERE a.helper_id=? AND a.status IN ('failed', 'skipped') AND a.done_at >= ? AND a.code=t0.code",
                 (helper_id, ts - 6 * 3600),
             ).fetchall()
             drows = c.execute(
-                "SELECT DISTINCT target_id FROM assignments"
-                " WHERE helper_id=? AND result='disputed' AND done_at >= ?",
+                "SELECT DISTINCT a.target_id FROM assignments a JOIN targets t0 ON t0.id=a.target_id"
+                " WHERE a.helper_id=? AND a.result='disputed' AND a.done_at >= ? AND a.code=t0.code",
                 (helper_id, ts - 86400),
             ).fetchall()
             blocked_ids = sorted({int(r["target_id"]) for r in (*rows, *frows, *drows)})
@@ -875,14 +880,21 @@ def expire_stale() -> int:
 
 
 def release_stale_pending(max_age_sec: int = 3600) -> int:
-    """Release unclicked pending assignments older than max_age_sec without issuing strikes."""
+    """Release unclicked or closed-target pending assignments without issuing strikes."""
     ts = now()
     cutoff = ts - max(300, int(max_age_sec))
     with conn() as c:
         cur = c.execute(
             "UPDATE assignments SET status='expired', done_at=? "
-            "WHERE status='pending' AND COALESCE(clicked_at, 0)=0 AND assigned_at < ?",
-            (ts, cutoff),
+            "WHERE status='pending' AND ("
+            "  (COALESCE(clicked_at, 0)=0 AND assigned_at < ?)"
+            "  OR NOT EXISTS("
+            "    SELECT 1 FROM targets t WHERE t.id=assignments.target_id"
+            "      AND t.status='open' AND t.code=assignments.code"
+            "      AND t.slots_filled < t.slots_needed AND t.deadline_at > ?"
+            "  )"
+            ")",
+            (ts, cutoff, ts),
         )
         return cur.rowcount
 
