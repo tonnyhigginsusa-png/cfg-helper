@@ -54,17 +54,6 @@ jobs:
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             bot-state-
-      - name: Restore latest bot-db artifact fallback if cache missed
-        if: steps.cache-restore.outputs.cache-hit != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f bot.db ]; then
-            RID=$(gh run list -R "${{ github.repository }}" -w bot.yml -L 20 --json databaseId,status -q '[.[] | select(.status=="completed")][0].databaseId' || true)
-            if [ -n "$RID" ]; then
-              gh run download "$RID" -R "${{ github.repository }}" -n bot-db || true
-            fi
-          fi
       - name: Run bot (cloud 24/7 schedule; stop local PC service before starting)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -118,15 +107,6 @@ jobs:
             bot.db
             assets/proofs
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Upload DB & proofs artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: bot-db
-          path: |
-            bot.db
-            assets/proofs
-          retention-days: 90
       - name: Chain next 24/7 shift immediately
         if: always() && github.event_name != 'push'
         env:
