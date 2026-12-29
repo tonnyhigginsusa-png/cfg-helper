@@ -5,7 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 * * * *"
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   check:
@@ -65,7 +69,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
-          DEADLINE_HOURS: ${{ vars.DEADLINE_HOURS || '20' }}
+          DEADLINE_HOURS: ${{ vars.DEADLINE_HOURS || '24' }}
           SLOTS_PER_SPLIT: ${{ vars.SLOTS_PER_SPLIT || '8' }}
           DAILY_SLASH_LIMIT: ${{ vars.DAILY_SLASH_LIMIT || '2' }}
           X_HOST: ${{ secrets.X_HOST }}
@@ -123,3 +127,11 @@ jobs:
             bot.db
             assets/proofs
           retention-days: 90
+      - name: Chain next 24/7 shift immediately
+        if: always() && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ secrets.TELEGRAM_BOT_TOKEN }}" ]; then
+            gh workflow run bot.yml -R "${{ github.repository }}" --ref main || true
+          fi
