@@ -1142,8 +1142,8 @@ def due_help_nudges(
 
 def new_link_notify_users(
     exclude_uids: set[int] | list[int] | None = None,
-    min_gap_sec: int = 1800,
-    limit: int = 30,
+    min_gap_sec: int = 120,
+    limit: int = 100,
 ) -> list[dict]:
     """Return unbanned non-admin users to alert when a new link enters the queue."""
     ts = now()
