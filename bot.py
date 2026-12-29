@@ -637,7 +637,7 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         for a_uid, a_row in newly_assigned:
             await send_assignment(a_uid, a_row, msg.bot)
         excl = {msg.from_user.id} | {int(a_uid) for a_uid, _ in newly_assigned}
-        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=1800, limit=30):
+        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=120, limit=100):
             await _send_help_nudge(
                 msg.bot,
                 int(u_row["user_id"]),
@@ -1275,7 +1275,7 @@ async def on_proof_photo(msg: Message, state: FSMContext) -> None:
         for a_uid, a_row in newly_assigned:
             await send_assignment(a_uid, a_row, msg.bot)
         excl = {msg.from_user.id} | {int(a_uid) for a_uid, _ in newly_assigned}
-        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=1800, limit=30):
+        for u_row in db.new_link_notify_users(exclude_uids=excl, min_gap_sec=120, limit=100):
             await _send_help_nudge(
                 msg.bot,
                 int(u_row["user_id"]),
@@ -2494,7 +2494,10 @@ async def _send_help_nudge(
         rows.append([InlineKeyboardButton(text="🚀 Step 1: Open Link & Start Timer", callback_data=f"open_task:{int(aid)}")])
     else:
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")])
-    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")])
+    rows.append([
+        InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
+        InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
+    ])
     kb = InlineKeyboardMarkup(inline_keyboard=rows)
     txt = i18n.t(lang, key, code=html.escape(code)) if code else i18n.t(lang, key)
     try:
