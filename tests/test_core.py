@@ -688,6 +688,7 @@ class BotCoreTests(unittest.TestCase):
             self.assertNotEqual(i18n.t(lang, "nudge_new_link"), "nudge_new_link")
             self.assertNotEqual(i18n.t(lang, "nudge_submit_link"), "nudge_submit_link")
             self.assertNotEqual(i18n.t(lang, "nudge_target_expired", code="XYZ"), "nudge_target_expired")
+            self.assertNotEqual(i18n.t(lang, "welcome_back", name="Sam", users=5, helps=10, winners=1, slots=8), "welcome_back")
 
     def test_empty_queue_wakeup_and_submit_nudges(self) -> None:
         import time as _t
