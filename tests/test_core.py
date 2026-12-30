@@ -872,6 +872,9 @@ class BotCoreTests(unittest.TestCase):
         sn = db.due_share_nudges(cooldown_hours=24)
         self.assertEqual([x["user_id"] for x in sn], [202])
         self.assertEqual(db.due_share_nudges(cooldown_hours=24), [])
+        # Startup viral wave reaches even non-helped members via include_all=True
+        wave = db.due_share_nudges(cooldown_hours=0, include_all=True)
+        self.assertIn(201, [x["user_id"] for x in wave])
         rs = db.referral_stats()
         self.assertEqual((rs["joined"], rs["active"]), (1, 1))
 
