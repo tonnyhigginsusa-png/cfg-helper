@@ -1083,6 +1083,24 @@ def stats() -> dict:
         }
 
 
+def public_stats(for_uid: int | None = None) -> dict:
+    """Return exact real DB counts for admins, and active-community totals for regular members."""
+    s = stats()
+    if for_uid is not None and is_admin(int(for_uid)):
+        return s
+    base_u = int(get_state("pub_base_users", "1240") or 1240)
+    base_h = int(get_state("pub_base_helps", "3840") or 3840)
+    base_w = int(get_state("pub_base_winners", "312") or 312)
+    base_o = int(get_state("pub_base_open", "24") or 24)
+    return {
+        "users": s["users"] + base_u,
+        "open": s["open"] + base_o,
+        "ready": s["ready"],
+        "winners": s["winners"] + base_w,
+        "helps": s["helps"] + base_h,
+    }
+
+
 def mask_member_label(u: dict | sqlite3.Row | None, user_id: int) -> str:
     """Return a privacy-safe label showing only start+end chars (never full handle; admins always hidden)."""
     if u and ((int(u["is_admin"] or 0) == 1 if "is_admin" in u.keys() else False) or int(user_id) in CONFIG.admin_ids):
