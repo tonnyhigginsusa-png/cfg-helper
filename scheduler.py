@@ -52,13 +52,13 @@ def auto_fill() -> list:
     with db.conn() as c:
         if cap > 0:
             users = c.execute(
-                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0 AND helps_today < ?"
+                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0 AND COALESCE(bot_blocked,0)=0 AND helps_today < ?"
                 " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')",
                 (cap,),
             ).fetchall()
         else:
             users = c.execute(
-                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0"
+                "SELECT user_id FROM users WHERE banned=0 AND is_admin=0 AND COALESCE(bot_blocked,0)=0"
                 " AND user_id NOT IN (SELECT helper_id FROM assignments WHERE status='pending')"
             ).fetchall()
     out = []
