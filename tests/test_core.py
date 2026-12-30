@@ -949,10 +949,12 @@ class BotCoreTests(unittest.TestCase):
     def test_multi_game_promo_ads_links_and_ai_rotation(self) -> None:
         import ad_cards
 
-        # 1. Visual promo cards render for all 4 TikTok mini-games & captions stay <= 1024 chars in all 8 languages
+        # 1. Visual promo cards & AI hero images resolve cleanly and captions stay <= 1024 chars in all 8 languages
         for g in ad_cards.GAME_KINDS:
-            p = ad_cards.generate_promo_card(g)
-            self.assertTrue(p.exists() and p.stat().st_size > 1000, f"Promo card missing for {g}")
+            p = ad_cards.promo_hero_image(g)
+            self.assertTrue(p.exists() and p.stat().st_size > 1000, f"Promo hero missing for {g}")
+            p_pil = ad_cards.generate_promo_card(g)
+            self.assertTrue(p_pil.exists() and p_pil.stat().st_size > 1000, f"Promo card missing for {g}")
             for lang in i18n.LANGS:
                 cap = i18n.t(lang, f"ad_cap_{g}", users="1,251")
                 self.assertLessEqual(len(cap), 1024, f"ad_cap_{g} too long for {lang}")
