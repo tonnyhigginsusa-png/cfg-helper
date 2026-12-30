@@ -105,6 +105,7 @@ class Form(StatesGroup):
     waiting_unban = State()
     waiting_prio_user = State()
     waiting_broadcast = State()
+    waiting_channel = State()
 
 
 def _lang(uid: int) -> str:
@@ -170,9 +171,12 @@ def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMa
         [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
-            InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_news_feed"), callback_data="games_news"),
         ],
-        [InlineKeyboardButton(text=i18n.t(lang, "btn_share_bot"), callback_data="share_bot")],
+        [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_share_bot"), callback_data="share_bot"),
+        ],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"),
             InlineKeyboardButton(text=i18n.t(lang, "btn_lang"), callback_data="pick_lang"),
@@ -619,7 +623,14 @@ async def on_code(msg: Message, state: FSMContext) -> None:
         await msg.answer(i18n.t(lang, "dup_link"), reply_markup=kb_cancel(lang))
         return
 
-    tgt = db.set_target(msg.from_user.id, code, label_code=label_code, link=link_url, sharer_id=sharer_id)
+    tgt = db.set_target(
+        msg.from_user.id,
+        code,
+        label_code=label_code,
+        link=link_url,
+        sharer_id=sharer_id,
+        game_kind=res.game_kind,
+    )
     await state.clear()
     left = int(tgt["deadline_at"]) - int(time.time())
     who = f" · <b>{html.escape(label_code)}</b>" if label_code else ""
@@ -746,6 +757,20 @@ async def cb_howto(cb: CallbackQuery, state: FSMContext) -> None:
         i18n.t(lang, "howto", slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours),
         reply_markup=hk,
     )
+    await _answer(cb)
+
+
+@dp.callback_query(F.data == "games_news")
+@dp.callback_query(F.data.startswith("news_page:"))
+async def cb_games_news(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    idx = _cb_int(cb.data, 1) if cb.data.startswith("news_page:") else 0
+    idx = (idx or 0) % len(ad_cards.NEWS_KINDS)
+    kind = ad_cards.NEWS_KINDS[idx]
+    edit_m = cb.message if (cb.message and cb.message.photo) else None
+    await _send_news_card(cb.bot, uid, lang, kind, idx=idx, browse=True, edit_msg=edit_m)
     await _answer(cb)
 
 
@@ -919,7 +944,8 @@ async def on_value(msg: Message, state: FSMContext) -> None:
     await state.clear()
     if ok:
         txt, kb = _status_text(msg.from_user.id, lang)
-        await msg.answer(f"💰 Saved: <b>${html.escape(clean)}</b>\n\n{txt}", reply_markup=kb)
+        tip = i18n.t(lang, "high_value_tip") if float(clean) > 100.0 else ""
+        await msg.answer(f"💰 Saved: <b>${html.escape(clean)}</b>{tip}\n\n{txt}", reply_markup=kb)
     else:
         await msg.answer(i18n.t(lang, "no_target_yet"), reply_markup=kb_after_start(lang, uid=msg.from_user.id))
 
@@ -1176,12 +1202,16 @@ async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
     link_url = ""
     need_type = "any"
     with db.conn() as c:
-        row = c.execute("SELECT link, need_type FROM targets WHERE id=?", (a["target_id"],)).fetchone()
+        row = c.execute("SELECT link, need_type, game_kind FROM targets WHERE id=?", (a["target_id"],)).fetchone()
         if row:
             link_url = (row["link"] or "").strip()
             need_type = (row["need_type"] or "any")
+            game_kind = (row["game_kind"] if "game_kind" in row.keys() else "slash") or "slash"
+        else:
+            game_kind = "slash"
     url = link_url or link_engine.share_url(code)
-    badge = i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")
+    g_tag = i18n.t(lang, f"game_tag_{game_kind}")
+    badge = (i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")) + g_tag
     trk_url = click_tracker.tracker_url(a["id"])
     already_clicked = int(a.get("clicked_at") or 0) > 0
     if trk_url:
@@ -1217,10 +1247,15 @@ async def cb_open_task(cb: CallbackQuery) -> None:
         return
     url = info["link"] or link_engine.share_url(info["code"])
     need_type = "any"
+    game_kind = "slash"
     tgt = db.target_by_id(a["target_id"])
-    if tgt and "need_type" in tgt.keys():
-        need_type = tgt["need_type"] or "any"
-    badge = i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")
+    if tgt:
+        if "need_type" in tgt.keys():
+            need_type = tgt["need_type"] or "any"
+        if "game_kind" in tgt.keys():
+            game_kind = tgt["game_kind"] or "slash"
+    g_tag = i18n.t(lang, f"game_tag_{game_kind}")
+    badge = (i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")) + g_tag
     txt = i18n.t(lang, "task_dm", url=html.escape(url)) + badge
     await _edit(cb, txt, reply_markup=kb_assignment(aid, lang, open_url=url, step_open=False))
     await _answer(cb, i18n.t(lang, "btn_open_in_tt"))
@@ -1936,7 +1971,8 @@ async def cmd_value(msg: Message) -> None:
     clean = m.group(1).replace(",", ".")
     ok = db.set_target_value(msg.from_user.id, clean)
     if ok:
-        await msg.answer(f"💰 Total value saved: <b>${html.escape(clean)}</b>")
+        tip = i18n.t(lang, "high_value_tip") if float(clean) > 100.0 else ""
+        await msg.answer(f"💰 Total value saved: <b>${html.escape(clean)}</b>{tip}")
     else:
         await msg.answer(i18n.t(lang, "no_target_yet"))
 
@@ -2219,6 +2255,69 @@ async def cb_adm_send_promo_now(cb: CallbackQuery) -> None:
     await _answer(cb, f"Sent {sent} promo AD(s) + preview in DM ✅", show_alert=True)
 
 
+@dp.callback_query(F.data == "adm:toggle_news_auto")
+async def cb_adm_toggle_news_auto(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    cur = ai_brain.is_news_auto()
+    db.set_state("ai_news_auto", "0" if cur else "1")
+    db.log_event("ai_news_auto", cb.from_user.id, "off" if cur else "on")
+    txt, kb = dashboard._ai_view()
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, f"News Bulletins {'OFF' if cur else 'ON'}")
+
+
+@dp.callback_query(F.data == "adm:send_news_now")
+async def cb_adm_send_news_now(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    due = db.due_news_updates(cooldown_hours=0, min_age_sec=0, limit=50)
+    sent = 0
+    for row in due:
+        if await _send_news_card(cb.bot, int(row["user_id"]), row.get("lang") or "en", row.get("kind") or "news_pro"):
+            sent += 1
+        await asyncio.sleep(0.05)
+    await _send_news_card(cb.bot, cb.from_user.id, _lang(cb.from_user.id), "news_pro", idx=0, browse=True)
+    await _answer(cb, f"Sent {sent} illustrated news bulletin(s) + preview ✅", show_alert=True)
+
+
+@dp.callback_query(F.data == "adm:set_channel_prompt")
+async def cb_adm_set_channel_prompt(cb: CallbackQuery, state: FSMContext) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    await state.set_state(Form.waiting_channel)
+    cur = db.get_state("public_channel", "") or "not set"
+    await _edit(
+        cb,
+        f"📢 <b>Companion Public Channel</b>\n• Current: <code>{html.escape(cur)}</code>\n\n"
+        "Make the bot an Admin of your public Telegram channel, then send its <b>@channel_username</b> (or numeric ID <code>-100...</code>), "
+        "or send <code>off</code> to clear.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="« Back", callback_data="adm:ai")]]),
+    )
+    await _answer(cb)
+
+
+@dp.message(Form.waiting_channel)
+async def on_channel_input(msg: Message, state: FSMContext) -> None:
+    if not db.is_admin(msg.from_user.id):
+        await state.clear()
+        return
+    raw = (msg.text or "").strip()
+    await state.clear()
+    if raw.lower() in ("off", "clear", "none"):
+        db.set_state("public_channel", "")
+        await msg.answer("✅ Public channel cleared.", reply_markup=dashboard.kb_home())
+        return
+    if not (raw.startswith("@") or raw.lstrip("-").isdigit()):
+        await msg.answer("⚠️ Send a valid <code>@channelname</code> or <code>-100...</code> chat ID.", reply_markup=dashboard.kb_home())
+        return
+    db.set_state("public_channel", raw)
+    await msg.answer(f"✅ Public channel set to <code>{html.escape(raw)}</code> — verified winners &amp; news will mirror there!", reply_markup=dashboard.kb_home())
+
+
 @dp.callback_query(F.data == "adm:backup_db")
 async def cb_adm_backup_db(cb: CallbackQuery) -> None:
     if not db.is_admin(cb.from_user.id):
@@ -2343,6 +2442,18 @@ async def _announce_winners(bot: Bot, winners: list[dict]) -> None:
         except Exception:
             try:
                 await bot.send_message(w["user_id"], win_cap, reply_markup=win_kb)
+            except Exception:
+                pass
+        pub_ch = (db.get_state("public_channel", "") or "").strip()
+        if pub_ch:
+            try:
+                ch_cap = (
+                    f"🏆 <b>VERIFIED DRAW WINNER</b>\n"
+                    f"• Winner: <b>{html.escape(handle)}</b>\n"
+                    f"• Slots: <b>{w['slots_filled']}/{w['slots_needed']}</b> verified taps\n"
+                    "Join the 24/7 queue via @tiktoksUSAbot"
+                )
+                await bot.send_photo(pub_ch, FSInputFile(card_path), caption=ch_cap)
             except Exception:
                 pass
         for hid in w.get("_supporters") or []:
@@ -2705,6 +2816,62 @@ async def _send_promo_ad(bot: Bot, uid: int, lang: str, kind: str) -> bool:
             return False
 
 
+async def _send_news_card(
+    bot: Bot,
+    uid: int,
+    lang: str,
+    kind: str,
+    idx: int = 0,
+    browse: bool = False,
+    edit_msg: Message | None = None,
+) -> bool:
+    """Send a localized illustrated community news/tips bulletin with cached Telegram file_id."""
+    clean_kind = kind if kind in ad_cards.NEWS_KINDS else "news_pro"
+    s = db.public_stats(uid)
+    cap = i18n.t(lang, f"news_cap_{clean_kind}", users=f"{s['users']:,}", helps=f"{s['helps']:,}", winners=f"{s['winners']:,}")
+    rows = []
+    if browse:
+        nxt = (idx + 1) % len(ad_cards.NEWS_KINDS)
+        prv = (idx - 1) % len(ad_cards.NEWS_KINDS)
+        rows.append([
+            InlineKeyboardButton(text="◀️", callback_data=f"news_page:{prv}"),
+            InlineKeyboardButton(text=f"📰 {idx + 1} / {len(ad_cards.NEWS_KINDS)}", callback_data="noop"),
+            InlineKeyboardButton(text="▶️", callback_data=f"news_page:{nxt}"),
+        ])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_paste_game_link"), callback_data="enter_code")])
+    rows.append([
+        InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+        InlineKeyboardButton(text=i18n.t(lang, "btn_games_hub"), callback_data="games_hub"),
+    ])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows)
+
+    fid_key = f"news_fid_{clean_kind}"
+    cached_fid = db.get_state(fid_key, "")
+    media: str | FSInputFile = cached_fid or FSInputFile(ad_cards.generate_news_card(clean_kind))
+    if edit_msg is not None:
+        try:
+            await edit_msg.edit_media(InputMediaPhoto(media=media, caption=cap), reply_markup=kb)
+            return True
+        except Exception:
+            if cached_fid:
+                db.set_state(fid_key, "")
+                media = FSInputFile(ad_cards.generate_news_card(clean_kind))
+    try:
+        res = await bot.send_photo(uid, media, caption=cap, reply_markup=kb)
+        if res.photo:
+            db.set_state(fid_key, res.photo[-1].file_id)
+        return True
+    except Exception:
+        if cached_fid:
+            db.set_state(fid_key, "")
+        try:
+            await bot.send_message(uid, cap, reply_markup=kb)
+            return True
+        except Exception:
+            return False
+
+
 async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
         if kind == "daily_reset":
@@ -2826,6 +2993,44 @@ async def scheduler_events(bot: Bot) -> None:
                     p_row.get("kind") or "spinner",
                 )
                 await asyncio.sleep(0.05)
+            return
+        if kind == "news_update":
+            for n_row in payload:
+                await _send_news_card(
+                    bot,
+                    int(n_row["user_id"]),
+                    n_row.get("lang") or "en",
+                    n_row.get("kind") or "news_pro",
+                )
+                await asyncio.sleep(0.05)
+            return
+        if kind == "auto_backup":
+            tmp = str(Path(tempfile.gettempdir()) / f"auto_backup_{int(time.time())}.db")
+            try:
+                snap = db.dump_clean_snapshot(tmp)
+                s = db.stats()
+                cap = (
+                    f"💾 <b>Daily Automatic DB Backup ({html.escape(str(payload))})</b>\n"
+                    f"👥 {s['users']} users · 🎯 {s['open']} open · 🤝 {s['helps']} helps\n"
+                    "<i>Zero data loss guarantee — keep or upload back anytime to merge safely.</i>"
+                )
+                for adm_id in CONFIG.admin_ids:
+                    try:
+                        await bot.send_document(
+                            adm_id,
+                            FSInputFile(snap, filename=f"bot_backup_{payload}.db"),
+                            caption=cap,
+                        )
+                    except Exception:
+                        pass
+            except Exception:
+                log.exception("auto_backup snapshot failed")
+            finally:
+                try:
+                    if os.path.exists(tmp):
+                        os.remove(tmp)
+                except OSError:
+                    pass
             return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
