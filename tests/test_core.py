@@ -1015,7 +1015,7 @@ class BotCoreTests(unittest.TestCase):
         sn_rows = db.due_submit_nudges(cooldown_hours=0, min_age_sec=0, limit=10)
         self.assertTrue(any(r["user_id"] == 201 and r["expired_code"] == "PRO123" for r in sn_rows))
         for lang in i18n.LANGS:
-            for key in ("btn_share_priority", "nudge_replace_expired", "nudge_motivate_active", "win_owner_dm", "win_supporter_dm"):
+            for key in ("btn_share_priority", "nudge_replace_expired", "nudge_motivate_active", "win_owner_dm", "win_supporter_dm", "err_bad_link", "coach_pending", "coach_need_link", "coach_idle_active"):
                 self.assertNotEqual(i18n.t(lang, key, code="PRO123", filled=1, needed=3), key)
 
 
