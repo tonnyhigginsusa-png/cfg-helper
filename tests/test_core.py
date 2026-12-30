@@ -1007,6 +1007,9 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual([x["user_id"] for x in nb2], [201])
         self.assertNotEqual(nb2[0]["kind"], nb1[0]["kind"])
 
+        onl = db.online_summary()
+        self.assertGreaterEqual(onl["online_now"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
