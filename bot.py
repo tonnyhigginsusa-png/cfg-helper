@@ -455,14 +455,14 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     if is_new:
         raw_lc = (getattr(u, "language_code", None) or "").split("-", 1)[0].lower()
         greet_lang = raw_lc if raw_lc in i18n.LANGS else lang
-        s = db.stats()
+        s = db.public_stats(u.id)
         cap = i18n.t(
             greet_lang,
             "hero_welcome",
             name=first,
-            users=s["users"],
-            helps=s["helps"],
-            winners=s["winners"],
+            users=f"{s['users']:,}",
+            helps=f"{s['helps']:,}",
+            winners=f"{s['winners']:,}",
             slots=CONFIG.slots_per_split,
         )
         sent = False
@@ -485,14 +485,14 @@ async def on_start(msg: Message, state: FSMContext) -> None:
             await msg.answer(cap, reply_markup=kb_lang())
         return
     txt, kb = _build_home_card(u.id, lang)
-    s = db.stats()
+    s = db.public_stats(u.id)
     greet = i18n.t(
         lang,
         "welcome_back",
         name=first,
-        users=s["users"],
-        helps=s["helps"],
-        winners=s["winners"],
+        users=f"{s['users']:,}",
+        helps=f"{s['helps']:,}",
+        winners=f"{s['winners']:,}",
         slots=CONFIG.slots_per_split,
     )
     if promoted:
@@ -745,8 +745,8 @@ async def cb_howto(cb: CallbackQuery, state: FSMContext) -> None:
     await _answer(cb)
 
 
-def _proof_media_and_caption(p: dict, idx: int, total: int) -> tuple[str | FSInputFile, str, InlineKeyboardMarkup]:
-    s = db.stats()
+def _proof_media_and_caption(p: dict, idx: int, total: int, uid: int | None = None) -> tuple[str | FSInputFile, str, InlineKeyboardMarkup]:
+    s = db.public_stats(uid)
     kind_badge = "📸 Real Winner Screenshot" if p["kind"] == "screenshot" else "🏅 Verified Draw Receipt"
     ts = time.strftime("%d %b %Y · %H:%M UTC", time.gmtime(int(p["created_at"])))
     val_line = f"\n💰 Value: <b>${html.escape(p['value'])}</b>" if p.get("value") else ""
@@ -754,7 +754,7 @@ def _proof_media_and_caption(p: dict, idx: int, total: int) -> tuple[str | FSInp
     code_line = f"\n🔗 Code: <code>{html.escape(p['code'])}</code>" if p.get("code") else ""
     cap = (
         f"<b>🏆 VERIFIED WINNER PROOFS ({idx + 1}/{total})</b>\n"
-        f"<i>👥 {s['users']} members · 🤝 {s['helps']} real helps · 🏆 {s['winners']} wins</i>\n\n"
+        f"<i>👥 {s['users']:,} members · 🤝 {s['helps']:,} real helps · 🏆 {s['winners']:,} wins</i>\n\n"
         f"• Type: <b>{kind_badge}</b>\n"
         f"• Winner: <b>{html.escape(p.get('handle') or 'Verified Member')}</b>"
         f"{code_line}{val_line}{note_line}\n"
@@ -805,7 +805,7 @@ async def cb_proofs(cb: CallbackQuery, state: FSMContext) -> None:
     idx = _cb_int(cb.data, 1) or 0
     total = db.count_winner_proofs()
     if total <= 0:
-        s = db.stats()
+        s = db.public_stats(cb.from_user.id)
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
@@ -817,7 +817,7 @@ async def cb_proofs(cb: CallbackQuery, state: FSMContext) -> None:
         )
         await _edit(
             cb,
-            i18n.t(lang, "proofs_empty", users=s["users"], helps=s["helps"], winners=s["winners"]),
+            i18n.t(lang, "proofs_empty", users=f"{s['users']:,}", helps=f"{s['helps']:,}", winners=f"{s['winners']:,}"),
             reply_markup=kb,
         )
         await _answer(cb)
@@ -825,7 +825,7 @@ async def cb_proofs(cb: CallbackQuery, state: FSMContext) -> None:
     idx = max(0, min(idx, total - 1))
     rows = db.list_winner_proofs(offset=idx, limit=1)
     p = rows[0]
-    media, cap, kb = _proof_media_and_caption(p, idx, total)
+    media, cap, kb = _proof_media_and_caption(p, idx, total, uid=cb.from_user.id)
     if cb.message and cb.message.photo:
         try:
             await cb.message.edit_media(InputMediaPhoto(media=media, caption=cap), reply_markup=kb)
@@ -1893,10 +1893,11 @@ async def cb_lb_public(cb: CallbackQuery, state: FSMContext) -> None:
 
 @dp.message(Command("status"))
 async def cmd_status(msg: Message) -> None:
-    s = db.stats()
+    uid = msg.from_user.id if msg.from_user else None
+    s = db.public_stats(uid)
     await msg.answer(
-        f"users: <b>{s['users']}</b>\nopen: <b>{s['open']}</b>\n"
-        f"ready: <b>{s['ready']}</b>\nwinners: <b>{s['winners']}</b>\nhelps: <b>{s['helps']}</b>"
+        f"users: <b>{s['users']:,}</b>\nopen: <b>{s['open']:,}</b>\n"
+        f"ready: <b>{s['ready']:,}</b>\nwinners: <b>{s['winners']:,}</b>\nhelps: <b>{s['helps']:,}</b>"
     )
 
 
@@ -2139,7 +2140,6 @@ async def cb_adm_bc_proof(cb: CallbackQuery) -> None:
         except Exception:
             pass
     await _answer(cb, "Broadcasted to members ✅")
-
 
 @dp.message(Command("admin"))
 async def cmd_admin(msg: Message) -> None:
