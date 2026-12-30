@@ -982,6 +982,34 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual([b["user_id"] for b in batch2], [201])
         self.assertNotEqual(batch2[0]["kind"], k1)
 
+        # 4. Visual News cards render across all 4 bulletins, game_kind persists, & daily auto-backup triggers cleanly
+        for nk in ad_cards.NEWS_KINDS:
+            np = ad_cards.generate_news_card(nk)
+            self.assertTrue(np.exists() and np.stat().st_size > 1000, f"News card missing for {nk}")
+            for lang in i18n.LANGS:
+                nc = i18n.t(lang, f"news_cap_{nk}", users="1,251", helps="3,843", winners="312")
+                self.assertLessEqual(len(nc), 1024, f"news_cap_{nk} too long for {lang}")
+                self.assertNotEqual(i18n.t(lang, "btn_news_feed"), "btn_news_feed")
+                self.assertNotEqual(i18n.t(lang, "high_value_tip"), "high_value_tip")
+
+        self.assertEqual(link_engine.detect_game_kind("https://pro.tiktok.com/t/ABC/"), "pro_gifts")
+        self.assertEqual(link_engine.detect_game_kind("https://www.tiktok.com/t/spin123"), "spinner")
+        self.assertEqual(link_engine.detect_game_kind("https://www.tiktok.com/ug/incentive/tree"), "tree")
+        self.assertEqual(link_engine.detect_game_kind("https://www.tiktok.com/purple_ticket"), "ticket")
+        t_pro = db.set_target(201, "PRO123", link="https://pro.tiktok.com/t/ABC/", game_kind="pro_gifts")
+        self.assertEqual(t_pro["game_kind"], "pro_gifts")
+
+        nb1 = db.due_news_updates(cooldown_hours=0, min_age_sec=0, limit=10)
+        self.assertEqual([x["user_id"] for x in nb1], [201])
+        nb2 = db.due_news_updates(cooldown_hours=0, min_age_sec=0, limit=10)
+        self.assertEqual([x["user_id"] for x in nb2], [201])
+        self.assertNotEqual(nb2[0]["kind"], nb1[0]["kind"])
+
+        tick1 = scheduler.tick()
+        self.assertTrue(tick1["auto_backup_due"])
+        tick2 = scheduler.tick()
+        self.assertFalse(tick2["auto_backup_due"])
+
 
 if __name__ == "__main__":
     unittest.main()
