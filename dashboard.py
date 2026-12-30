@@ -12,6 +12,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 
 import ai_brain
 import db
+import i18n
 from config import CONFIG
 
 router = Router(name="dashboard")
@@ -157,6 +158,7 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
         "<b>📊 POOL HEALTH (24H)</b>",
         f"• Trust: avg <b>{ai['avg_trust']}/100</b> · 🟢 {ai['trusted']} trusted · 🟠 {ai['risky']} risky · ⛔ {ai['banned']} banned",
         f"• 24h helps: <b>{ai['total24']}</b> · disputes: <b>{ai['disp24']}</b> (<b>{ai['disp_pct']}%</b>)",
+        f"• Growth: Auto-Share <b>{'ON' if ai.get('growth_auto') else 'OFF'}</b> · Referrals: <b>{ai.get('refs_joined', 0)}</b> joined (<b>{ai.get('refs_active', 0)}</b> verified)",
         "──────────────",
         "<b>🧾 RECENT AUTO ACTIONS</b>",
     ]
@@ -173,6 +175,10 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
             [
                 _b("⚙️ Auto-Pilot: " + ("Turn OFF" if ai["autopilot"] else "Turn ON"), "adm:toggle_ai"),
                 _b("📸 Proof: " + ("Turn OFF" if ai["proof_mode"] else "Turn ON"), "adm:toggle_proof"),
+            ],
+            [
+                _b("📣 Growth: " + ("Turn OFF" if ai.get("growth_auto") else "Turn ON"), "adm:toggle_growth"),
+                _b("✍️ Ready Ads (8 Langs)", "adm:ads"),
             ],
             [
                 _b("⚡ Run Guard Now", "adm:ai_run"),
@@ -205,6 +211,46 @@ async def cb_toggle_ai(cb: CallbackQuery) -> None:
     txt, kb = _ai_view()
     await _edit(cb, txt, reply_markup=kb)
     await _answer(cb, f"Auto-Pilot {'OFF' if cur else 'ON'}")
+
+
+@router.callback_query(F.data == "adm:toggle_growth")
+async def cb_toggle_growth(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    cur = ai_brain.is_growth_auto()
+    db.set_state("ai_growth_auto", "0" if cur else "1")
+    db.log_event("ai_growth_auto", cb.from_user.id, "off" if cur else "on")
+    txt, kb = _ai_view()
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, f"Auto-Growth {'OFF' if cur else 'ON'}")
+
+
+@router.callback_query(F.data == "adm:ads")
+@router.callback_query(F.data.startswith("adm:ad_lang:"))
+async def cb_adm_ads(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    lc = cb.data.split(":")[2] if cb.data.startswith("adm:ad_lang:") else "en"
+    if lc not in i18n.LANGS:
+        lc = "en"
+    uname = (db.get_state("bot_username", "tiktoksUSAbot") or "tiktoksUSAbot").lstrip("@")
+    url = f"https://t.me/{uname}?start=ref_{cb.from_user.id}"
+    ad_copy = i18n.t(lc, "share_ad_text", url=url)
+    lang_btns = [
+        [_b("🇬🇧 EN", "adm:ad_lang:en"), _b("🇸🇦 AR", "adm:ad_lang:ar"), _b("🇫🇷 FR", "adm:ad_lang:fr"), _b("🇪🇸 ES", "adm:ad_lang:es")],
+        [_b("🇨🇳 ZH", "adm:ad_lang:zh"), _b("🇧🇷 PT", "adm:ad_lang:pt"), _b("🇷🇺 RU", "adm:ad_lang:ru"), _b("🇹🇷 TR", "adm:ad_lang:tr")],
+        [_b("« Smart Guard", "adm:ai"), _b("« Admin Menu", "adm:home")],
+    ]
+    txt = (
+        f"<b>✍️ READY HUMAN GROUP AD ({lc.upper()})</b>\n"
+        "──────────────\n"
+        "<i>Tap text below to copy &amp; post in Facebook, TikTok, WhatsApp, or Reddit groups:</i>\n\n"
+        f"<code>{html.escape(ad_copy)}</code>"
+    )
+    await _edit(cb, txt, reply_markup=InlineKeyboardMarkup(inline_keyboard=lang_btns))
+    await _answer(cb)
 
 
 @router.callback_query(F.data == "adm:ai_run")
