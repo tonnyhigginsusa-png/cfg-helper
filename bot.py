@@ -3128,12 +3128,21 @@ async def scheduler_events(bot: Bot) -> None:
                 u_lang = v_row.get("lang") or "en"
                 _, _, share_kb = _share_pack(u_id, u_lang)
                 v_rows = list(share_kb.inline_keyboard[:-1])
-                v_rows.append([InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_bot"), callback_data="share_bot")])
+                v_rows.append([
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_next_help"), callback_data="next_help"),
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_bot"), callback_data="share_bot"),
+                ])
                 v_kb = InlineKeyboardMarkup(inline_keyboard=v_rows)
+                cap = i18n.t(u_lang, "share_nudge")
+                img_p = ad_cards.promo_hero_image("ticket")
                 try:
-                    await bot.send_message(u_id, i18n.t(u_lang, "share_nudge"), reply_markup=v_kb)
+                    await bot.send_photo(u_id, FSInputFile(img_p), caption=cap[:1024], reply_markup=v_kb)
                 except Exception:
-                    pass
+                    try:
+                        await bot.send_message(u_id, cap, reply_markup=v_kb)
+                    except Exception:
+                        pass
+                await asyncio.sleep(0.05)
             return
         if kind == "promo_nudge":
             for p_row in payload:
