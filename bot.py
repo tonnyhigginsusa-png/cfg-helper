@@ -269,6 +269,7 @@ def kb_assignment(
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_daily_cap"), callback_data=f"limit:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_error_guide"), callback_data="help_tips")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -713,14 +714,33 @@ async def cmd_share_bot(msg: Message, state: FSMContext) -> None:
     )
 
 
+@dp.callback_query(F.data == "help_tips")
+async def cb_help_tips(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+            ],
+        ]
+    )
+    await _edit(cb, i18n.t(lang, "error_guide_msg"), reply_markup=kb)
+    await _answer(cb)
+
+
 @dp.callback_query(F.data == "howto")
 async def cb_howto(cb: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     lang = _lang(cb.from_user.id)
+    hk = kb_after_start(lang, uid=cb.from_user.id)
+    hk.inline_keyboard.insert(-1, [InlineKeyboardButton(text=i18n.t(lang, "btn_error_guide"), callback_data="help_tips")])
     await _edit(
         cb,
         i18n.t(lang, "howto", slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours),
-        reply_markup=kb_after_start(lang, uid=cb.from_user.id),
+        reply_markup=hk,
     )
     await _answer(cb)
 
