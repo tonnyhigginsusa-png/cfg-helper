@@ -1007,28 +1007,28 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
         if diag["open_others"] == 0:
             if is_adm:
                 empty_msg = (
-                    "📭 <b>0 other open links in the queue right now.</b>\n\n"
-                    "Only your link is currently open — members who haven't posted a link yet are being reminded now, "
-                    "and you'll be notified as soon as someone adds theirs!"
+                    f"📭 <b>0 other open links available right now.</b>\n"
+                    f"• Other targets: <b>{diag['ready_others']}</b> ready (full) · <b>{diag['expired_others']}</b> expired\n\n"
+                    "Only your link is currently active — members without an active link are reminded automatically, "
+                    "and you'll be pinged as soon as someone posts a fresh link!"
+                )
+                empty_kb.inline_keyboard.insert(
+                    0,
+                    [InlineKeyboardButton(text="🎯 View All Targets", callback_data="adm:tg:all:0")],
                 )
             else:
                 empty_msg = (
                     "📭 <b>No other open links in the queue right now!</b>\n\n"
                     "Paste your TikTok link below to go live, and we'll notify you as soon as a new link opens!"
                 )
-        elif diag["paused"] and not (diag["helped"] or diag["skipped"]):
+        elif (diag["skipped"] or (is_adm and diag["paused"])) and not diag["helped"]:
             empty_msg = (
-                f"⏸️ <b>{diag['paused']} open link(s) are currently on a 6h max-assist cooldown</b> "
-                "(a helper reported TikTok maxed out). I'll notify you as soon as a fresh link opens!"
-            )
-        elif diag["skipped"] and not diag["helped"]:
-            empty_msg = (
-                f"⏭️ <b>You skipped or couldn't help the {diag['skipped']} open link(s) earlier (within 6h).</b>\n\n"
-                "Want to try helping that link now anyway? Tap <b>🔄 Try Link Now</b> below!"
+                f"⏭️ <b>{diag['skipped']} skipped / {diag['paused']} paused open link(s) found.</b>\n\n"
+                "Tap <b>🔄 Try Latest Link Now</b> below to open the latest active link right away!"
             )
             empty_kb.inline_keyboard.insert(
                 0,
-                [InlineKeyboardButton(text="🔄 Try Link Now", callback_data="retry_skipped")],
+                [InlineKeyboardButton(text="🔄 Try Latest Link Now", callback_data="retry_skipped")],
             )
         else:
             empty_msg = i18n.t(lang, "no_tasks")
@@ -1059,7 +1059,7 @@ async def cb_retry_skipped(cb: CallbackQuery, state: FSMContext) -> None:
     if db.is_banned(uid):
         await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
         return
-    a = db.pending_assignment(uid) or db.assign_skipped_fallback(uid)
+    a = db.assign_skipped_fallback(uid, include_paused=db.is_admin(uid)) or db.pending_assignment(uid)
     if a:
         await send_assignment(uid, a, cb.bot)
         await _answer(cb)
