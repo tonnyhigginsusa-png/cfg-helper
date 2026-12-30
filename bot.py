@@ -61,7 +61,8 @@ MIN_HELP_GAP_SECONDS = 25
 AUTO_BAN_STRIKES = scheduler.AUTO_BAN_STRIKES
 VALUE_RE = re.compile(r"^\$?\s*(\d{1,6}(?:[.,]\d{1,2})?)\s*$")
 AVATAR_PATH = BASE_DIR / "assets" / "bot_avatar.jpg"
-WELCOME_BANNER_PATH = BASE_DIR / "assets" / "welcome_banner.jpg"
+WELCOME_BANNER_PATH = BASE_DIR / "assets" / "ai_welcome.jpg"
+WINNERS_BANNER_PATH = BASE_DIR / "assets" / "ai_winners.jpg"
 
 
 def _cb_int(data: str | None, idx: int = 1) -> int | None:
@@ -471,18 +472,18 @@ async def on_start(msg: Message, state: FSMContext) -> None:
             slots=CONFIG.slots_per_split,
         )
         sent = False
-        cached_fid = db.get_state("welcome_banner_fid", "")
+        cached_fid = db.get_state("welcome_banner_v2_fid", "")
         if cached_fid:
             try:
                 await msg.answer_photo(cached_fid, caption=cap, reply_markup=kb_lang())
                 sent = True
             except Exception:
-                db.set_state("welcome_banner_fid", "")
+                db.set_state("welcome_banner_v2_fid", "")
         if not sent and WELCOME_BANNER_PATH.exists():
             try:
                 res_m = await msg.answer_photo(FSInputFile(WELCOME_BANNER_PATH), caption=cap, reply_markup=kb_lang())
                 if res_m.photo:
-                    db.set_state("welcome_banner_fid", res_m.photo[-1].file_id)
+                    db.set_state("welcome_banner_v2_fid", res_m.photo[-1].file_id)
                 sent = True
             except Exception:
                 pass
@@ -502,7 +503,26 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     )
     if promoted:
         txt += "\n\n<b>You are the first admin.</b> Send /admin for the panel."
-    await msg.answer(greet + "\n\n" + txt, reply_markup=kb)
+    sent_photo = False
+    cached_fid = db.get_state("welcome_banner_v2_fid", "")
+    if cached_fid and len(greet) <= 1024:
+        try:
+            await msg.answer_photo(cached_fid, caption=greet)
+            sent_photo = True
+        except Exception:
+            db.set_state("welcome_banner_v2_fid", "")
+    if not sent_photo and WELCOME_BANNER_PATH.exists() and len(greet) <= 1024:
+        try:
+            res_m = await msg.answer_photo(FSInputFile(WELCOME_BANNER_PATH), caption=greet)
+            if res_m.photo:
+                db.set_state("welcome_banner_v2_fid", res_m.photo[-1].file_id)
+            sent_photo = True
+        except Exception:
+            pass
+    if sent_photo:
+        await msg.answer(txt, reply_markup=kb)
+    else:
+        await msg.answer(greet + "\n\n" + txt, reply_markup=kb)
 
 
 @dp.message(Command("lang"))
@@ -852,20 +872,39 @@ async def cb_proofs(cb: CallbackQuery, state: FSMContext) -> None:
     total = db.count_winner_proofs()
     if total <= 0:
         s = db.public_stats(cb.from_user.id)
+        cap = i18n.t(lang, "proofs_empty", users=f"{s['users']:,}", helps=f"{s['helps']:,}", winners=f"{s['winners']:,}")
         kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
                     InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
                     InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
                 ],
-                [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+                [
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_news_feed"), callback_data="games_news"),
+                    InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+                ],
             ]
         )
-        await _edit(
-            cb,
-            i18n.t(lang, "proofs_empty", users=f"{s['users']:,}", helps=f"{s['helps']:,}", winners=f"{s['winners']:,}"),
-            reply_markup=kb,
-        )
+        win_fid = db.get_state("winners_banner_v2_fid", "")
+        media: str | FSInputFile | None = win_fid or (FSInputFile(WINNERS_BANNER_PATH) if WINNERS_BANNER_PATH.exists() else None)
+        if media and len(cap) <= 1024 and cb.message:
+            try:
+                if cb.message.photo:
+                    await cb.message.edit_media(InputMediaPhoto(media=media, caption=cap), reply_markup=kb)
+                else:
+                    try:
+                        await cb.message.delete()
+                    except Exception:
+                        pass
+                    res_w = await cb.message.answer_photo(media, caption=cap, reply_markup=kb)
+                    if res_w.photo:
+                        db.set_state("winners_banner_v2_fid", res_w.photo[-1].file_id)
+                await _answer(cb)
+                return
+            except Exception:
+                if win_fid:
+                    db.set_state("winners_banner_v2_fid", "")
+        await _edit(cb, cap, reply_markup=kb)
         await _answer(cb)
         return
     idx = max(0, min(idx, total - 1))
@@ -2794,7 +2833,7 @@ async def _send_promo_ad(bot: Bot, uid: int, lang: str, kind: str) -> bool:
             [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
         ]
     )
-    fid_key = f"promo_fid_{clean_kind}"
+    fid_key = f"promo_fid_v2_{clean_kind}"
     cached_fid = db.get_state(fid_key, "")
     if cached_fid:
         try:
@@ -2803,7 +2842,7 @@ async def _send_promo_ad(bot: Bot, uid: int, lang: str, kind: str) -> bool:
         except Exception:
             db.set_state(fid_key, "")
     try:
-        card_path = ad_cards.generate_promo_card(clean_kind)
+        card_path = ad_cards.promo_hero_image(clean_kind)
         res = await bot.send_photo(uid, FSInputFile(card_path), caption=cap, reply_markup=kb)
         if res.photo:
             db.set_state(fid_key, res.photo[-1].file_id)
@@ -2846,9 +2885,9 @@ async def _send_news_card(
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")])
     kb = InlineKeyboardMarkup(inline_keyboard=rows)
 
-    fid_key = f"news_fid_{clean_kind}"
+    fid_key = f"news_fid_v2_{clean_kind}"
     cached_fid = db.get_state(fid_key, "")
-    media: str | FSInputFile = cached_fid or FSInputFile(ad_cards.generate_news_card(clean_kind))
+    media: str | FSInputFile = cached_fid or FSInputFile(ad_cards.news_hero_image(clean_kind))
     if edit_msg is not None:
         try:
             await edit_msg.edit_media(InputMediaPhoto(media=media, caption=cap), reply_markup=kb)
@@ -2856,7 +2895,7 @@ async def _send_news_card(
         except Exception:
             if cached_fid:
                 db.set_state(fid_key, "")
-                media = FSInputFile(ad_cards.generate_news_card(clean_kind))
+                media = FSInputFile(ad_cards.news_hero_image(clean_kind))
     try:
         res = await bot.send_photo(uid, media, caption=cap, reply_markup=kb)
         if res.photo:
@@ -3021,39 +3060,36 @@ async def scheduler_events(bot: Bot) -> None:
 async def sync_bot_profile(bot: Bot) -> None:
     """Keep Telegram profile name, bio, description, command menu, and avatar updated."""
     names = {
-        "": "TikTok Slash & Free • Slash 4 Slash",
-        "en": "TikTok Slash & Free • Slash 4 Slash",
-        "ar": "تيك توك سلاش & فري • Slash 4 Slash",
-        "fr": "TikTok Slash & Free • Slash 4 Slash",
-        "es": "TikTok Slash & Free • Slash 4 Slash",
-        "zh": "TikTok Slash & Free 免费砍价互助",
-        "pt": "TikTok Slash & Free • Slash 4 Slash",
-        "ru": "TikTok Slash & Free • Slash 4 Slash",
-        "tr": "TikTok Slash & Free • Slash 4 Slash",
+        "": "TikTok Rewards & Slash 4 Slash 🎁",
+        "en": "TikTok Rewards & Slash 4 Slash 🎁",
+        "ar": "مكافآت تيك توك • Slash & Pro 🎁",
+        "fr": "TikTok Rewards & Slash 4 Slash 🎁",
+        "es": "TikTok Rewards & Slash 4 Slash 🎁",
+        "zh": "TikTok 免费砍价 & Pro 礼物互助 🎁",
+        "pt": "TikTok Rewards & Slash 4 Slash 🎁",
+        "ru": "TikTok Награды & Slash 4 Slash 🎁",
+        "tr": "TikTok Ödülleri & Slash 4 Slash 🎁",
     }
     s = CONFIG.slots_per_split
     shorts = {
-        "": f"TikTok Slash & Free Hub\n1. Paste link\n2. Slash 2/day\n3. Reach {s}/{s}\n• Live link check\n• Verified clicks • 24/7",
-        "en": f"TikTok Slash & Free Hub\n1. Paste link\n2. Slash 2/day\n3. Reach {s}/{s}\n• Live link check\n• Verified clicks • 24/7",
-        "ar": f"سلاش تيك توك الحقيقي\n1. أرسل رابطك\n2. ساعد 2 يومياً\n3. أكمل {s}/{s}\n• فحص مباشر للروابط\n• ضغطات موثقة 24/7",
-        "fr": f"TikTok Slash & Free\n1. Collez lien\n2. Aidez 2/jour\n3. Atteignez {s}/{s}\n• Liens vérifiés\n• Vrais clics • 24/7",
-        "es": f"TikTok Slash & Free\n1. Pega enlace\n2. Ayuda 2/día\n3. Llega a {s}/{s}\n• Enlaces verificados\n• Clics reales • 24/7",
-        "zh": f"TikTok Slash & Free 互助\n1. 提交链接\n2. 每日帮砍2次\n3. 满{s}/{s}进抽奖\n• 实时链接校验\n• 真实成员互助 • 24/7",
-        "pt": f"TikTok Slash & Free\n1. Cole link\n2. Ajude 2/dia\n3. Chegue a {s}/{s}\n• Links verificados\n• Cliques reais • 24/7",
-        "ru": f"TikTok Slash & Free\n1. Вставьте ссылку\n2. Помогите 2/день\n3. Соберите {s}/{s}\n• Проверка ссылок\n• Живые люди • 24/7",
-        "tr": f"TikTok Slash & Free\n1. Linki gönder\n2. Günde 2 yardım\n3. {s}/{s} tamamla\n• Doğrulanmış linkler\n• Gerçek üyeler • 24/7",
+        "": f"TikTok Slash, Pro Gifts, Spinner & Tree Hub\n1. Paste link\n2. Help 2-3/day\n3. Unlock $0 gifts & cards · 24/7",
+        "en": f"TikTok Slash, Pro Gifts, Spinner & Tree Hub\n1. Paste link\n2. Help 2-3/day\n3. Unlock $0 gifts & cards · 24/7",
+        "ar": f"تبادل مكافآت تيك توك وبرو (Slash/Spinner/Tree)\n1. الصق رابطك\n2. ساعد الأعضاء\n3. اكسب هدايا $0 · 24/7",
+        "fr": f"TikTok Slash, Pro Gifts, Spinner & Arbre\n1. Collez lien\n2. Aidez 2-3/jour\n3. Débloquez 0€ & cadeaux · 24/7",
+        "es": f"TikTok Slash, Pro Gifts, Spinner y Árbol\n1. Pega enlace\n2. Ayuda 2-3/día\n3. Gana premios $0 · 24/7",
+        "zh": f"TikTok 砍价、Pro礼物、转盘与果树互助\n1. 提交链接\n2. 每日互助\n3. 更快免费拿礼品 · 24/7",
+        "pt": f"TikTok Slash, Pro Gifts, Roleta e Árvore\n1. Cole link\n2. Ajude 2-3/dia\n3. Ganhe prêmios $0 · 24/7",
+        "ru": f"TikTok Slash, Pro Подарки, Колесо и Дерево\n1. Вставьте ссылку\n2. Помогите другим\n3. Забирайте призы $0 · 24/7",
+        "tr": f"TikTok Slash, Pro Hediyeler, Çark & Ağaç\n1. Linkini gönder\n2. Yardım et\n3. $0 ödülleri aç · 7/24",
     }
     desc_en = (
-        "Welcome to TikTok Slash & Free (Slash 4 Slash) — the trusted 1-to-1 community queue "
-        "for Slash the Price & Cut Price cards.\n\n"
-        "HOW IT WORKS IN 3 STEPS:\n"
-        "1. Paste your TikTok Slash link (live link verification)\n"
-        "2. Slash 2 members/day & earn verified trust points\n"
-        f"3. Reach your goal (default {s} old-user clicks) → daily draw\n\n"
-        "WHY MEMBERS TRUST THIS QUEUE:\n"
-        "• Outbound click-gate & repeat shield verify real taps\n"
-        "• Custom goal (3–20) + New-User filter when at 99%\n"
-        "• 8-language step guide · Tap Start to begin"
+        "Welcome to TikTok Rewards & Slash 4 Slash — the 24/7 community queue for "
+        "Slash & Free ($0), TikTok Pro Gifts (Gift Cards, Echo Dot, AirPods, Medicube), Spinner & Tree Points.\n\n"
+        "HOW IT WORKS IN 3 EASY STEPS:\n"
+        "1. Paste your TikTok or pro.tiktok.com link (auto-detected & live verified)\n"
+        "2. Tap Help Someone on your phone & earn trust/priority points\n"
+        f"3. Reach your goal (default {s} clicks) -> confirmed daily draw winners!\n\n"
+        "• Real phone clicks only · 8-language newbie guide · Tap Start to win"
     )
     descs = {
         "": desc_en,
@@ -3183,6 +3219,7 @@ async def health_sweep_loop(bot: Bot) -> None:
 
 
 async def main() -> None:
+    ad_cards.ai_art_pack.ensure_ai_assets()
     db.init_db()
     dp.include_router(dashboard.router)
     bot = Bot(
