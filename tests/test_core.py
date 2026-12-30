@@ -815,6 +815,19 @@ class BotCoreTests(unittest.TestCase):
         self.assertIsNotNone(a_retry)
         self.assertEqual(a_retry["target_id"], t4["id"])
 
+    def test_restore_auto_expired_targets_recovers_health_expired(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        t = db.set_target(201, "RECOVER1")
+        db.expire_target_by_id(t["id"])
+        db.log_event("health_expired", 201, "code:RECOVER1 reason:link_inactive")
+        db.set_state("restored_auto_expired_v1", "")
+        with db.conn() as c:
+            c.execute("DELETE FROM campaign WHERE k='restored_auto_expired_v1'")
+        db.init_db()
+        restored = db.target_by_id(t["id"])
+        self.assertEqual(restored["status"], "open")
+
 
 if __name__ == "__main__":
     unittest.main()
