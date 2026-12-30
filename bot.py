@@ -1023,8 +1023,12 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
             )
         elif diag["skipped"] and not diag["helped"]:
             empty_msg = (
-                f"⏭️ <b>You already skipped or couldn't help the {diag['skipped']} open link(s) within the last 6h.</b>\n\n"
-                "I'll notify you as soon as a new member posts a fresh link!"
+                f"⏭️ <b>You skipped or couldn't help the {diag['skipped']} open link(s) earlier (within 6h).</b>\n\n"
+                "Want to try helping that link now anyway? Tap <b>🔄 Try Link Now</b> below!"
+            )
+            empty_kb.inline_keyboard.insert(
+                0,
+                [InlineKeyboardButton(text="🔄 Try Link Now", callback_data="retry_skipped")],
             )
         else:
             empty_msg = i18n.t(lang, "no_tasks")
@@ -1045,6 +1049,22 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
                     pass
         except Exception:
             log.exception("empty queue wakeup failed")
+
+
+@dp.callback_query(F.data == "retry_skipped")
+async def cb_retry_skipped(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    a = db.pending_assignment(uid) or db.assign_skipped_fallback(uid)
+    if a:
+        await send_assignment(uid, a, cb.bot)
+        await _answer(cb)
+    else:
+        await _answer(cb, "No open links right now.", show_alert=True)
 
 
 async def push_next_to(user_id: int, bot: Bot, allow_admin: bool = False) -> bool:
