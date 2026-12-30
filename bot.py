@@ -222,15 +222,15 @@ def kb_status(
     slots_needed: int | None = None,
     paused_tid: int | None = None,
 ) -> InlineKeyboardMarkup:
-    need_txt = "🆕 Needs New User: YES (Tap to toggle)" if need_type == "new_user" else "✅ Existing/Old Users OK (Tap if 99%)"
+    need_txt = i18n.t(lang, "btn_need_new") if need_type == "new_user" else i18n.t(lang, "btn_need_old")
     goal = int(slots_needed or CONFIG.slots_per_split)
     rows = [
         [InlineKeyboardButton(text=i18n.t(lang, "btn_replace_link"), callback_data="replace_link")],
     ]
     if paused_tid:
-        rows.append([InlineKeyboardButton(text="▶️ Resume My Link Now", callback_data=f"resume_target:{paused_tid}")])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_resume_now"), callback_data=f"resume_target:{paused_tid}")])
     rows += [
-        [InlineKeyboardButton(text=f"🎯 Clicks Goal: {goal} (Tap to change)", callback_data="set_slots")],
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_goal_label", goal=goal), callback_data="set_slots")],
         [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
         [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
         [
@@ -254,7 +254,7 @@ def kb_assignment(
 ) -> InlineKeyboardMarkup:
     rows = []
     if track_url:
-        rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=track_url)])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_open_in_tt"), url=track_url)])
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
     elif step_open:
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_open_step1"), callback_data=f"open_task:{assignment_id}")])
@@ -262,8 +262,9 @@ def kb_assignment(
         return InlineKeyboardMarkup(inline_keyboard=rows)
     else:
         if open_url:
-            rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=open_url)])
+            rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_open_in_tt"), url=open_url)])
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
+    rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_already_helped"), callback_data=f"already:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_target_maxed"), callback_data=f"maxed:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_daily_cap"), callback_data=f"limit:{assignment_id}")])
     rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_cant_help"), callback_data=f"fail:{assignment_id}")])
@@ -352,39 +353,42 @@ def _status_text(uid: int, lang: str) -> tuple[str, InlineKeyboardMarkup]:
     cap = CONFIG.daily_slash_limit
     left_today = max(0, cap - helps_today) if cap > 0 else "∞"
     need_type = (t_row["need_type"] if "need_type" in t_row.keys() else "any") or "any"
-    need_str = "🆕 New / 30d-inactive user" if need_type == "new_user" else "✅ Existing/old TikTok users OK"
+    need_str = i18n.t(lang, "btn_need_new") if need_type == "new_user" else i18n.t(lang, "btn_need_old")
     daily_line = (
-        "\u2022 Mode: <b>👑 Admin VIP (Helping Optional)</b> — top win priority with or without helping"
+        "\u2022 Mode: <b>👑 Admin VIP (Helping Optional)</b>"
         if db.is_admin(uid)
-        else f"\u2022 Daily slashes left: <b>{left_today}/{cap if cap > 0 else '∞'}</b> (resets midnight EST)"
+        else i18n.t(lang, "daily_left_line", left=left_today, cap=cap if cap > 0 else "∞")
     )
 
     cooldown_until = int(t_row["cooldown_until"] or 0) if "cooldown_until" in t_row.keys() else 0
     is_paused = cooldown_until > now_ts
-    status_disp = f"{t_row['status']} (paused {_fmt_hms(cooldown_until - now_ts)})" if is_paused else t_row["status"]
-    lines = [
-        "<b>📊 MY STATUS</b>",
-        f"\u2022 Rank: <b>{lvl}</b> (<i>{next_lvl}</i>)",
-        f"\u2022 Helpers received: <b>{t_row['slots_filled']}/{t_row['slots_needed']}</b>  {bar}",
-        daily_line,
-        f"\u2022 Total helps: <b>{helps}</b> · Winners helped: <b>{wins_helped}</b> · Bonus: <b>{bonus_pts} pts</b>",
-        f"\u2022 Link mode: <b>{need_str}</b>",
-        "\u2022 <i>Tip: Old/existing TikTok users give smaller cuts (~5–10+ clicks; 15–20+ on big carts). Switch to 🆕 New User at ~99%!</i>",
-        f"\u2022 Status: <b>{status_disp}</b>",
-        f"\u2022 Link monitor: <b>Auto-checked live every 10m</b> (queue timer: <b>{_fmt_hms(q_left)}</b>)",
-        f"\u2022 Code: <code>{html.escape(t_row['code'])}</code>",
-        f"\u2022 Link: <code>{html.escape(shown)}</code>",
-        f"\u2022 TikTok profile: {profile}",
-        "",
-        "<i>Link expired in TikTok? Just tap below or paste a new link anytime!</i>",
-    ]
+    status_disp = f"{t_row['status']} ({_fmt_hms(cooldown_until - now_ts)})" if is_paused else t_row["status"]
+    extra_lines = ""
     if val:
-        lines.insert(8, f"\u2022 Value: <b>${html.escape(val)}</b>")
+        extra_lines += f"\u2022 💰 <b>${html.escape(val)}</b>\n"
     if s_end > 0:
-        lines.insert(8, f"\u2022 Custom countdown: <b>{_fmt_hms(s_end - now_ts)}</b>")
+        extra_lines += f"\u2022 ⏱ <b>{_fmt_hms(s_end - now_ts)}</b>\n"
+    body = i18n.t(
+        lang,
+        "status_card",
+        filled=t_row["slots_filled"],
+        needed=t_row["slots_needed"],
+        bar=bar,
+        daily_line=daily_line,
+        helps=helps,
+        wins_helped=wins_helped,
+        bonus_pts=bonus_pts,
+        need_str=need_str,
+        status=html.escape(str(status_disp)),
+        q_left=_fmt_hms(q_left),
+        extra_lines=extra_lines,
+        code=html.escape(t_row["code"]),
+        link=html.escape(shown),
+        profile=profile,
+    )
     if p and not db.is_admin(uid):
-        lines.append("\n📩 You have a pending task — tap <b>🤝 2. Help Someone</b>.")
-    return "\n".join(lines), kb_status(
+        body += i18n.t(lang, "status_pending_hint")
+    return body, kb_status(
         lang,
         need_type=need_type,
         slots_needed=int(t_row["slots_needed"]),
@@ -626,8 +630,8 @@ async def on_code(msg: Message, state: FSMContext) -> None:
             ],
             [
                 InlineKeyboardButton(text="⏱ 12h", callback_data="t_preset:720"),
-                InlineKeyboardButton(text="⏱ 24h (New)", callback_data="t_preset:1440"),
-                InlineKeyboardButton(text="✍️ Exact", callback_data="set_timer"),
+                InlineKeyboardButton(text="⏱ 24h", callback_data="t_preset:1440"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_exact_time"), callback_data="set_timer"),
             ],
             [
                 InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
@@ -645,7 +649,7 @@ async def on_code(msg: Message, state: FSMContext) -> None:
             needed=tgt["slots_needed"],
             left=db.fmt_left(left),
         )
-        + "\n\n⏱ <b>How much time is left on TikTok?</b> (Max 8/8 slashes in 24h — tap below so urgent links get priority!)",
+        + i18n.t(lang, "timer_q_prompt"),
         reply_markup=timer_kb,
     )
     await push_next_to(msg.from_user.id, msg.bot)
@@ -1034,9 +1038,9 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
     is_adm = db.is_admin(uid)
     u = db.get_user(uid)
     if not is_adm and u and CONFIG.daily_slash_limit > 0 and int(u["helps_today"] or 0) >= CONFIG.daily_slash_limit:
-        await _answer(cb, "Daily 2/2 limit reached", True)
+        await _answer(cb, i18n.t(lang, "btn_daily_cap"), True)
         await cb.message.answer(
-            f"🛑 You already used <b>{u['helps_today']}/{CONFIG.daily_slash_limit}</b> daily TikTok slashes today! Limits reset around midnight EST.",
+            i18n.t(lang, "daily_cap_reached", used=int(u["helps_today"] or 0), cap=CONFIG.daily_slash_limit),
             reply_markup=kb_after_start(lang, uid=uid),
         )
         return
@@ -1068,19 +1072,15 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
                     [InlineKeyboardButton(text="🎯 View All Targets", callback_data="adm:tg:all:0")],
                 )
             else:
-                empty_msg = (
-                    "📭 <b>No other open links in the queue right now!</b>\n\n"
-                    "Paste your TikTok link below to go live, and we'll notify you as soon as a new link opens!"
-                )
+                empty_msg = i18n.t(lang, "empty_queue_user")
         elif (diag["skipped"] or (is_adm and diag["paused"])) and not diag["helped"]:
-            empty_msg = (
-                f"⏭️ <b>{diag['skipped']} skipped / {diag['paused']} paused open link(s) found.</b>\n\n"
-                "Tap <b>🔄 Try Latest Link Now</b> below to open the latest active link right away!"
-            )
+            empty_msg = i18n.t(lang, "empty_skipped", skipped=diag["skipped"], paused=diag["paused"])
             empty_kb.inline_keyboard.insert(
                 0,
-                [InlineKeyboardButton(text="🔄 Try Latest Link Now", callback_data="retry_skipped")],
+                [InlineKeyboardButton(text=i18n.t(lang, "btn_try_latest"), callback_data="retry_skipped")],
             )
+        elif diag["paused"] and not diag["helped"]:
+            empty_msg = i18n.t(lang, "empty_paused", paused=diag["paused"])
         else:
             empty_msg = i18n.t(lang, "no_tasks")
         await cb.message.answer(empty_msg, reply_markup=empty_kb)
@@ -1140,11 +1140,7 @@ async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
             link_url = (row["link"] or "").strip()
             need_type = (row["need_type"] or "any")
     url = link_url or link_engine.share_url(code)
-    badge = (
-        "\n⚠️ <b>Needs NEW or 30d-inactive TikTok account</b>"
-        if need_type == "new_user"
-        else "\n✅ <b>Existing TikTok accounts can slash this</b>"
-    )
+    badge = i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")
     trk_url = click_tracker.tracker_url(a["id"])
     already_clicked = int(a.get("clicked_at") or 0) > 0
     if trk_url:
@@ -1172,25 +1168,21 @@ async def cb_open_task(cb: CallbackQuery) -> None:
     aid = _cb_int(cb.data, 1)
     a = db.pending_assignment(uid)
     if aid is None or not a or a["id"] != aid:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     info = db.mark_assignment_clicked(aid)
     if not info:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     url = info["link"] or link_engine.share_url(info["code"])
     need_type = "any"
     tgt = db.target_by_id(a["target_id"])
     if tgt and "need_type" in tgt.keys():
         need_type = tgt["need_type"] or "any"
-    badge = (
-        "\n⚠️ <b>Needs NEW or 30d-inactive TikTok account</b>"
-        if need_type == "new_user"
-        else "\n✅ <b>Existing TikTok accounts can slash this</b>"
-    )
+    badge = i18n.t(lang, "badge_new_user") if need_type == "new_user" else i18n.t(lang, "badge_old_user")
     txt = i18n.t(lang, "task_dm", url=html.escape(url)) + badge
     await _edit(cb, txt, reply_markup=kb_assignment(aid, lang, open_url=url, step_open=False))
-    await _answer(cb, "Tap 📲 Open in TikTok App below!")
+    await _answer(cb, i18n.t(lang, "btn_open_in_tt"))
 
 
 async def _finalize_help(bot: Bot, helper_id: int, aid: int, photo_file_id: str | None = None) -> dict | None:
@@ -1293,16 +1285,16 @@ async def cb_done(cb: CallbackQuery, state: FSMContext) -> None:
     aid = _cb_int(cb.data, 1)
     a = db.pending_assignment(uid)
     if aid is None or not a or a["id"] != aid:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     u = db.get_user(uid)
     if u and int(u["last_help_at"] or 0) > 0 and (int(time.time()) - int(u["last_help_at"])) < MIN_HELP_GAP_SECONDS:
         wait_s = MIN_HELP_GAP_SECONDS - (int(time.time()) - int(u["last_help_at"]))
-        await _answer(cb, f"Please wait {wait_s}s and finish slashing in TikTok first.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "wait_gap_toast", sec=wait_s), show_alert=True)
         return
     clicked_ts = int(a["clicked_at"] or 0) if "clicked_at" in a.keys() else 0
     if clicked_ts <= 0:
-        await _answer(cb, "Open the TikTok link first before tapping ✅ I helped!", show_alert=True)
+        await _answer(cb, i18n.t(lang, "open_link_first_toast"), show_alert=True)
         return
     fast_sec = ai_brain.fast_click_seconds()
     elapsed = int(time.time()) - clicked_ts
@@ -1319,7 +1311,7 @@ async def cb_done(cb: CallbackQuery, state: FSMContext) -> None:
         await _answer(cb, i18n.t(lang, "too_fast", sec=fast_sec), show_alert=True)
         if n == 2 and not db.is_admin(uid):
             try:
-                await cb.bot.send_message(uid, "Warning: 1 more strike and you will be auto-banned.")
+                await cb.bot.send_message(uid, i18n.t(lang, "strike_warn_fast"))
             except Exception:
                 pass
         if n >= AUTO_BAN_STRIKES and not db.is_admin(uid):
@@ -1339,7 +1331,7 @@ async def cb_done(cb: CallbackQuery, state: FSMContext) -> None:
 
     row = await _finalize_help(cb.bot, uid, aid)
     if not row:
-        await _edit(cb, "Task expired or already closed.")
+        await _edit(cb, i18n.t(lang, "task_closed_toast"))
         await _answer(cb)
         await push_next_to(uid, cb.bot)
         return
@@ -1411,17 +1403,14 @@ async def cb_maxed(cb: CallbackQuery) -> None:
     aid = _cb_int(cb.data, 1)
     a = db.pending_assignment(uid)
     if aid is None or not a or a["id"] != aid:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     tid = int(a["target_id"])
     db.fail_assignment(aid, reason="target_maxed")
     db.pause_target_cooldown(tid, hours=6)
     db.log_event("target_maxed", uid, f"target:{tid}")
-    await _edit(
-        cb,
-        "✋ <b>Got it!</b> That member's link was paused for 6h so others aren't stuck (0 strikes, daily limit untouched). Checking next member…",
-    )
-    await _answer(cb, "Paused that link · getting next!")
+    await _edit(cb, i18n.t(lang, "maxed_recorded"))
+    await _answer(cb)
     tgt = db.target_by_id(tid)
     if tgt and tgt["status"] == "open":
         owner_id = int(tgt["user_id"])
@@ -1429,21 +1418,37 @@ async def cb_maxed(cb: CallbackQuery) -> None:
         owner_kb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [InlineKeyboardButton(text=i18n.t(o_lang, "btn_replace_link"), callback_data="replace_link")],
-                [InlineKeyboardButton(text="🆕 Switch to New-User Mode", callback_data=f"set_newuser:{tid}")],
-                [InlineKeyboardButton(text="▶️ Resume Now", callback_data=f"resume_target:{tid}")],
+                [InlineKeyboardButton(text=i18n.t(o_lang, "btn_switch_newuser"), callback_data=f"set_newuser:{tid}")],
+                [InlineKeyboardButton(text=i18n.t(o_lang, "btn_resume_now"), callback_data=f"resume_target:{tid}")],
             ]
         )
         try:
             await cb.bot.send_message(
                 owner_id,
-                f"🛑 <b>Max helps reached on TikTok!</b>\n\n"
-                f"A member reported TikTok blocked your link (<code>{html.escape(tgt['code'])}</code>) because it hit max assists.\n"
-                "We paused existing-user traffic for <b>6h</b> so other members can still help each other.\n\n"
-                "Choose an option below (or paste a fresh link anytime):",
+                i18n.t(o_lang, "owner_maxed_alert", code=html.escape(tgt["code"])),
                 reply_markup=owner_kb,
             )
         except Exception:
             pass
+    await push_next_to(uid, cb.bot)
+
+
+@dp.callback_query(F.data.startswith("already:"))
+async def cb_already_helped(cb: CallbackQuery) -> None:
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    if db.is_banned(uid):
+        await _answer(cb, i18n.t(lang, "banned"), show_alert=True)
+        return
+    aid = _cb_int(cb.data, 1)
+    a = db.pending_assignment(uid)
+    if aid is None or not a or a["id"] != aid:
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
+        return
+    db.fail_assignment(aid, reason="already_helped")
+    db.log_event("already_helped", uid, f"target:{a['target_id']}")
+    await _edit(cb, i18n.t(lang, "already_helped_msg"))
+    await _answer(cb)
     await push_next_to(uid, cb.bot)
 
 
@@ -1583,15 +1588,12 @@ async def cb_daily_limit(cb: CallbackQuery) -> None:
     aid = _cb_int(cb.data, 1)
     a = db.pending_assignment(uid)
     if aid is None or not a or a["id"] != aid:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     db.fail_assignment(aid, reason="daily_limit")
     db.mark_daily_limit_reached(uid, max(1, CONFIG.daily_slash_limit))
-    await _edit(
-        cb,
-        "🛑 Noted! Tasks paused for today (2/2 daily limit reached). They resume automatically after midnight EST.",
-    )
-    await _answer(cb, "Paused until reset")
+    await _edit(cb, i18n.t(lang, "limit_recorded"))
+    await _answer(cb)
 
 
 @dp.callback_query(F.data.startswith("skip:"))
@@ -1604,25 +1606,25 @@ async def cb_skip(cb: CallbackQuery) -> None:
     aid = _cb_int(cb.data, 1)
     a = db.pending_assignment(uid)
     if aid is None or not a or a["id"] != aid:
-        await _answer(cb, "Task already closed.", show_alert=True)
+        await _answer(cb, i18n.t(lang, "task_closed_toast"), show_alert=True)
         return
     tgt = db.target_by_id(a["target_id"])
     if tgt and (tgt["need_type"] if "need_type" in tgt.keys() else "any") == "new_user":
         db.fail_assignment(aid, reason="need_new_user")
-        await _edit(cb, "⏭ Skipped (new-user-only task — no strike). Checking next task…")
+        await _edit(cb, i18n.t(lang, "skipped_msg"))
         await _answer(cb)
         await push_next_to(uid, cb.bot)
         return
     db.skip_assignment(aid)
     if db.is_admin(uid):
-        await _edit(cb, "⏭ Skipped (admin optional).")
-        await _answer(cb, "Skipped")
+        await _edit(cb, i18n.t(lang, "skipped_msg"))
+        await _answer(cb)
         return
     n = db.add_strike(uid, "skipped", "skip")
-    await _edit(cb, "⏭ Skipped.")
+    await _edit(cb, i18n.t(lang, "skipped_msg"))
     if n == 2 and not db.is_admin(uid):
         try:
-            await cb.bot.send_message(uid, "Warning: skipping again will get you auto-banned.")
+            await cb.bot.send_message(uid, i18n.t(lang, "strike_warn_skip"))
         except Exception:
             pass
     if n >= AUTO_BAN_STRIKES and not db.is_admin(uid):
@@ -2596,6 +2598,21 @@ async def _send_help_nudge(
 
 async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
+        if kind == "daily_reset":
+            for u_row in payload:
+                u_id = int(u_row["user_id"])
+                u_lang = u_row.get("lang") or "en"
+                r_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_next_help"), callback_data="next_help")],
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_enter_link"), callback_data="enter_code")],
+                    ]
+                )
+                try:
+                    await bot.send_message(u_id, i18n.t(u_lang, "midnight_reset_notice"), reply_markup=r_kb)
+                except Exception:
+                    pass
+            return
         if kind == "assigned":
             for uid, a in payload:
                 await send_assignment(uid, a, bot)
