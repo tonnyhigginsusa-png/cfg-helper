@@ -801,6 +801,14 @@ class BotCoreTests(unittest.TestCase):
         a2 = db.assign_helper(201, t2["id"], t2["code"])
         db.complete_assignment(a2["id"], source="click")
         self.assertEqual(db.explain_no_target(201)["helped"], 1)
+        # Skip fallback assigns skipped open target when explicitly requested by helper/admin
+        t3 = db.set_target(201, "SKIP_TEST")
+        a_sk = db.assign_helper(100, t3["id"], t3["code"])
+        db.skip_assignment(a_sk["id"])
+        self.assertIsNone(db.next_open_target(exclude_user=100, helper_id=100))
+        a_retry = db.assign_skipped_fallback(100)
+        self.assertIsNotNone(a_retry)
+        self.assertEqual(a_retry["target_id"], t3["id"])
 
 
 if __name__ == "__main__":
