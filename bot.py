@@ -11,6 +11,7 @@ import re
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
@@ -170,6 +171,7 @@ def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMa
             InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
             InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
         ],
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_share_bot"), callback_data="share_bot")],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"),
             InlineKeyboardButton(text=i18n.t(lang, "btn_lang"), callback_data="pick_lang"),
@@ -434,6 +436,12 @@ async def on_start(msg: Message, state: FSMContext) -> None:
     await state.clear()
     u = msg.from_user
     is_new = db.register_user(u.id, u.username, u.first_name)
+    if is_new:
+        parts = (msg.text or "").split(maxsplit=1)
+        if len(parts) > 1 and parts[1].strip().startswith("ref_"):
+            raw_ref = parts[1].strip()[4:]
+            if raw_ref.isdigit():
+                db.set_referrer(u.id, int(raw_ref))
     db.ensure_admin(u.id)
     promoted = db.claim_first_admin(u.id)
     await _clear_legacy_reply_kb(msg, u.id)
@@ -656,6 +664,49 @@ async def on_code(msg: Message, state: FSMContext) -> None:
             )
     except Exception:
         log.exception("new_link fanout failed")
+
+
+def _share_pack(uid: int, lang: str) -> tuple[str, str, InlineKeyboardMarkup]:
+    uname = (db.get_state("bot_username", "tiktoksUSAbot") or "tiktoksUSAbot").lstrip("@")
+    ref_url = f"https://t.me/{uname}?start=ref_{uid}"
+    ad_txt = i18n.t(lang, "share_ad_text", url=ref_url)
+    fwd_url = f"https://t.me/share/url?url={quote(ref_url)}&text={quote(ad_txt)}"
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_send_to_friends"), url=fwd_url)],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+        ]
+    )
+    return ref_url, ad_txt, kb
+
+
+@dp.callback_query(F.data == "share_bot")
+async def cb_share_bot(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    u = db.get_user(uid)
+    refs = int(u["referrals_ok"]) if u and "referrals_ok" in u.keys() and u["referrals_ok"] else 0
+    pts = int(u["bonus_points"]) if u and "bonus_points" in u.keys() and u["bonus_points"] else 0
+    ref_url, ad_txt, kb = _share_pack(uid, lang)
+    txt = i18n.t(lang, "share_hub", url=html.escape(ref_url), ad=html.escape(ad_txt), refs=refs, pts=pts)
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb)
+
+
+@dp.message(Command("invite", "share"))
+async def cmd_share_bot(msg: Message, state: FSMContext) -> None:
+    await state.clear()
+    lang = _ensure_user(msg)
+    uid = msg.from_user.id
+    u = db.get_user(uid)
+    refs = int(u["referrals_ok"]) if u and "referrals_ok" in u.keys() and u["referrals_ok"] else 0
+    pts = int(u["bonus_points"]) if u and "bonus_points" in u.keys() and u["bonus_points"] else 0
+    ref_url, ad_txt, kb = _share_pack(uid, lang)
+    await msg.answer(
+        i18n.t(lang, "share_hub", url=html.escape(ref_url), ad=html.escape(ad_txt), refs=refs, pts=pts),
+        reply_markup=kb,
+    )
 
 
 @dp.callback_query(F.data == "howto")
@@ -1147,6 +1198,12 @@ async def _finalize_help(bot: Bot, helper_id: int, aid: int, photo_file_id: str 
     if not row:
         return None
     streak_days = db.streak_bump(helper_id)
+    ref_inviter = int(row.get("_ref_credited_inviter") or 0)
+    if ref_inviter:
+        try:
+            await bot.send_message(ref_inviter, i18n.t(_lang(ref_inviter), "ref_credited"))
+        except Exception:
+            pass
     if streak_days in (3, 5, 7, 14):
         try:
             await bot.send_message(
@@ -2617,6 +2674,23 @@ async def scheduler_events(bot: Bot) -> None:
                     code=n_row["code"],
                 )
             return
+        if kind == "viral_nudge":
+            for v_row in payload:
+                u_id = int(v_row["user_id"])
+                u_lang = v_row.get("lang") or "en"
+                ref_url, ad_txt, _ = _share_pack(u_id, u_lang)
+                fwd_url = f"https://t.me/share/url?url={quote(ref_url)}&text={quote(ad_txt)}"
+                v_kb = InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_send_to_friends"), url=fwd_url)],
+                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_bot"), callback_data="share_bot")],
+                    ]
+                )
+                try:
+                    await bot.send_message(u_id, i18n.t(u_lang, "share_nudge"), reply_markup=v_kb)
+                except Exception:
+                    pass
+            return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
             await _announce_winners(bot, names)
@@ -2806,6 +2880,12 @@ async def main() -> None:
         ),
     )
     await sync_bot_profile(bot)
+    try:
+        me = await bot.get_me()
+        if me.username:
+            db.set_state("bot_username", me.username)
+    except Exception:
+        pass
     srv = await click_tracker.start_tracker()
     t1 = asyncio.create_task(scheduler_events(bot))
     t2 = asyncio.create_task(health_sweep_loop(bot))
