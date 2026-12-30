@@ -225,6 +225,10 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN referrals_ok INTEGER NOT NULL DEFAULT 0")
         if "last_share_nudge_at" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_share_nudge_at INTEGER NOT NULL DEFAULT 0")
+        if "last_promo_at" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_promo_at INTEGER NOT NULL DEFAULT 0")
+        if "last_promo_kind" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_promo_kind TEXT NOT NULL DEFAULT ''")
         # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
         done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
         if not done:
@@ -1518,6 +1522,67 @@ def due_share_nudges(cooldown_hours: int = 24, limit: int = 12) -> list[dict]:
             uids = [int(r["user_id"]) for r in out]
             uph = ",".join("?" * len(uids))
             c.execute(f"UPDATE users SET last_share_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
+        return out
+
+
+PROMO_GAMES = ("pro_gifts", "spinner", "tree", "ticket", "slash")
+
+
+def _pick_promo_kind(user_row: sqlite3.Row | dict, has_open_target: bool, slots_filled: int) -> str:
+    """AI behavioral selector: pick the highest-converting TikTok/TikTok Pro game AD without repeating."""
+    last_kind = str(user_row["last_promo_kind"] or "")
+    daily_capped = int(user_row["helps_today"] or 0) >= max(1, int(CONFIG.daily_slash_limit or 3))
+    helps_done = int(user_row["helps_done"] or 0)
+
+    if not has_open_target:
+        order = ("pro_gifts", "slash", "ticket", "spinner", "tree")
+    elif daily_capped or helps_done >= 2:
+        order = ("pro_gifts", "tree", "spinner", "ticket", "slash")
+    elif slots_filled > 0:
+        order = ("spinner", "pro_gifts", "tree", "ticket", "slash")
+    else:
+        order = ("ticket", "pro_gifts", "spinner", "tree", "slash")
+
+    for g in order:
+        if g != last_kind:
+            return g
+    return PROMO_GAMES[0]
+
+
+def due_promo_ad_nudges(cooldown_hours: int = 8, min_age_sec: int = 900, limit: int = 18) -> list[dict]:
+    """Return non-admin, non-banned users due for a smart multi-game TikTok AD reminder."""
+    ts = now()
+    cutoff = ts - max(0, int(cooldown_hours)) * 3600
+    age_cut = ts - max(0, int(min_age_sec))
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang, u.helps_done, u.helps_today, u.last_promo_kind,
+                   t.status AS target_status, COALESCE(t.slots_filled, 0) AS slots_filled
+            FROM users u
+            LEFT JOIN targets t ON t.user_id = u.user_id
+            WHERE u.banned = 0
+              AND u.is_admin = 0
+              AND u.user_id NOT IN ({ph})
+              AND u.joined_at <= ?
+              AND COALESCE(u.last_promo_at, 0) <= ?
+              AND COALESCE(u.last_nudge_at, 0) <= ?
+            ORDER BY COALESCE(u.last_promo_at, 0) ASC, u.joined_at DESC
+            LIMIT ?
+            """,
+            [*admins, age_cut, cutoff, ts - 1800, limit],
+        ).fetchall()
+        out = []
+        for r in rows:
+            has_open = (r["target_status"] or "") == "open"
+            kind = _pick_promo_kind(r, has_open, int(r["slots_filled"] or 0))
+            c.execute(
+                "UPDATE users SET last_promo_at=?, last_promo_kind=? WHERE user_id=?",
+                (ts, kind, int(r["user_id"])),
+            )
+            out.append({"user_id": int(r["user_id"]), "lang": r["lang"] or "en", "kind": kind})
         return out
 
 
