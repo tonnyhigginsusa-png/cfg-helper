@@ -162,19 +162,13 @@ def _fmt_hms(seconds: int) -> str:
 
 
 def kb_after_start(lang: str = "en", uid: int | None = None) -> InlineKeyboardMarkup:
-    """Ultra-clean 4-row newbie inline keyboard — zero confusing clutter."""
+    """Ultra-simple phone-first menu: big Step 1 & Step 2 buttons on top, zero clutter."""
     rows = [
-        [
-            InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code"),
-            InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
-        ],
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code")],
+        [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status"),
-            InlineKeyboardButton(text=i18n.t(lang, "btn_qr_connect"), callback_data="connect_menu"),
-        ],
-        [
             InlineKeyboardButton(text=i18n.t(lang, "btn_proofs"), callback_data="proofs:0"),
-            InlineKeyboardButton(text=i18n.t(lang, "btn_lb"), callback_data="lb"),
         ],
         [
             InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"),
@@ -238,6 +232,10 @@ def kb_status(
         [InlineKeyboardButton(text=need_txt, callback_data="toggle_need")],
         [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
         [
+            InlineKeyboardButton(text=i18n.t(lang, "btn_lb"), callback_data="lb"),
+            InlineKeyboardButton(text=i18n.t(lang, "btn_qr_connect"), callback_data="connect_menu"),
+        ],
+        [
             InlineKeyboardButton(text=i18n.t(lang, "btn_refresh"), callback_data="my_status"),
             InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
         ],
@@ -257,7 +255,9 @@ def kb_assignment(
         rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=track_url)])
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_done"), callback_data=f"done:{assignment_id}")])
     elif step_open:
-        rows.append([InlineKeyboardButton(text="🚀 Step 1: Open Link & Start Timer", callback_data=f"open_task:{assignment_id}")])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_open_step1"), callback_data=f"open_task:{assignment_id}")])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_skip"), callback_data=f"skip:{assignment_id}")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
     else:
         if open_url:
             rows.append([InlineKeyboardButton(text="📲 Open in TikTok App", url=open_url)])
@@ -1080,11 +1080,7 @@ async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
         txt = i18n.t(lang, "task_dm", url=html.escape(trk_url)) + badge
         kb = kb_assignment(a["id"], lang, track_url=trk_url)
     elif not already_clicked:
-        txt = (
-            "<b>🤝 TASK — HELP A MEMBER</b>\n\n"
-            "Tap <b>🚀 Step 1: Open Link &amp; Start Timer</b> below to reveal &amp; open the link."
-            + badge
-        )
+        txt = i18n.t(lang, "task_open_intro") + badge
         kb = kb_assignment(a["id"], lang, step_open=True)
     else:
         txt = i18n.t(lang, "task_dm", url=html.escape(url)) + badge
@@ -2526,7 +2522,7 @@ async def _send_help_nudge(
     """Send a localized, 1-tap help nudge or new-link alert (admins excluded upstream)."""
     rows = []
     if aid:
-        rows.append([InlineKeyboardButton(text="🚀 Step 1: Open Link & Start Timer", callback_data=f"open_task:{int(aid)}")])
+        rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_open_step1"), callback_data=f"open_task:{int(aid)}")])
     else:
         rows.append([InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")])
     rows.append([
