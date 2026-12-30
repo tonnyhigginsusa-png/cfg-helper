@@ -691,7 +691,16 @@ class BotCoreTests(unittest.TestCase):
             self.assertNotEqual(i18n.t(lang, "welcome_back", name="Sam", users=5, helps=10, winners=1, slots=8), "welcome_back")
             self.assertNotEqual(i18n.t(lang, "btn_open_step1"), "btn_open_step1")
             self.assertNotEqual(i18n.t(lang, "task_open_intro"), "task_open_intro")
-            for k in ("btn_share_bot", "btn_send_to_friends", "share_nudge", "ref_credited"):
+            for k in (
+                "btn_share_bot", "btn_send_to_friends", "share_nudge", "ref_credited",
+                "btn_cant_help", "btn_already_helped", "btn_daily_cap", "btn_open_in_tt",
+                "already_helped_msg", "midnight_reset_notice", "limit_recorded",
+                "maxed_recorded", "btn_switch_newuser", "btn_resume_now", "btn_need_new",
+                "btn_need_old", "badge_new_user", "badge_old_user", "empty_queue_user",
+                "btn_try_latest", "timer_q_prompt", "btn_exact_time", "status_pending_hint",
+                "task_closed_toast", "skipped_msg", "strike_warn_skip", "strike_warn_fast",
+                "open_link_first_toast",
+            ):
                 self.assertNotEqual(i18n.t(lang, k), k)
             self.assertNotEqual(i18n.t(lang, "share_ad_text", url="https://t.me/bot"), "share_ad_text")
             self.assertNotEqual(
@@ -865,6 +874,32 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual(db.due_share_nudges(cooldown_hours=24), [])
         rs = db.referral_stats()
         self.assertEqual((rs["joined"], rs["active"]), (1, 1))
+
+    def test_already_helped_and_midnight_reset_clears_daily_limit(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        db.register_user(202, "bob", "Bob")
+        t1 = db.set_target(100, "LINK_A")
+        t2 = db.set_target(202, "LINK_B")
+
+        a1 = db.assign_helper(201, t1["id"], t1["code"])
+        db.fail_assignment(a1["id"], reason="already_helped")
+        self.assertEqual(db.active_strikes(201), 0)
+        # 201 moves directly to LINK_B (LINK_A excluded 24h)
+        nxt = db.next_open_target(exclude_user=201, helper_id=201)
+        self.assertEqual(nxt["code"], "LINK_B")
+
+        # 201 hits daily limit on LINK_B, then 12:00 AM EST midnight reset clears both helps_today and daily_limit block
+        a2 = db.assign_helper(201, t2["id"], t2["code"])
+        db.fail_assignment(a2["id"], reason="daily_limit")
+        db.mark_daily_limit_reached(201, 3)
+        self.assertIsNone(db.next_open_target(exclude_user=201, helper_id=201))
+
+        db.daily_reset()
+        self.assertEqual(db.get_user(201)["helps_today"], 0)
+        nxt_after = db.next_open_target(exclude_user=201, helper_id=201)
+        self.assertIsNotNone(nxt_after)
+        self.assertEqual(nxt_after["code"], "LINK_B")
 
 
 if __name__ == "__main__":
