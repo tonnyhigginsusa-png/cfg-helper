@@ -699,7 +699,7 @@ class BotCoreTests(unittest.TestCase):
                 "btn_need_old", "badge_new_user", "badge_old_user", "empty_queue_user",
                 "btn_try_latest", "timer_q_prompt", "btn_exact_time", "status_pending_hint",
                 "task_closed_toast", "skipped_msg", "strike_warn_skip", "strike_warn_fast",
-                "open_link_first_toast",
+                "open_link_first_toast", "btn_error_guide", "error_guide_msg",
             ):
                 self.assertNotEqual(i18n.t(lang, k), k)
             self.assertNotEqual(i18n.t(lang, "share_ad_text", url="https://t.me/bot"), "share_ad_text")
@@ -900,6 +900,24 @@ class BotCoreTests(unittest.TestCase):
         nxt_after = db.next_open_target(exclude_user=201, helper_id=201)
         self.assertIsNotNone(nxt_after)
         self.assertEqual(nxt_after["code"], "LINK_B")
+
+    def test_new_link_always_unpauses_and_resets_maxed_holds(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        db.register_user(202, "bob", "Bob")
+        t = db.set_target(201, "SAME_CODE", link="https://www.tiktok.com/d/1/OLD1/")
+        a = db.assign_helper(202, t["id"], t["code"])
+        db.fail_assignment(a["id"], reason="target_maxed")
+        db.pause_target_cooldown(t["id"], hours=6)
+        self.assertIsNone(db.next_open_target(exclude_user=202, helper_id=202))
+
+        # Alice posts a NEW link URL even if TikTok keeps the same code -> unpauses & clears maxed hold immediately!
+        t_new = db.set_target(201, "SAME_CODE", link="https://www.tiktok.com/d/1/NEW2/")
+        self.assertEqual(t_new["cooldown_until"], 0)
+        self.assertEqual(t_new["status"], "open")
+        nxt = db.next_open_target(exclude_user=202, helper_id=202)
+        self.assertIsNotNone(nxt)
+        self.assertEqual(nxt["id"], t_new["id"])
 
 
 if __name__ == "__main__":
