@@ -177,14 +177,24 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "✅ Yardım Ettim",
     },
     "btn_cant_help": {
-        "en": "🚫 TikTok error / Can't help",
-        "ar": "🚫 خطأ تيك توك / تعذر",
-        "fr": "🚫 Erreur TikTok / Impossible",
-        "es": "🚫 Error TikTok / No pude",
-        "zh": "🚫 无法助力",
-        "pt": "🚫 Erro TikTok / Não deu",
-        "ru": "🚫 Ошибка TikTok",
-        "tr": "🚫 TikTok Hatası",
+        "en": "❌ Unsuccessful / Can't help",
+        "ar": "❌ لم تنجح / تعذر المساعدة",
+        "fr": "❌ Échec / Impossible d'aider",
+        "es": "❌ Sin éxito / No pude ayudar",
+        "zh": "❌ 助力失败 / 无法助力",
+        "pt": "❌ Sem sucesso / Não deu",
+        "ru": "❌ Неудачно / Не получилось",
+        "tr": "❌ Başarısız / Yardım Edemedim",
+    },
+    "btn_already_helped": {
+        "en": "🔁 Helped this friend before",
+        "ar": "🔁 ساعدت هذا الصديق من قبل",
+        "fr": "🔁 Déjà aidé cet ami avant",
+        "es": "🔁 Ya ayudé a este amigo antes",
+        "zh": "🔁 之前已帮过这位好友",
+        "pt": "🔁 Já ajudei este amigo antes",
+        "ru": "🔁 Уже помогал(а) этому другу",
+        "tr": "🔁 Bu arkadaşa daha önce yardım ettim",
     },
     "btn_target_maxed": {
         "en": "✋ This user reached max helps",
@@ -197,14 +207,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "✋ Bu kişi maks. limite ulaştı",
     },
     "btn_daily_cap": {
-        "en": "🛑 Used my 2/2 daily slashes",
-        "ar": "🛑 استنفدت 2/2 اليومية",
-        "fr": "🛑 Limite 2/2 atteinte",
-        "es": "🛑 Límite 2/2 de hoy",
-        "zh": "🛑 今日 2/2 次已用完",
-        "pt": "🛑 Limite 2/2 de hoje",
-        "ru": "🛑 Лимит 2/2 на сегодня",
-        "tr": "🛑 Günlük 2/2 doldu",
+        "en": "🛑 Reached my daily help limit",
+        "ar": "🛑 وصلت للحد اليومي للمساعدات",
+        "fr": "🛑 Limite quotidienne atteinte",
+        "es": "🛑 Alcancé mi límite diario",
+        "zh": "🛑 今日助力次数已达上限",
+        "pt": "🛑 Atingi meu limite diário",
+        "ru": "🛑 Дневной лимит исчерпан",
+        "tr": "🛑 Günlük yardım limitim doldu",
     },
     "btn_skip": {
         "en": "⏭ Skip",
@@ -1364,6 +1374,392 @@ STRINGS: dict[str, dict[str, str]] = {
         "pt": "🎉 <b>+15 pontos de prioridade ganhos!</b>\n\nUm amigo que você convidou acabou de concluir a primeira ajuda real! Continue compartilhando 🚀",
         "ru": "🎉 <b>+15 баллов приоритета начислено!</b>\n\nПриглашённый вами друг только что сделал первый реальный клик! Делитесь дальше 🚀",
         "tr": "🎉 <b>+15 Öncelik Puanı Kazandın!</b>\n\nDavet ettiğin bir arkadaşın ilk gerçek yardımını az önce tamamladı! Paylaşmaya devam et 🚀",
+    },
+    "btn_open_in_tt": {
+        "en": "📲 Open in TikTok App",
+        "ar": "📲 افتح في تطبيق تيك توك",
+        "fr": "📲 Ouvrir dans TikTok",
+        "es": "📲 Abrir en TikTok",
+        "zh": "📲 在 TikTok 中打开",
+        "pt": "📲 Abrir no app TikTok",
+        "ru": "📲 Открыть в TikTok",
+        "tr": "📲 TikTok'ta Aç",
+    },
+    "already_helped_msg": {
+        "en": "🔁 <b>Got it!</b> Marked as already helped before (0 strikes, daily limit untouched). Checking the next member…",
+        "ar": "🔁 <b>تم الفهم!</b> تم تسجيل أنك ساعدت هذا الصديق من قبل (بدون أي مخالفة أو خصم يومي). جاري إحضار العضو التالي…",
+        "fr": "🔁 <b>Compris !</b> Marqué comme déjà aidé (0 pénalité). Recherche du prochain membre…",
+        "es": "🔁 <b>¡Entendido!</b> Marcado como ya ayudado antes (0 faltas). Buscando el siguiente enlace…",
+        "zh": "🔁 <b>明白！</b> 已标记为之前帮过该好友（无违规、不扣今日次数），正在切换下一位…",
+        "pt": "🔁 <b>Entendido!</b> Marcado como já ajudado antes (0 penalidades). Buscando o próximo membro…",
+        "ru": "🔁 <b>Понятно!</b> Отмечено, что вы уже помогали этому другу (0 штрафов). Ищу следующую ссылку…",
+        "tr": "🔁 <b>Anlaşıldı!</b> Daha önce yardım edildi olarak işaretlendi (ceza yok). Sıradaki üyeye geçiliyor…",
+    },
+    "midnight_reset_notice": {
+        "en": "🕛 <b>12:00 AM Reset — Fresh Daily Slashes Are Ready!</b>\n\nTikTok's daily counter reset at midnight (EST). Tap below to help members right now and move your own link to the top! 🔥",
+        "ar": "🕛 <b>تصفير منتصف الليل 12:00 AM — محاولات اليوم تجددت!</b>\n\nتم تصفير عداد المساعدات اليومي الآن! اضغط بالأسفل لمساعدة الأعضاء وصعود رابطك للأمام 🔥",
+        "fr": "🕛 <b>Réinitialisation à minuit (00h00 EST) !</b>\n\nVotre compteur TikTok quotidien est remis à zéro. Touchez ci-dessous pour aider dès maintenant ! 🔥",
+        "es": "🕛 <b>¡Reinicio de medianoche 12:00 AM!</b>\n\nLos contadores diarios de TikTok acaban de reiniciarse. ¡Toca abajo para ayudar ahora y subir tu enlace! 🔥",
+        "zh": "🕛 <b>美东午夜 12:00 次数已刷新！</b>\n\nTikTok 今日助力次数已重新清零，点击下方立即开始互助，让你的链接排在最前面！🔥",
+        "pt": "🕛 <b>Reset da Meia-Noite (12:00 AM)!</b>\n\nSeu limite diário do TikTok zerou agora! Toque abaixo para ajudar e subir seu link na fila! 🔥",
+        "ru": "🕛 <b>Обнуление в 12:00 AM — дневные клики обновлены!</b>\n\nСчётчик TikTok сбросился на новый день. Нажмите ниже, чтобы помогать и поднять свою ссылку! 🔥",
+        "tr": "🕛 <b>Gece Yarısı 12:00 Sıfırlaması — Yeni Gün Hakkın Açıldı!</b>\n\nTikTok günlük sayacı sıfırlandı! Hemen destek atıp kendi linkini öne taşımak için dokun 🔥",
+    },
+    "limit_recorded": {
+        "en": "🛑 <b>Noted! Daily limit reached.</b> Tasks paused automatically until TikTok resets at <b>12:00 AM Midnight (EST)</b>.",
+        "ar": "🛑 <b>تم الحفظ! وصلت للحد اليومي.</b> ستتوقف المهام تلقائياً حتى يتجدد العداد عند <b>12:00 منتصف الليل (EST)</b>.",
+        "fr": "🛑 <b>Noté ! Limite du jour atteinte.</b> Les tâches reprendront automatiquement à <b>00h00 (EST)</b>.",
+        "es": "🛑 <b>¡Anotado! Límite diario alcanzado.</b> Las tareas volverán automáticamente a las <b>12:00 AM (EST)</b>.",
+        "zh": "🛑 <b>已记录！今日次数已满。</b> 任务已暂停，美东时间 <b>00:00</b> 自动刷新恢复！",
+        "pt": "🛑 <b>Anotado! Limite diário atingido.</b> As tarefas voltam automaticamente à <b>meia-noite (EST)</b>.",
+        "ru": "🛑 <b>Принято! Дневной лимит исчерпан.</b> Задания автоматически возобновятся в <b>00:00 (EST)</b>.",
+        "tr": "🛑 <b>Kaydedildi! Günlük limit doldu.</b> Görevler gece <b>12:00 (EST)</b> sıfırlamasında otomatik açılacak.",
+    },
+    "maxed_recorded": {
+        "en": "✋ <b>Got it!</b> Paused that link for 6h so others aren't stuck (0 strikes, your daily count untouched). Loading next member…",
+        "ar": "✋ <b>تم!</b> تم إيقاف هذا الرابط مؤقتاً لمدة 6 ساعات حتى لا يتعطل الأعضاء (بدون أي مخالفة أو خصم). جاري تحميل التالي…",
+        "fr": "✋ <b>Compris !</b> Ce lien est mis en pause 6h (0 pénalité). Chargement du membre suivant…",
+        "es": "✋ <b>¡Entendido!</b> Pausamos ese enlace 6h (0 faltas, tu límite intacto). Buscando el siguiente…",
+        "zh": "✋ <b>收到！</b> 已暂停该链接 6 小时以免卡住队列（无违规、不扣次数），正在加载下一位…",
+        "pt": "✋ <b>Entendido!</b> Link pausado por 6h (0 penalidades). Carregando o próximo membro…",
+        "ru": "✋ <b>Понятно!</b> Ссылка поставлена на паузу на 6ч (0 штрафов). Загружаю следующую…",
+        "tr": "✋ <b>Anlaşıldı!</b> Bu link 6 saat duraklatıldı (ceza yok). Sıradaki üye yükleniyor…",
+    },
+    "owner_maxed_alert": {
+        "en": "🛑 <b>Max Helps Reached on TikTok!</b>\n\nA member reported your link (<code>{code}</code>) hit TikTok's maximum helps and needs a new link (or New-User helps).\nWe paused existing-user clicks for <b>6h</b>. Choose below or paste a fresh link:",
+        "ar": "🛑 <b>رابطك وصل للحد الأقصى في تيك توك!</b>\n\nأبلغ عضو أن رابطك (<code>{code}</code>) وصل لأقصى عدد مساعدات ويحتاج رابطاً جديداً (أو مستخدماً جديداً).\nأوقفنا ضغطات الحسابات القديمة لمدة <b>6 ساعات</b>. اختر بالأسفل أو أرسل رابطاً جديداً:",
+        "fr": "🛑 <b>Maximum d'aides atteint sur TikTok !</b>\n\nVotre lien (<code>{code}</code>) a atteint sa limite et nécessite un nouveau lien (ou de nouveaux utilisateurs). Pause de 6h activée — choisissez ci-dessous :",
+        "es": "🛑 <b>¡Máximo de ayudas alcanzado en TikTok!</b>\n\nTu enlace (<code>{code}</code>) alcanzó el límite y necesita un enlace nuevo (o usuarios nuevos). Pausamos 6h — elige abajo:",
+        "zh": "🛑 <b>TikTok 助力已达上限！</b>\n\n有成员反馈你的链接 (<code>{code}</code>) 已达上限，需要更换新链接（或新用户助力）。已暂缓老用户点击 6 小时，请下方选择或粘贴新链接：",
+        "pt": "🛑 <b>Limite máximo de ajudas atingido no TikTok!</b>\n\nSeu link (<code>{code}</code>) atingiu o máximo e precisa de um novo link (ou novos usuários). Pausamos por 6h — escolha abaixo:",
+        "ru": "🛑 <b>Достигнут лимит помощей в TikTok!</b>\n\nВаша ссылка (<code>{code}</code>) достигла максимума — нужна новая ссылка (или новые пользователи). Пауза 6ч — выберите ниже:",
+        "tr": "🛑 <b>TikTok Maksimum Yardım Sınırına Ulaştı!</b>\n\nLinkin (<code>{code}</code>) maksimuma ulaştı ve yeni link (veya yeni kullanıcı) gerekiyor. 6 saat duraklatıldı — aşağıdan seç veya yeni link gönder:",
+    },
+    "btn_switch_newuser": {
+        "en": "🆕 Switch to New-User Mode",
+        "ar": "🆕 تحويل إلى وضع المستخدم الجديد",
+        "fr": "🆕 Passer en mode Nouvel utilisateur",
+        "es": "🆕 Cambiar a Modo Usuario Nuevo",
+        "zh": "🆕 切换为新用户模式",
+        "pt": "🆕 Mudar para Modo Novo Usuário",
+        "ru": "🆕 Режим новых пользователей",
+        "tr": "🆕 Yeni Kullanıcı Moduna Geç",
+    },
+    "btn_resume_now": {
+        "en": "▶️ Resume My Link Now",
+        "ar": "▶️ استئناف رابطي الآن",
+        "fr": "▶️ Reprendre mon lien",
+        "es": "▶️ Reanudar mi enlace",
+        "zh": "▶️ 立即恢复我的链接",
+        "pt": "▶️ Retomar meu link agora",
+        "ru": "▶️ Возобновить ссылку",
+        "tr": "▶️ Linkimi Şimdi Devam Ettir",
+    },
+    "btn_goal_label": {
+        "en": "🎯 Clicks Goal: {goal} (Tap to change)",
+        "ar": "🎯 هدف المساعدات: {goal} (اضغط للتغيير)",
+        "fr": "🎯 Objectif : {goal} clics (Modifier)",
+        "es": "🎯 Meta: {goal} clics (Cambiar)",
+        "zh": "🎯 目标人数：{goal}（点击修改）",
+        "pt": "🎯 Meta: {goal} cliques (Alterar)",
+        "ru": "🎯 Цель: {goal} кликов (Изменить)",
+        "tr": "🎯 Hedef: {goal} tık (Değiştir)",
+    },
+    "btn_need_new": {
+        "en": "🆕 Needs New User: YES (Tap to toggle)",
+        "ar": "🆕 يتطلب مستخدماً جديداً: نعم (اضغط للتبديل)",
+        "fr": "🆕 Nouvel utilisateur requis : OUI",
+        "es": "🆕 Solo Usuario Nuevo: SÍ",
+        "zh": "🆕 仅限新用户：是（点击切换）",
+        "pt": "🆕 Precisa Novo Usuário: SIM",
+        "ru": "🆕 Нужен новый аккаунт: ДА",
+        "tr": "🆕 Yeni Kullanıcı Gerekli: EVET",
+    },
+    "btn_need_old": {
+        "en": "✅ Old/Existing Users OK (Tap if ~99%)",
+        "ar": "✅ الحسابات القديمة مقبولة (اضغط عند 99%)",
+        "fr": "✅ Anciens comptes OK (Appuyer à 99%)",
+        "es": "✅ Cuentas existentes OK (Toca al 99%)",
+        "zh": "✅ 老用户可助力（约 99% 时可切换）",
+        "pt": "✅ Contas antigas OK (Toque em 99%)",
+        "ru": "✅ Подходят старые аккаунты",
+        "tr": "✅ Eski Hesaplar Uygun (%99'da değiştir)",
+    },
+    "badge_new_user": {
+        "en": "\n⚠️ <b>Needs NEW or 30d-inactive TikTok account</b>",
+        "ar": "\n⚠️ <b>يحتاج حساب تيك توك جديد أو غير نشط 30 يوماً</b>",
+        "fr": "\n⚠️ <b>Nécessite un compte TikTok NOUVEAU ou inactif 30j</b>",
+        "es": "\n⚠️ <b>Requiere cuenta TikTok NUEVA o inactiva +30d</b>",
+        "zh": "\n⚠️ <b>需要 TikTok 新用户或 30 天未登录账号</b>",
+        "pt": "\n⚠️ <b>Precisa conta TikTok NOVA ou inativa 30d</b>",
+        "ru": "\n⚠️ <b>Нужен НОВЫЙ или неактивный 30д аккаунт TikTok</b>",
+        "tr": "\n⚠️ <b>YENİ veya 30 gün aktif olmayan TikTok hesabı gerekir</b>",
+    },
+    "badge_old_user": {
+        "en": "\n✅ <b>Existing TikTok accounts can slash this</b>",
+        "ar": "\n✅ <b>حسابات تيك توك الحالية يمكنها مساعدة هذا الرابط</b>",
+        "fr": "\n✅ <b>Les comptes TikTok existants peuvent aider</b>",
+        "es": "\n✅ <b>Cuentas TikTok actuales pueden ayudar este enlace</b>",
+        "zh": "\n✅ <b>现有 TikTok 老账号即可助力</b>",
+        "pt": "\n✅ <b>Contas TikTok existentes podem ajudar</b>",
+        "ru": "\n✅ <b>Обычные аккаунты TikTok подходят</b>",
+        "tr": "\n✅ <b>Mevcut TikTok hesapları bu linke yardım edebilir</b>",
+    },
+    "daily_cap_reached": {
+        "en": "🛑 You already used <b>{used}/{cap}</b> daily TikTok slashes today! Limits reset automatically at <b>12:00 AM Midnight (EST)</b>.",
+        "ar": "🛑 لقد استخدمت <b>{used}/{cap}</b> مساعدات اليوم بالفعل! يتجدد العداد تلقائياً عند <b>12:00 منتصف الليل (EST)</b>.",
+        "fr": "🛑 Vous avez déjà utilisé vos <b>{used}/{cap}</b> aides du jour ! Réinitialisation automatique à <b>00h00 (EST)</b>.",
+        "es": "🛑 ¡Ya usaste <b>{used}/{cap}</b> ayudas hoy! Se reinicia automáticamente a las <b>12:00 AM (EST)</b>.",
+        "zh": "🛑 你今天已完成 <b>{used}/{cap}</b> 次助力！次数将在美东 <b>00:00</b> 自动刷新。",
+        "pt": "🛑 Você já usou <b>{used}/{cap}</b> ajudas hoje! Tudo reseta automaticamente à <b>meia-noite (EST)</b>.",
+        "ru": "🛑 Вы уже использовали <b>{used}/{cap}</b> кликов за сегодня! Сброс в <b>00:00 (EST)</b>.",
+        "tr": "🛑 Bugün <b>{used}/{cap}</b> günlük yardım hakkını kullandın! Gece <b>12:00 (EST)</b>'de sıfırlanır.",
+    },
+    "empty_queue_user": {
+        "en": "📭 <b>No other open links in the queue right now!</b>\n\nPaste your TikTok link below to go live, and we'll notify you as soon as a new link opens!",
+        "ar": "📭 <b>لا توجد روابط نشطة أخرى في الدور حالياً!</b>\n\nأرسل رابط تيك توك الخاص بك بالأسفل، وسننبهك فور دخول أي رابط جديد!",
+        "fr": "📭 <b>Aucun autre lien actif dans la file pour le moment !</b>\n\nCollez votre lien TikTok ci-dessous et nous vous préviendrons dès qu'un lien s'ouvre !",
+        "es": "📭 <b>¡No hay otros enlaces activos en la fila ahora!</b>\n\nPega tu enlace de TikTok abajo y te avisaremos apenas entre uno nuevo.",
+        "zh": "📭 <b>队列中暂时没有其他链接！</b>\n\n请先粘贴你的 TikTok 链接上线，一有新链接我们会立刻通知你！",
+        "pt": "📭 <b>Nenhum outro link ativo na fila agora!</b>\n\nCole seu link TikTok abaixo e avisaremos assim que surgir um novo!",
+        "ru": "📭 <b>Сейчас нет других активных ссылок в очереди!</b>\n\nВставьте свою ссылку ниже, и мы сразу оповестим о новой!",
+        "tr": "📭 <b>Şu an sırada başka aktif link yok!</b>\n\nTikTok linkini aşağıdan ekle, yeni bir link geldiğinde hemen haber verelim!",
+    },
+    "empty_paused": {
+        "en": "⏸️ <b>{paused} open link(s) are currently on a 6h cooldown</b> after reaching TikTok's limit. We'll notify you as soon as a fresh link opens!",
+        "ar": "⏸️ <b>يوجد {paused} رابطاً متوقفاً مؤقتاً لمدة 6 ساعات</b> بعد وصوله للحد الأقصى في تيك توك. سنبلغك فور توفر رابط جديد!",
+        "fr": "⏸️ <b>{paused} lien(s) en pause 6h</b> après limite TikTok. Vous serez prévenu dès qu'un nouveau lien arrive !",
+        "es": "⏸️ <b>{paused} enlace(s) en pausa 6h</b> por límite de TikTok. ¡Te avisaremos apenas abra uno nuevo!",
+        "zh": "⏸️ <b>有 {paused} 条链接因达上限暂停 6 小时</b>，有新链接时我们会立即通知你！",
+        "pt": "⏸️ <b>{paused} link(s) em pausa de 6h</b> após limite do TikTok. Avisaremos assim que abrir um novo!",
+        "ru": "⏸️ <b>{paused} ссылок на паузе 6ч</b> из-за лимита TikTok. Мы сообщим о новых!",
+        "tr": "⏸️ <b>{paused} link TikTok limiti nedeniyle 6 saat duraklatıldı.</b> Yeni link gelince hemen haber vereceğiz!",
+    },
+    "empty_skipped": {
+        "en": "⏭️ <b>{skipped} skipped / {paused} paused open link(s) available.</b>\n\nTap <b>🔄 Try Latest Link Now</b> below to open the latest link right away!",
+        "ar": "⏭️ <b>يوجد {skipped} رابط متخطّى / {paused} متوقف حالياً.</b>\n\nاضغط <b>🔄 جرّب أحدث رابط الآن</b> بالأسفل لفتحه فوراً!",
+        "fr": "⏭️ <b>{skipped} lien(s) passé(s) / {paused} en pause disponible(s).</b>\n\nTouchez <b>🔄 Essayer le dernier lien</b> ci-dessous !",
+        "es": "⏭️ <b>Hay {skipped} omitido(s) / {paused} pausado(s).</b>\n\nToca <b>🔄 Probar último enlace</b> abajo ahora.",
+        "zh": "⏭️ <b>有 {skipped} 个已跳过 / {paused} 个暂停中的链接。</b>\n\n点击下方 <b>🔄 立即尝试最新链接</b> 即可打开！",
+        "pt": "⏭️ <b>{skipped} pulado(s) / {paused} pausado(s) disponível(is).</b>\n\nToque em <b>🔄 Tentar Último Link</b> abaixo!",
+        "ru": "⏭️ <b>Есть {skipped} пропущенных / {paused} на паузе.</b>\n\nНажмите <b>🔄 Открыть последнюю ссылку</b> ниже!",
+        "tr": "⏭️ <b>{skipped} atlanmış / {paused} duraklatılmış link mevcut.</b>\n\nEn yeni linki açmak için <b>🔄 En Yeni Linki Dene</b>'ye dokun!",
+    },
+    "btn_try_latest": {
+        "en": "🔄 Try Latest Link Now",
+        "ar": "🔄 جرّب أحدث رابط الآن",
+        "fr": "🔄 Essayer le dernier lien",
+        "es": "🔄 Probar último enlace",
+        "zh": "🔄 立即尝试最新链接",
+        "pt": "🔄 Tentar Último Link",
+        "ru": "🔄 Открыть последнюю ссылку",
+        "tr": "🔄 En Yeni Linki Dene",
+    },
+    "timer_q_prompt": {
+        "en": "\n\n⏱ <b>How much time is left on TikTok?</b> (Max 8/8 in 24h — tap below so urgent links go first!)",
+        "ar": "\n\n⏱ <b>كم الوقت المتبقي في تيك توك؟</b> (الحد 8/8 خلال 24 ساعة — اختر بالأسفل لتُعطى الأولوية للروابط العاجلة!)",
+        "fr": "\n\n⏱ <b>Combien de temps reste-t-il sur TikTok ?</b> (Max 8/8 en 24h — touchez ci-dessous pour prioriser !)",
+        "es": "\n\n⏱ <b>¿Cuánto tiempo queda en TikTok?</b> (Máx 8/8 en 24h — toca abajo para priorizar enlaces urgentes!)",
+        "zh": "\n\n⏱ <b>TikTok 倒计时还剩多少？</b>（24小时最多 8/8 次 — 点击下方让紧急链接优先！）",
+        "pt": "\n\n⏱ <b>Quanto tempo resta no TikTok?</b> (Máx 8/8 em 24h — toque abaixo para priorizar links urgentes!)",
+        "ru": "\n\n⏱ <b>Сколько времени осталось в TikTok?</b> (Макс. 8/8 за 24ч — нажмите ниже для приоритета!)",
+        "tr": "\n\n⏱ <b>TikTok'ta ne kadar süre kaldı?</b> (24 saatte maks. 8/8 — acil linklere öncelik için aşağıya dokun!)",
+    },
+    "btn_exact_time": {
+        "en": "✍️ Exact Time",
+        "ar": "✍️ وقت محدد",
+        "fr": "✍️ Heure exacte",
+        "es": "✍️ Tiempo exacto",
+        "zh": "✍️ 手动输入",
+        "pt": "✍️ Tempo exato",
+        "ru": "✍️ Ввести время",
+        "tr": "✍️ Tam Süre",
+    },
+    "status_card": {
+        "en": (
+            "<b>📊 MY STATUS</b>\n"
+            "• Helpers received: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Total helps: <b>{helps}</b> · Winners helped: <b>{wins_helped}</b> · Bonus: <b>{bonus_pts} pts</b>\n"
+            "• Link mode: <b>{need_str}</b>\n"
+            "• Status: <b>{status}</b> · Queue timer: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Code: <code>{code}</code>\n"
+            "• Link: <code>{link}</code>\n"
+            "• TikTok profile: {profile}\n\n"
+            "<i>Link expired or maxed in TikTok? Tap Replace or paste a new link anytime!</i>"
+        ),
+        "ar": (
+            "<b>📊 حالتي وتقدمي</b>\n"
+            "• المساعدات المستلمة: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• إجمالي مساعداتك: <b>{helps}</b> · فائزون ساعدتهم: <b>{wins_helped}</b> · نقاطك: <b>{bonus_pts}</b>\n"
+            "• نوع الرابط: <b>{need_str}</b>\n"
+            "• الحالة: <b>{status}</b> · الوقت المتبقي: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• الكود: <code>{code}</code>\n"
+            "• الرابط: <code>{link}</code>\n"
+            "• حساب تيك توك: {profile}\n\n"
+            "<i>انتهى الرابط أو وصل للحد الأقصى؟ اضغط استبدال أو أرسل رابطاً جديداً في أي وقت!</i>"
+        ),
+        "fr": (
+            "<b>📊 MON STATUT</b>\n"
+            "• Aides reçues : <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Total d'aides : <b>{helps}</b> · Gagnants aidés : <b>{wins_helped}</b> · Bonus : <b>{bonus_pts} pts</b>\n"
+            "• Mode du lien : <b>{need_str}</b>\n"
+            "• Statut : <b>{status}</b> · Délai : <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Code : <code>{code}</code>\n"
+            "• Lien : <code>{link}</code>\n"
+            "• Profil TikTok : {profile}\n\n"
+            "<i>Lien expiré ou max atteint ? Remplacez ou collez un nouveau lien à tout moment !</i>"
+        ),
+        "es": (
+            "<b>📊 MI ESTADO</b>\n"
+            "• Ayudas recibidas: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Ayudas totales: <b>{helps}</b> · Ganadores ayudados: <b>{wins_helped}</b> · Bonus: <b>{bonus_pts} pts</b>\n"
+            "• Modo: <b>{need_str}</b>\n"
+            "• Estado: <b>{status}</b> · Tiempo: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Código: <code>{code}</code>\n"
+            "• Enlace: <code>{link}</code>\n"
+            "• Perfil TikTok: {profile}\n\n"
+            "<i>¿Expiró o llegó al máximo? ¡Toca Reemplazar o pega un enlace nuevo cuando quieras!</i>"
+        ),
+        "zh": (
+            "<b>📊 我的状态</b>\n"
+            "• 已获助力：<b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• 累计助力：<b>{helps}</b> · 帮赢人数：<b>{wins_helped}</b> · 积分：<b>{bonus_pts}</b>\n"
+            "• 链接模式：<b>{need_str}</b>\n"
+            "• 状态：<b>{status}</b> · 剩余时间：<b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• 邀请码：<code>{code}</code>\n"
+            "• 链接：<code>{link}</code>\n"
+            "• TikTok 账号：{profile}\n\n"
+            "<i>链接过期或达上限？随时点击更换或直接发送新链接！</i>"
+        ),
+        "pt": (
+            "<b>📊 MEU STATUS</b>\n"
+            "• Ajudas recebidas: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Total de ajudas: <b>{helps}</b> · Ganhadores: <b>{wins_helped}</b> · Bônus: <b>{bonus_pts} pts</b>\n"
+            "• Modo: <b>{need_str}</b>\n"
+            "• Status: <b>{status}</b> · Tempo na fila: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Código: <code>{code}</code>\n"
+            "• Link: <code>{link}</code>\n"
+            "• Perfil TikTok: {profile}\n\n"
+            "<i>Link expirou ou bateu o máximo? Troque ou cole um novo link quando quiser!</i>"
+        ),
+        "ru": (
+            "<b>📊 МОЙ СТАТУС</b>\n"
+            "• Получено кликов: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Всего помощей: <b>{helps}</b> · Побед: <b>{wins_helped}</b> · Бонус: <b>{bonus_pts} б.</b>\n"
+            "• Режим: <b>{need_str}</b>\n"
+            "• Статус: <b>{status}</b> · Таймер: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Код: <code>{code}</code>\n"
+            "• Ссылка: <code>{link}</code>\n"
+            "• Профиль TikTok: {profile}\n\n"
+            "<i>Ссылка истекла или достигла лимита? Замените её в любой момент!</i>"
+        ),
+        "tr": (
+            "<b>📊 DURUMUM</b>\n"
+            "• Alınan yardım: <b>{filled}/{needed}</b>  {bar}\n"
+            "{daily_line}\n"
+            "• Toplam yardım: <b>{helps}</b> · Kazanan desteği: <b>{wins_helped}</b> · Puan: <b>{bonus_pts}</b>\n"
+            "• Mod: <b>{need_str}</b>\n"
+            "• Durum: <b>{status}</b> · Süre: <b>{q_left}</b>\n"
+            "{extra_lines}"
+            "• Kod: <code>{code}</code>\n"
+            "• Link: <code>{link}</code>\n"
+            "• TikTok profili: {profile}\n\n"
+            "<i>Linkin süresi doldu veya limite ulaştıysa istediğin zaman yenisini gönderebilirsin!</i>"
+        ),
+    },
+    "daily_left_line": {
+        "en": "• Daily slashes left: <b>{left}/{cap}</b> (resets 12:00 AM EST)",
+        "ar": "• المساعدات المتبقية اليوم: <b>{left}/{cap}</b> (تتجدد 12:00 AM EST)",
+        "fr": "• Aides restantes aujourd'hui : <b>{left}/{cap}</b> (reset 00h00 EST)",
+        "es": "• Ayudas disponibles hoy: <b>{left}/{cap}</b> (reinicia 12:00 AM EST)",
+        "zh": "• 今日剩余助力次数：<b>{left}/{cap}</b>（美东 00:00 重置）",
+        "pt": "• Ajudas restantes hoje: <b>{left}/{cap}</b> (reseta 12:00 AM EST)",
+        "ru": "• Кликов на сегодня: <b>{left}/{cap}</b> (сброс в 00:00 EST)",
+        "tr": "• Bugün kalan yardım: <b>{left}/{cap}</b> (gece 12:00 EST sıfırlanır)",
+    },
+    "status_pending_hint": {
+        "en": "\n📩 You have a pending task — tap <b>🤝 2. Help Someone</b>.",
+        "ar": "\n📩 لديك مهمة بانتظارك — اضغط <b>🤝 2. ساعد عضواً</b>.",
+        "fr": "\n📩 Vous avez une tâche en attente — touchez <b>🤝 2. Aider un membre</b>.",
+        "es": "\n📩 Tienes una tarea pendiente — toca <b>🤝 2. Ayudar a alguien</b>.",
+        "zh": "\n📩 你有待完成任务 — 点击 <b>🤝 2. 帮助他人</b>。",
+        "pt": "\n📩 Você tem uma tarefa pendente — toque em <b>🤝 2. Ajudar alguém</b>.",
+        "ru": "\n📩 У вас есть активное задание — нажмите <b>🤝 2. Помочь другу</b>.",
+        "tr": "\n📩 Bekleyen görevin var — <b>🤝 2. Birine Yardım Et</b>'e dokun.",
+    },
+    "task_closed_toast": {
+        "en": "Task expired or already closed.",
+        "ar": "انتهت المهمة أو أُغلقت بالفعل.",
+        "fr": "Tâche déjà expirée ou fermée.",
+        "es": "Tarea expirada o ya cerrada.",
+        "zh": "该任务已过期或已关闭。",
+        "pt": "Tarefa expirada ou já fechada.",
+        "ru": "Задание уже истекло или закрыто.",
+        "tr": "Görev süresi doldu veya kapandı.",
+    },
+    "skipped_msg": {
+        "en": "⏭ Skipped.",
+        "ar": "⏭ تم التخطي.",
+        "fr": "⏭ Passé.",
+        "es": "⏭ Saltado.",
+        "zh": "⏭ 已跳过。",
+        "pt": "⏭ Pulado.",
+        "ru": "⏭ Пропущено.",
+        "tr": "⏭ Geçildi.",
+    },
+    "strike_warn_skip": {
+        "en": "⚠️ Warning: skipping again will auto-ban your account.",
+        "ar": "⚠️ تحذير: تكرار التخطي مرة أخرى سيؤدي لحظرك تلقائياً.",
+        "fr": "⚠️ Attention : un autre passage entraînera un bannissement.",
+        "es": "⚠️ Aviso: saltar otra vez bloqueará tu cuenta automáticamente.",
+        "zh": "⚠️ 警告：再次跳过将自动封禁账号。",
+        "pt": "⚠️ Aviso: pular novamente vai banir sua conta automaticamente.",
+        "ru": "⚠️ Предупреждение: следующий пропуск приведёт к бану.",
+        "tr": "⚠️ Uyarı: tekrar atlarsan hesabın otomatik engellenir.",
+    },
+    "strike_warn_fast": {
+        "en": "⚠️ Warning: 1 more fast-click strike and you will be auto-banned.",
+        "ar": "⚠️ تحذير: مخالفة سرعة أخرى وستُحظر تلقائياً.",
+        "fr": "⚠️ Attention : encore 1 avertissement de clic rapide = bannissement.",
+        "es": "⚠️ Aviso: 1 falta más por clic rápido y serás bloqueado.",
+        "zh": "⚠️ 警告：再有 1 次过快点击将被自动封禁。",
+        "pt": "⚠️ Aviso: mais 1 aviso de clique rápido e você será banido.",
+        "ru": "⚠️ Предупреждение: ещё 1 быстрый клик и будет авто-бан.",
+        "tr": "⚠️ Uyarı: 1 hızlı tık uyarısı daha alırsan engellenirsin.",
+    },
+    "open_link_first_toast": {
+        "en": "Open the TikTok link first before tapping ✅ I helped!",
+        "ar": "افتح رابط تيك توك أولاً ثم اضغط ✅ قمت بالمساعدة!",
+        "fr": "Ouvrez d'abord le lien TikTok avant de confirmer !",
+        "es": "¡Abre el enlace de TikTok primero antes de confirmar!",
+        "zh": "请先打开 TikTok 链接再点击 ✅ 我已助力！",
+        "pt": "Abra o link do TikTok primeiro antes de confirmar!",
+        "ru": "Сначала откройте ссылку TikTok, затем подтверждайте!",
+        "tr": "Önce TikTok linkini açıp sonra ✅ Yardım Ettim'e bas!",
+    },
+    "wait_gap_toast": {
+        "en": "Please wait {sec}s and finish slashing in TikTok first.",
+        "ar": "انتظر {sec} ثانية وأكمل المساعدة داخل تيك توك أولاً.",
+        "fr": "Patientez {sec}s et terminez dans TikTok d'abord.",
+        "es": "Espera {sec}s y termina primero dentro de TikTok.",
+        "zh": "请等待 {sec} 秒并在 TikTok 中完成助力。",
+        "pt": "Aguarde {sec}s e conclua no TikTok primeiro.",
+        "ru": "Подождите {sec}с и завершите переход в TikTok.",
+        "tr": "Lütfen {sec} sn bekleyip TikTok'ta işlemi tamamla.",
     },
 }
 
