@@ -101,7 +101,8 @@ def tick(force_winner: bool = False) -> dict:
         "expired": 0, "expired_rows": [], "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
         "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [],
-        "viral_nudges": [], "promo_nudges": [], "daily_reset_users": [],
+        "viral_nudges": [], "promo_nudges": [], "news_updates": [],
+        "auto_backup_due": False, "daily_reset_users": [],
     }
     today = db.today_str()
     prev_day = db.get_state("last_daily_reset_day", "")
@@ -110,6 +111,9 @@ def tick(force_winner: bool = False) -> dict:
         db.set_state("last_daily_reset_day", today)
         if prev_day:
             out["daily_reset_users"] = reset_users
+    if db.get_state("last_auto_backup_day", "") != today:
+        db.set_state("last_auto_backup_day", today)
+        out["auto_backup_due"] = True
 
     ai_res = ai_brain.run_cycle(force=False)
     out["ai_notices"] = ai_res.get("notices") or []
@@ -132,6 +136,8 @@ def tick(force_winner: bool = False) -> dict:
         out["viral_nudges"] = db.due_share_nudges(cooldown_hours=24, limit=12)
     if ai_brain.is_promo_ads_auto():
         out["promo_nudges"] = db.due_promo_ad_nudges(cooldown_hours=8, min_age_sec=900, limit=18)
+    if ai_brain.is_news_auto():
+        out["news_updates"] = db.due_news_updates(cooldown_hours=18, min_age_sec=1800, limit=15)
     # auto-confirm is OFF by default: a slot must be a real "I did it" tap.
     out["auto_done"] = auto_confirm() if db.get_state("auto_confirm", "0") == "1" else []
     out["ready"] = [dict(r) for r in db.queue_ready()]
@@ -175,6 +181,10 @@ async def loop(on_event) -> None:
                 await on_event("viral_nudge", res["viral_nudges"])
             if res.get("promo_nudges"):
                 await on_event("promo_nudge", res["promo_nudges"])
+            if res.get("news_updates"):
+                await on_event("news_update", res["news_updates"])
+            if res.get("auto_backup_due"):
+                await on_event("auto_backup", db.today_str())
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
