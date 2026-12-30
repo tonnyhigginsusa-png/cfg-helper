@@ -34,6 +34,7 @@ from aiogram.types import (
     ReplyKeyboardRemove,
 )
 
+import ad_cards
 import ai_brain
 import click_tracker
 import dashboard
@@ -736,12 +737,32 @@ async def cb_howto(cb: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     lang = _lang(cb.from_user.id)
     hk = kb_after_start(lang, uid=cb.from_user.id)
-    hk.inline_keyboard.insert(-1, [InlineKeyboardButton(text=i18n.t(lang, "btn_error_guide"), callback_data="help_tips")])
+    hk.inline_keyboard.insert(-1, [
+        InlineKeyboardButton(text=i18n.t(lang, "btn_games_hub"), callback_data="games_hub"),
+        InlineKeyboardButton(text=i18n.t(lang, "btn_error_guide"), callback_data="help_tips"),
+    ])
     await _edit(
         cb,
         i18n.t(lang, "howto", slots=CONFIG.slots_per_split, hours=CONFIG.deadline_hours),
         reply_markup=hk,
     )
+    await _answer(cb)
+
+
+@dp.callback_query(F.data == "games_hub")
+async def cb_games_hub(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    lang = _lang(cb.from_user.id)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_paste_game_link"), callback_data="enter_code")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu"),
+            ],
+        ]
+    )
+    await _edit(cb, i18n.t(lang, "games_hub_msg"), reply_markup=kb)
     await _answer(cb)
 
 
@@ -2141,6 +2162,7 @@ async def cb_adm_bc_proof(cb: CallbackQuery) -> None:
             pass
     await _answer(cb, "Broadcasted to members ✅")
 
+
 @dp.message(Command("admin"))
 async def cmd_admin(msg: Message) -> None:
     if not db.is_admin(msg.from_user.id):
@@ -2166,6 +2188,35 @@ async def cmd_backup_db(msg: Message) -> None:
                 os.remove(tmp)
         except OSError:
             pass
+
+
+@dp.callback_query(F.data == "adm:toggle_promo_ads")
+async def cb_adm_toggle_promo_ads(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    cur = ai_brain.is_promo_ads_auto()
+    db.set_state("ai_promo_ads", "0" if cur else "1")
+    db.log_event("ai_promo_ads", cb.from_user.id, "off" if cur else "on")
+    txt, kb = dashboard._ai_view()
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb, f"Game Promo Ads {'OFF' if cur else 'ON'}")
+
+
+@dp.callback_query(F.data == "adm:send_promo_now")
+async def cb_adm_send_promo_now(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    due = db.due_promo_ad_nudges(cooldown_hours=0, min_age_sec=0, limit=50)
+    sent = 0
+    for row in due:
+        if await _send_promo_ad(cb.bot, int(row["user_id"]), row.get("lang") or "en", row.get("kind") or "spinner"):
+            sent += 1
+        await asyncio.sleep(0.05)
+    # Also preview one card directly to the triggering admin so they can verify how it looks!
+    await _send_promo_ad(cb.bot, cb.from_user.id, _lang(cb.from_user.id), "pro_gifts")
+    await _answer(cb, f"Sent {sent} promo AD(s) + preview in DM ✅", show_alert=True)
 
 
 @dp.callback_query(F.data == "adm:backup_db")
@@ -2616,6 +2667,44 @@ async def _send_help_nudge(
         pass
 
 
+async def _send_promo_ad(bot: Bot, uid: int, lang: str, kind: str) -> bool:
+    """Send a localized illustrated TikTok mini-game AD reminder with cached Telegram file_id."""
+    clean_kind = kind if kind in ad_cards.GAME_KINDS else "spinner"
+    s = db.public_stats(uid)
+    cap_key = f"ad_cap_{clean_kind}"
+    cap = i18n.t(lang, cap_key, users=f"{s['users']:,}")
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_paste_game_link"), callback_data="enter_code")],
+            [
+                InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help"),
+                InlineKeyboardButton(text=i18n.t(lang, "btn_games_hub"), callback_data="games_hub"),
+            ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+        ]
+    )
+    fid_key = f"promo_fid_{clean_kind}"
+    cached_fid = db.get_state(fid_key, "")
+    if cached_fid:
+        try:
+            await bot.send_photo(uid, cached_fid, caption=cap, reply_markup=kb)
+            return True
+        except Exception:
+            db.set_state(fid_key, "")
+    try:
+        card_path = ad_cards.generate_promo_card(clean_kind)
+        res = await bot.send_photo(uid, FSInputFile(card_path), caption=cap, reply_markup=kb)
+        if res.photo:
+            db.set_state(fid_key, res.photo[-1].file_id)
+        return True
+    except Exception:
+        try:
+            await bot.send_message(uid, cap, reply_markup=kb)
+            return True
+        except Exception:
+            return False
+
+
 async def scheduler_events(bot: Bot) -> None:
     async def on_event(kind: str, payload) -> None:
         if kind == "daily_reset":
@@ -2727,6 +2816,16 @@ async def scheduler_events(bot: Bot) -> None:
                     await bot.send_message(u_id, i18n.t(u_lang, "share_nudge"), reply_markup=v_kb)
                 except Exception:
                     pass
+            return
+        if kind == "promo_nudge":
+            for p_row in payload:
+                await _send_promo_ad(
+                    bot,
+                    int(p_row["user_id"]),
+                    p_row.get("lang") or "en",
+                    p_row.get("kind") or "spinner",
+                )
+                await asyncio.sleep(0.05)
             return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
