@@ -159,7 +159,7 @@ def now() -> int:
 def conn():
     c = sqlite3.connect(CONFIG.db_path, timeout=30)
     c.row_factory = sqlite3.Row
-    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("PRAGMA journal_mode=DELETE")
     c.execute("PRAGMA foreign_keys=ON")
     try:
         yield c
@@ -213,6 +213,26 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0")
         if "last_nudge_at" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_nudge_at INTEGER NOT NULL DEFAULT 0")
+        # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
+        done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
+        if not done:
+            ts = now()
+            fresh_dl = ts + CONFIG.deadline_hours * 3600
+            c.execute(
+                "UPDATE targets SET status='open', cooldown_until=0,"
+                " deadline_at=(CASE WHEN deadline_at > ? THEN deadline_at ELSE ? END)"
+                " WHERE status='expired' AND slots_filled < slots_needed"
+                " AND EXISTS(SELECT 1 FROM users u WHERE u.user_id=targets.user_id AND COALESCE(u.banned,0)=0)"
+                " AND ("
+                "   created_at >= ?"
+                "   OR EXISTS(SELECT 1 FROM bot_log b WHERE b.kind='health_expired' AND b.user_id=targets.user_id)"
+                " )",
+                (fresh_dl, fresh_dl, ts - 48 * 3600),
+            )
+            c.execute(
+                "INSERT INTO campaign(k,v) VALUES('restored_auto_expired_v1','1')"
+                " ON CONFLICT(k) DO UPDATE SET v='1'"
+            )
 
 
 def get_state(k: str, default: str | None = None) -> str | None:
