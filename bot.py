@@ -2308,24 +2308,66 @@ async def cb_adm_wake_idle(cb: CallbackQuery) -> None:
         await _answer(cb, "admin only", True)
         return
     ts = db.now()
-    cut = ts - 2 * 3600
     admins = tuple(CONFIG.admin_ids) or (-1,)
     ph = ",".join("?" * len(admins))
     with db.conn() as c:
         rows = c.execute(
-            f"SELECT user_id, lang, last_promo_kind FROM users"
-            f" WHERE banned=0 AND is_admin=0 AND user_id NOT IN ({ph})"
-            f" AND COALESCE(last_seen_at, 0) <= ?"
-            f" ORDER BY COALESCE(last_seen_at, 0) ASC LIMIT 60",
-            [*admins, cut],
+            f"SELECT u.user_id, u.lang, t.status AS t_status, t.code AS t_code,"
+            f" COALESCE(t.cooldown_until, 0) AS t_cd, COALESCE(t.slots_filled, 0) AS filled,"
+            f" COALESCE(t.slots_needed, ?) AS needed"
+            f" FROM users u LEFT JOIN targets t ON t.user_id = u.user_id"
+            f" WHERE u.banned=0 AND u.is_admin=0 AND u.user_id NOT IN ({ph})"
+            f" ORDER BY COALESCE(u.last_seen_at, 0) ASC LIMIT 80",
+            [CONFIG.slots_per_split, *admins],
         ).fetchall()
     sent = 0
     for r in rows:
-        kind = "pro_gifts" if r["last_promo_kind"] != "pro_gifts" else "slash"
-        if await _send_promo_ad(cb.bot, int(r["user_id"]), r["lang"] or "en", kind):
+        u_id = int(r["user_id"])
+        u_lang = r["lang"] or "en"
+        t_stat = r["t_status"] or ""
+        t_code = r["t_code"] or ""
+        is_paused = int(r["t_cd"] or 0) > ts
+        if t_stat == "expired" or is_paused:
+            txt = i18n.t(u_lang, "nudge_replace_expired", code=html.escape(t_code or "—"))
+            img_path = ad_cards.promo_hero_image("slash")
+            kb = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text=i18n.t(u_lang, "btn_replace_link"), callback_data="replace_link")],
+                [
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_priority"), callback_data="share_bot"),
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_next_help"), callback_data="next_help"),
+                ],
+            ])
+        elif t_stat == "open":
+            txt = i18n.t(u_lang, "nudge_motivate_active", filled=int(r["filled"]), needed=int(r["needed"]))
+            img_path = ad_cards.promo_hero_image("ticket")
+            kb = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text=i18n.t(u_lang, "btn_next_help"), callback_data="next_help")],
+                [
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_priority"), callback_data="share_bot"),
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_my_status"), callback_data="my_status"),
+                ],
+            ])
+        else:
+            txt = i18n.t(u_lang, "nudge_submit_link")
+            img_path = ad_cards.promo_hero_image("welcome")
+            kb = InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text=i18n.t(u_lang, "btn_enter_link"), callback_data="enter_code")],
+                [
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_priority"), callback_data="share_bot"),
+                    InlineKeyboardButton(text=i18n.t(u_lang, "btn_next_help"), callback_data="next_help"),
+                ],
+            ])
+        try:
+            await cb.bot.send_photo(u_id, FSInputFile(img_path), caption=txt[:1024], reply_markup=kb)
             sent += 1
+        except Exception:
+            try:
+                await cb.bot.send_message(u_id, txt, reply_markup=kb)
+                sent += 1
+            except Exception:
+                pass
         await asyncio.sleep(0.05)
-    await _answer(cb, f"Sent motivational AI wake-up card to {sent} idle user(s) 🔥", show_alert=True)
+    await _answer(cb, f"Motivated {sent} member(s) (replace expired + share priority + AI banners) 🔥", show_alert=True)
 
 
 @dp.callback_query(F.data == "adm:toggle_news_auto")
@@ -2499,11 +2541,8 @@ async def _announce_winners(bot: Bot, winners: list[dict]) -> None:
                 [InlineKeyboardButton(text="⚠️ Problem / Someone Lied", callback_data=f"winbad:{w['id']}")],
             ]
         )
-        win_cap = (
-            f"🏆 <b>CONGRATULATIONS — YOU WON &amp; YOU ARE ALL SET!</b> ✅\n\n"
-            f"Your link (<code>{html.escape(w['code'])}</code>) passed verification with real slashes and won today's draw.\n\n"
-            "Please confirm in TikTok that everything succeeded (and optionally share your reward screenshot for <b>+50 bonus pts</b>):"
-        )
+        w_lang = _lang(w_uid)
+        win_cap = i18n.t(w_lang, "win_owner_dm", code=html.escape(w["code"]))
         try:
             sent_w = await bot.send_photo(w["user_id"], FSInputFile(card_path), caption=win_cap, reply_markup=win_kb)
             if sent_w.photo:
@@ -2530,12 +2569,9 @@ async def _announce_winners(bot: Bot, winners: list[dict]) -> None:
             except Exception:
                 pass
         for hid in w.get("_supporters") or []:
+            h_lang = _lang(int(hid))
             try:
-                await bot.send_message(
-                    hid,
-                    f"🌟 <b>HARD-WORKER BONUS: +25 PTS!</b>\n\n"
-                    f"A link you slashed (<code>{html.escape(w['code'])}</code>) just WON today's draw! Keep helping to level up your rank &amp; leaderboard points.",
-                )
+                await bot.send_message(hid, i18n.t(h_lang, "win_supporter_dm", code=html.escape(w["code"])))
             except Exception:
                 pass
 
@@ -3018,14 +3054,31 @@ async def scheduler_events(bot: Bot) -> None:
             for s_row in payload:
                 u_id = int(s_row["user_id"])
                 u_lang = s_row.get("lang") or "en"
-                sub_kb = InlineKeyboardMarkup(
-                    inline_keyboard=[
-                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_enter_link"), callback_data="enter_code")],
-                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_my_status"), callback_data="my_status")],
-                    ]
-                )
+                exp_code = s_row.get("expired_code") or ""
+                if exp_code:
+                    sub_txt = i18n.t(u_lang, "nudge_replace_expired", code=html.escape(exp_code))
+                    sub_kb = InlineKeyboardMarkup(
+                        inline_keyboard=[
+                            [InlineKeyboardButton(text=i18n.t(u_lang, "btn_replace_link"), callback_data="replace_link")],
+                            [
+                                InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_priority"), callback_data="share_bot"),
+                                InlineKeyboardButton(text=i18n.t(u_lang, "btn_my_status"), callback_data="my_status"),
+                            ],
+                        ]
+                    )
+                else:
+                    sub_txt = i18n.t(u_lang, "nudge_submit_link")
+                    sub_kb = InlineKeyboardMarkup(
+                        inline_keyboard=[
+                            [InlineKeyboardButton(text=i18n.t(u_lang, "btn_enter_link"), callback_data="enter_code")],
+                            [
+                                InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_priority"), callback_data="share_bot"),
+                                InlineKeyboardButton(text=i18n.t(u_lang, "btn_my_status"), callback_data="my_status"),
+                            ],
+                        ]
+                    )
                 try:
-                    await bot.send_message(u_id, i18n.t(u_lang, "nudge_submit_link"), reply_markup=sub_kb)
+                    await bot.send_message(u_id, sub_txt, reply_markup=sub_kb)
                 except Exception:
                     pass
             return
