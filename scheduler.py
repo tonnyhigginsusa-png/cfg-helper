@@ -101,7 +101,7 @@ def tick(force_winner: bool = False) -> dict:
         "expired": 0, "expired_rows": [], "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
         "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [],
-        "viral_nudges": [], "daily_reset_users": [],
+        "viral_nudges": [], "promo_nudges": [], "daily_reset_users": [],
     }
     today = db.today_str()
     prev_day = db.get_state("last_daily_reset_day", "")
@@ -130,6 +130,8 @@ def tick(force_winner: bool = False) -> dict:
     out["submit_nudges"] = db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800, limit=25)
     if ai_brain.is_growth_auto() and db.stats()["open"] < 5:
         out["viral_nudges"] = db.due_share_nudges(cooldown_hours=24, limit=12)
+    if ai_brain.is_promo_ads_auto():
+        out["promo_nudges"] = db.due_promo_ad_nudges(cooldown_hours=8, min_age_sec=900, limit=18)
     # auto-confirm is OFF by default: a slot must be a real "I did it" tap.
     out["auto_done"] = auto_confirm() if db.get_state("auto_confirm", "0") == "1" else []
     out["ready"] = [dict(r) for r in db.queue_ready()]
@@ -171,6 +173,8 @@ async def loop(on_event) -> None:
                 await on_event("submit_nudge", res["submit_nudges"])
             if res.get("viral_nudges"):
                 await on_event("viral_nudge", res["viral_nudges"])
+            if res.get("promo_nudges"):
+                await on_event("promo_nudge", res["promo_nudges"])
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
