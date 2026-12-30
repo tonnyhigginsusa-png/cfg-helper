@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            bot.db
+            bot.db*
             assets/proofs
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
@@ -99,12 +99,15 @@ jobs:
             sleep 5
           done
           python -c "import sqlite3; c=sqlite3.connect('bot.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.close()" || true
+      - name: Flush SQLite DB before saving cache
+        if: always()
+        run: python -c "import sqlite3; c=sqlite3.connect('bot.db'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.execute('PRAGMA journal_mode=DELETE'); c.close()" || true
       - name: Save DB & proofs cache
         if: always()
         uses: actions/cache/save@v4
         with:
           path: |
-            bot.db
+            bot.db*
             assets/proofs
           key: bot-state-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Chain next 24/7 shift immediately
