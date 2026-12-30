@@ -16,7 +16,7 @@ from urllib.parse import quote
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -721,10 +721,29 @@ def _share_pack(uid: int, lang: str) -> tuple[str, str, InlineKeyboardMarkup]:
                 InlineKeyboardButton(text="💬 WhatsApp", url=wa_url),
                 InlineKeyboardButton(text="📘 Facebook", url=fb_url),
             ],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_ready_scripts"), callback_data="share_scripts")],
             [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
         ]
     )
     return ref_url, ad_txt, kb
+
+
+@dp.callback_query(F.data == "share_scripts")
+async def cb_share_scripts(cb: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    uid = cb.from_user.id
+    lang = _lang(uid)
+    uname = (db.get_state("bot_username", "tiktoksUSAbot") or "tiktoksUSAbot").lstrip("@")
+    ref_url = f"https://t.me/{uname}?start=ref_{uid}"
+    txt = i18n.t(lang, "share_scripts_pack", url=html.escape(ref_url))
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_share_bot"), callback_data="share_bot")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+        ]
+    )
+    await _edit(cb, txt, reply_markup=kb)
+    await _answer(cb)
 
 
 @dp.callback_query(F.data == "share_bot")
@@ -1274,6 +1293,8 @@ async def send_assignment(user_id: int, a: dict, bot: Bot) -> None:
         kb = kb_assignment(a["id"], lang, open_url=url, step_open=False)
     try:
         await bot.send_message(user_id, txt, reply_markup=kb)
+    except TelegramForbiddenError:
+        db.mark_bot_blocked(user_id)
     except Exception:
         log.exception("send_assignment failed for %s", user_id)
 
