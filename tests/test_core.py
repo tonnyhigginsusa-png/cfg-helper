@@ -795,6 +795,10 @@ class BotCoreTests(unittest.TestCase):
         nxt = db.next_open_target(exclude_user=201, helper_id=201)
         self.assertIsNotNone(nxt)
         self.assertEqual(nxt["code"], "NEW_CODE_2")
+        # explain_no_target reports 0 open others for 201 when only 201 & 100 exist and 100 is already helped
+        a2 = db.assign_helper(201, t2["id"], t2["code"])
+        db.complete_assignment(a2["id"], source="click")
+        self.assertEqual(db.explain_no_target(201)["helped"], 1)
 
 
 if __name__ == "__main__":
