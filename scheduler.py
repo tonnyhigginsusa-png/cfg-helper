@@ -102,7 +102,7 @@ def tick(force_winner: bool = False) -> dict:
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
         "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [],
         "viral_nudges": [], "promo_nudges": [], "news_updates": [],
-        "auto_backup_due": False, "daily_reset_users": [],
+        "daily_reset_users": [],
     }
     today = db.today_str()
     prev_day = db.get_state("last_daily_reset_day", "")
@@ -111,9 +111,6 @@ def tick(force_winner: bool = False) -> dict:
         db.set_state("last_daily_reset_day", today)
         if prev_day:
             out["daily_reset_users"] = reset_users
-    if db.get_state("last_auto_backup_day", "") != today:
-        db.set_state("last_auto_backup_day", today)
-        out["auto_backup_due"] = True
 
     ai_res = ai_brain.run_cycle(force=False)
     out["ai_notices"] = ai_res.get("notices") or []
@@ -183,8 +180,6 @@ async def loop(on_event) -> None:
                 await on_event("promo_nudge", res["promo_nudges"])
             if res.get("news_updates"):
                 await on_event("news_update", res["news_updates"])
-            if res.get("auto_backup_due"):
-                await on_event("auto_backup", db.today_str())
             if res.get("ai_notices"):
                 await on_event("ai_notices", res["ai_notices"])
             for t in res["ready"]:
