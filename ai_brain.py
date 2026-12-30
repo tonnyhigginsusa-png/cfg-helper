@@ -20,6 +20,10 @@ def is_autopilot() -> bool:
     return db.get_state("ai_autopilot", "1") == "1"
 
 
+def is_growth_auto() -> bool:
+    return db.get_state("ai_growth_auto", "1") == "1"
+
+
 def fast_click_seconds() -> int:
     raw = db.get_state("ai_fast_sec", "8") or "8"
     try:
@@ -268,8 +272,10 @@ def ai_summary() -> dict:
         ).fetchall()
     total24 = int(s24["total"] or 0)
     disp24 = int(s24["disp"] or 0)
+    refs = db.referral_stats()
     return {
         "autopilot": is_autopilot(),
+        "growth_auto": is_growth_auto(),
         "fast_sec": fast_click_seconds(),
         "stale_hours": stale_hours(),
         "proof_mode": db.get_state("proof_mode", "0") == "1",
@@ -277,6 +283,8 @@ def ai_summary() -> dict:
         "trusted": int(u["trusted"] or 0),
         "risky": int(u["risky"] or 0),
         "banned": int(u["banned"] or 0),
+        "refs_joined": refs["joined"],
+        "refs_active": refs["active"],
         "total24": total24,
         "disp24": disp24,
         "disp_pct": round(100 * disp24 / total24) if total24 else 0,
