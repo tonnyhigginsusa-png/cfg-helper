@@ -1003,8 +1003,8 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
                 ],
             ]
         )
-        open_others = db.count_open_others(uid)
-        if open_others == 0:
+        diag = db.explain_no_target(uid)
+        if diag["open_others"] == 0:
             if is_adm:
                 empty_msg = (
                     "📭 <b>0 other open links in the queue right now.</b>\n\n"
@@ -1016,6 +1016,16 @@ async def cb_next_help(cb: CallbackQuery, state: FSMContext) -> None:
                     "📭 <b>No other open links in the queue right now!</b>\n\n"
                     "Paste your TikTok link below to go live, and we'll notify you as soon as a new link opens!"
                 )
+        elif diag["paused"] and not (diag["helped"] or diag["skipped"]):
+            empty_msg = (
+                f"⏸️ <b>{diag['paused']} open link(s) are currently on a 6h max-assist cooldown</b> "
+                "(a helper reported TikTok maxed out). I'll notify you as soon as a fresh link opens!"
+            )
+        elif diag["skipped"] and not diag["helped"]:
+            empty_msg = (
+                f"⏭️ <b>You already skipped or couldn't help the {diag['skipped']} open link(s) within the last 6h.</b>\n\n"
+                "I'll notify you as soon as a new member posts a fresh link!"
+            )
         else:
             empty_msg = i18n.t(lang, "no_tasks")
         await cb.message.answer(empty_msg, reply_markup=empty_kb)
