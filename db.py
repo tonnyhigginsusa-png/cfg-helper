@@ -237,6 +237,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN last_news_kind TEXT NOT NULL DEFAULT ''")
         if "last_seen_at" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0")
+        if "bot_blocked" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN bot_blocked INTEGER NOT NULL DEFAULT 0")
         # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
         done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
         if not done:
@@ -313,7 +315,7 @@ def register_user(user_id: int, username: str | None, first_name: str | None) ->
         exists = c.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone()
         if exists:
             c.execute(
-                "UPDATE users SET username=?, first_name=?, last_seen_at=? WHERE user_id=?",
+                "UPDATE users SET username=?, first_name=?, last_seen_at=?, bot_blocked=0 WHERE user_id=?",
                 (username, first_name, ts, user_id),
             )
             return False
@@ -328,7 +330,18 @@ def register_user(user_id: int, username: str | None, first_name: str | None) ->
 
 def touch_seen(user_id: int) -> None:
     with conn() as c:
-        c.execute("UPDATE users SET last_seen_at=? WHERE user_id=?", (now(), int(user_id)))
+        c.execute("UPDATE users SET last_seen_at=?, bot_blocked=0 WHERE user_id=?", (now(), int(user_id)))
+
+
+def mark_bot_blocked(user_id: int) -> None:
+    """Mark an unreachable user without deleting them and release their dead pending tasks."""
+    ts = now()
+    with conn() as c:
+        c.execute("UPDATE users SET bot_blocked=1 WHERE user_id=?", (int(user_id),))
+        c.execute(
+            "UPDATE assignments SET status='expired', done_at=? WHERE helper_id=? AND status='pending'",
+            (ts, int(user_id)),
+        )
 
 
 def online_summary(online_min: int = 15, active_hours: int = 24, limit: int = 15) -> dict:
@@ -1422,6 +1435,7 @@ def new_link_notify_users(
             FROM users u
             WHERE u.banned = 0
               AND u.is_admin = 0
+              AND COALESCE(u.bot_blocked, 0) = 0
               AND COALESCE(u.last_nudge_at, 0) <= ?
               AND u.user_id NOT IN ({ph})
               {limit_sql}
@@ -1460,6 +1474,7 @@ def due_submit_nudges(
             FROM users u
             WHERE u.banned = 0
               AND u.is_admin = 0
+              AND COALESCE(u.bot_blocked, 0) = 0
               AND u.user_id NOT IN ({ph})
               AND u.joined_at <= ?
               AND COALESCE(u.last_nudge_at, 0) <= ?
@@ -1562,6 +1577,7 @@ def due_share_nudges(cooldown_hours: int = 24, limit: int = 12, include_all: boo
             FROM users
             WHERE banned = 0
               AND is_admin = 0
+              AND COALESCE(bot_blocked, 0) = 0
               AND user_id NOT IN ({ph})
               {help_clause}
               AND COALESCE(last_share_nudge_at, 0) <= ?
@@ -1618,6 +1634,7 @@ def due_promo_ad_nudges(cooldown_hours: int = 8, min_age_sec: int = 900, limit: 
             LEFT JOIN targets t ON t.user_id = u.user_id
             WHERE u.banned = 0
               AND u.is_admin = 0
+              AND COALESCE(u.bot_blocked, 0) = 0
               AND u.user_id NOT IN ({ph})
               AND u.joined_at <= ?
               AND COALESCE(u.last_promo_at, 0) <= ?
@@ -1657,6 +1674,7 @@ def due_news_updates(cooldown_hours: int = 18, min_age_sec: int = 1800, limit: i
             FROM users u
             WHERE u.banned = 0
               AND u.is_admin = 0
+              AND COALESCE(u.bot_blocked, 0) = 0
               AND u.user_id NOT IN ({ph})
               AND u.joined_at <= ?
               AND COALESCE(u.last_news_at, 0) <= ?
