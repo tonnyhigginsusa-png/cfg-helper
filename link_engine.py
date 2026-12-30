@@ -34,6 +34,21 @@ class VerifyResult:
     label: str | None = None
     reason: str | None = None
     sharer_id: str | None = None
+    game_kind: str = "slash"
+
+
+def detect_game_kind(url: str, landing_url: str = "") -> str:
+    """Classify a TikTok / TikTok Pro reward URL into pro_gifts|spinner|tree|ticket|slash."""
+    combined = f"{url or ''} {landing_url or ''}".lower()
+    if "pro.tiktok.com" in combined:
+        return "pro_gifts"
+    if any(k in combined for k in ("spin", "wheel", "lucky")):
+        return "spinner"
+    if any(k in combined for k in ("tree", "water", "fruit", "plant")):
+        return "tree"
+    if any(k in combined for k in ("purple_ticket", "ticket", "coupon", "shop_reward")):
+        return "ticket"
+    return "slash"
 
 
 def normalize_code(raw: str) -> str:
@@ -242,17 +257,18 @@ class LinkResolver:
                 final_url = str(r.url)
                 if not _domain_matches(final_url):
                     return VerifyResult(False, "", reason="wrong_domain")
+                gk = detect_game_kind(url, final_url)
 
                 api_res = await self._check_share_page(cli, final_url)
                 if api_res is not None:
                     if not api_res.ok:
                         return api_res
                     code = api_res.code or inline_code or code_from_text(final_url) or stable_link_key(url)
-                    return VerifyResult(True, code, label=api_res.label, sharer_id=api_res.sharer_id)
+                    return VerifyResult(True, code, label=api_res.label, sharer_id=api_res.sharer_id, game_kind=gk)
 
                 if not _landing_matched(final_url, r.text):
                     if r.status_code in (403, 429) and ("/d/1/" in url or "/t/" in url):
-                        return VerifyResult(True, inline_code or stable_link_key(url))
+                        return VerifyResult(True, inline_code or stable_link_key(url), game_kind=gk)
                     return VerifyResult(False, "", reason="not_referral_link")
 
                 fqs = {k: v[0] for k, v in parse_qs(urlparse(final_url).query).items() if v}
@@ -261,11 +277,11 @@ class LinkResolver:
                     for rx in (QUERY_CODE_RE, EMBED_RE):
                         m = rx.search(blob)
                         if m:
-                            return VerifyResult(True, m.group(1), sharer_id=fb_sharer)
-                return VerifyResult(True, inline_code or stable_link_key(url), sharer_id=fb_sharer)
+                            return VerifyResult(True, m.group(1), sharer_id=fb_sharer, game_kind=gk)
+                return VerifyResult(True, inline_code or stable_link_key(url), sharer_id=fb_sharer, game_kind=gk)
         except httpx.HTTPError as exc:
             if "/d/1/" in url or "/t/" in url:
-                return VerifyResult(True, inline_code or stable_link_key(url))
+                return VerifyResult(True, inline_code or stable_link_key(url), game_kind=detect_game_kind(url))
             return VerifyResult(False, "", reason=f"net:{type(exc).__name__}")
 
     async def close(self) -> None:
