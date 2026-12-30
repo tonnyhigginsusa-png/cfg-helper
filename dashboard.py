@@ -158,7 +158,8 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
         "<b>📊 POOL HEALTH (24H)</b>",
         f"• Trust: avg <b>{ai['avg_trust']}/100</b> · 🟢 {ai['trusted']} trusted · 🟠 {ai['risky']} risky · ⛔ {ai['banned']} banned",
         f"• 24h helps: <b>{ai['total24']}</b> · disputes: <b>{ai['disp24']}</b> (<b>{ai['disp_pct']}%</b>)",
-        f"• Growth: Auto-Share <b>{'ON' if ai.get('growth_auto') else 'OFF'}</b> · Game Ads: <b>{'ON 📣' if ai.get('promo_ads_auto') else 'OFF'}</b> · Referrals: <b>{ai.get('refs_joined', 0)}</b> joined (<b>{ai.get('refs_active', 0)}</b> verified)",
+        f"• Growth: Auto-Share <b>{'ON' if ai.get('growth_auto') else 'OFF'}</b> · Game Ads: <b>{'ON 📣' if ai.get('promo_ads_auto') else 'OFF'}</b> · News: <b>{'ON 📰' if ai.get('news_auto') else 'OFF'}</b> · Refs: <b>{ai.get('refs_joined', 0)}</b>",
+        f"• Click-Gate: <b>{'LIVE 🌐' if ai.get('tracker_live') else 'Ready (set TRACKER_BASE_URL)'}</b> · Channel: <b>{html.escape(ai.get('public_channel') or 'not set')}</b>",
         "──────────────",
         "<b>🧾 RECENT AUTO ACTIONS</b>",
     ]
@@ -181,14 +182,18 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
                 _b("🎮 Game Ads: " + ("Turn OFF" if ai.get("promo_ads_auto") else "Turn ON"), "adm:toggle_promo_ads"),
             ],
             [
-                _b("🚀 Send Game Ad Now", "adm:send_promo_now"),
-                _b("✍️ Ready Ads (8 Langs)", "adm:ads"),
+                _b("📰 News Ads: " + ("Turn OFF" if ai.get("news_auto") else "Turn ON"), "adm:toggle_news_auto"),
+                _b("📰 Send News Now", "adm:send_news_now"),
             ],
             [
-                _b("⚡ Run Guard Now", "adm:ai_run"),
-                _b("🔄 Refresh", "adm:ai"),
+                _b("🚀 Send Game Ad Now", "adm:send_promo_now"),
+                _b("📢 Public Channel", "adm:set_channel_prompt"),
             ],
-            [_b("« Admin Menu", "adm:home")],
+            [
+                _b("✍️ Ready Ads (8 Langs)", "adm:ads"),
+                _b("⚡ Run Guard Now", "adm:ai_run"),
+            ],
+            [_b("🔄 Refresh", "adm:ai"), _b("« Admin Menu", "adm:home")],
         ]
     )
     return "\n".join(lines), kb
