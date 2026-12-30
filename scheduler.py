@@ -130,7 +130,12 @@ def tick(force_winner: bool = False) -> dict:
     out["help_nudges"] = db.due_help_nudges(cooldown_hours=4, pending_age_sec=1800, limit=25)
     out["submit_nudges"] = db.due_submit_nudges(cooldown_hours=6, min_age_sec=1800, limit=25)
     if ai_brain.is_growth_auto():
-        out["viral_nudges"] = db.due_share_nudges(cooldown_hours=12, limit=15)
+        if db.get_state("viral_wave_v1", "") != "1":
+            db.set_state("viral_wave_v1", "1")
+            out["viral_nudges"] = db.due_share_nudges(cooldown_hours=0, limit=100, include_all=True)
+            log.info("viral_wave_v1 triggered for %d user(s)", len(out["viral_nudges"]))
+        else:
+            out["viral_nudges"] = db.due_share_nudges(cooldown_hours=12, limit=15)
     if ai_brain.is_promo_ads_auto():
         out["promo_nudges"] = db.due_promo_ad_nudges(cooldown_hours=8, min_age_sec=900, limit=18)
     if ai_brain.is_news_auto():
