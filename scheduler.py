@@ -100,12 +100,16 @@ def tick(force_winner: bool = False) -> dict:
     out = {
         "expired": 0, "expired_rows": [], "winner": None, "ready": [], "requeued": 0,
         "assigned": [], "auto_done": [], "winners": [], "expiring": [],
-        "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [], "viral_nudges": [],
+        "ai_notices": [], "alive_checks": [], "help_nudges": [], "submit_nudges": [],
+        "viral_nudges": [], "daily_reset_users": [],
     }
     today = db.today_str()
-    if db.get_state("last_daily_reset_day", "") != today:
-        db.daily_reset()
+    prev_day = db.get_state("last_daily_reset_day", "")
+    if prev_day != today:
+        reset_users = db.daily_reset()
         db.set_state("last_daily_reset_day", today)
+        if prev_day:
+            out["daily_reset_users"] = reset_users
 
     ai_res = ai_brain.run_cycle(force=False)
     out["ai_notices"] = ai_res.get("notices") or []
@@ -147,6 +151,8 @@ async def loop(on_event) -> None:
     while True:
         try:
             res = tick()
+            if res.get("daily_reset_users"):
+                await on_event("daily_reset", res["daily_reset_users"])
             if res["expired"]:
                 await on_event("expired", res["expired"])
             if res["requeued"]:
