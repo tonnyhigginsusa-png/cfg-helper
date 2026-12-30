@@ -949,13 +949,14 @@ def pick_daily_winner() -> dict | None:
     with conn() as c:
         rows = c.execute(
             "SELECT t.*, u.is_admin AS owner_admin, COALESCE(u.priority,0) AS owner_prio,"
-            " COALESCE(u.bonus_points,0) AS owner_bonus FROM targets t"
+            " COALESCE(u.referrals_ok,0) AS owner_refs, COALESCE(u.bonus_points,0) AS owner_bonus FROM targets t"
             " LEFT JOIN users u ON u.user_id=t.user_id"
             " WHERE t.status='ready'"
             " AND (COALESCE(t.owner_confirmed,0)=1 OR COALESCE(u.is_admin,0)=1 OR COALESCE(u.priority,0) > 0)"
             " AND NOT EXISTS(SELECT 1 FROM help_log h WHERE h.target_id=t.id AND h.source='auto')"
             " ORDER BY (CASE WHEN COALESCE(u.is_admin,0)=1 THEN 0 ELSE 1 END) ASC,"
             " owner_prio DESC,"
+            " owner_refs DESC,"
             " owner_bonus DESC,"
             " t.deadline_at ASC, t.id ASC"
         ).fetchall()
@@ -1547,12 +1548,13 @@ def referral_stats() -> dict:
         return {"joined": int(r["joined"] or 0), "active": int(r["active"] or 0)}
 
 
-def due_share_nudges(cooldown_hours: int = 24, limit: int = 12) -> list[dict]:
-    """Return engaged non-admin helpers due for a gentle viral share reminder."""
+def due_share_nudges(cooldown_hours: int = 24, limit: int = 12, include_all: bool = False) -> list[dict]:
+    """Return non-admin users due for a viral WhatsApp/Facebook/Telegram share prompt."""
     ts = now()
-    cutoff = ts - max(3600, int(cooldown_hours) * 3600)
+    cutoff = ts - max(0, int(cooldown_hours)) * 3600
     admins = tuple(CONFIG.admin_ids) or (-1,)
     ph = ",".join("?" * len(admins))
+    help_clause = "" if include_all else "AND helps_done >= 1"
     with conn() as c:
         rows = c.execute(
             f"""
@@ -1561,9 +1563,9 @@ def due_share_nudges(cooldown_hours: int = 24, limit: int = 12) -> list[dict]:
             WHERE banned = 0
               AND is_admin = 0
               AND user_id NOT IN ({ph})
-              AND helps_done >= 1
+              {help_clause}
               AND COALESCE(last_share_nudge_at, 0) <= ?
-            ORDER BY last_help_at DESC
+            ORDER BY last_help_at DESC, joined_at DESC
             LIMIT ?
             """,
             [*admins, cutoff, limit],
