@@ -197,14 +197,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "🔁 Bu arkadaşa daha önce yardım ettim",
     },
     "btn_target_maxed": {
-        "en": "✋ This user reached max helps",
-        "ar": "✋ هذا الشخص وصل للحد الأقصى",
-        "fr": "✋ Ce membre a atteint le max",
-        "es": "✋ Este usuario llegó al máximo",
-        "zh": "✋ 对方助力已达上限",
-        "pt": "✋ Usuário atingiu o limite",
-        "ru": "✋ У участника лимит помощей",
-        "tr": "✋ Bu kişi maks. limite ulaştı",
+        "en": "✋ TikTok: Reached invite limit",
+        "ar": "✋ تيك توك: وصل للحد الأقصى للدعوات",
+        "fr": "✋ TikTok : Limite d'invitations",
+        "es": "✋ TikTok: Límite de invitaciones",
+        "zh": "✋ TikTok：对方已达邀请上限",
+        "pt": "✋ TikTok: Limite de convites",
+        "ru": "✋ TikTok: Лимит приглашений",
+        "tr": "✋ TikTok: Davet limitine ulaştı",
     },
     "btn_daily_cap": {
         "en": "🛑 Reached my daily help limit",
@@ -1524,14 +1524,70 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "✋ <b>Anlaşıldı!</b> Bu link 6 saat duraklatıldı (ceza yok). Sıradaki üye yükleniyor…",
     },
     "owner_maxed_alert": {
-        "en": "🛑 <b>Max Helps Reached on TikTok!</b>\n\nA member reported your link (<code>{code}</code>) hit TikTok's maximum helps and needs a new link (or New-User helps).\nWe paused existing-user clicks for <b>6h</b>. Choose below or paste a fresh link:",
-        "ar": "🛑 <b>رابطك وصل للحد الأقصى في تيك توك!</b>\n\nأبلغ عضو أن رابطك (<code>{code}</code>) وصل لأقصى عدد مساعدات ويحتاج رابطاً جديداً (أو مستخدماً جديداً).\nأوقفنا ضغطات الحسابات القديمة لمدة <b>6 ساعات</b>. اختر بالأسفل أو أرسل رابطاً جديداً:",
-        "fr": "🛑 <b>Maximum d'aides atteint sur TikTok !</b>\n\nVotre lien (<code>{code}</code>) a atteint sa limite et nécessite un nouveau lien (ou de nouveaux utilisateurs). Pause de 6h activée — choisissez ci-dessous :",
-        "es": "🛑 <b>¡Máximo de ayudas alcanzado en TikTok!</b>\n\nTu enlace (<code>{code}</code>) alcanzó el límite y necesita un enlace nuevo (o usuarios nuevos). Pausamos 6h — elige abajo:",
-        "zh": "🛑 <b>TikTok 助力已达上限！</b>\n\n有成员反馈你的链接 (<code>{code}</code>) 已达上限，需要更换新链接（或新用户助力）。已暂缓老用户点击 6 小时，请下方选择或粘贴新链接：",
-        "pt": "🛑 <b>Limite máximo de ajudas atingido no TikTok!</b>\n\nSeu link (<code>{code}</code>) atingiu o máximo e precisa de um novo link (ou novos usuários). Pausamos por 6h — escolha abaixo:",
-        "ru": "🛑 <b>Достигнут лимит помощей в TikTok!</b>\n\nВаша ссылка (<code>{code}</code>) достигла максимума — нужна новая ссылка (или новые пользователи). Пауза 6ч — выберите ниже:",
-        "tr": "🛑 <b>TikTok Maksimum Yardım Sınırına Ulaştı!</b>\n\nLinkin (<code>{code}</code>) maksimuma ulaştı ve yeni link (veya yeni kullanıcı) gerekiyor. 6 saat duraklatıldı — aşağıdan seç veya yeni link gönder:",
+        "en": (
+            "🛑 <b>TikTok said your link \"Reached invite limit\"!</b>\n\n"
+            "Your link (<code>{code}</code>) is full for existing users — helpers see a popup saying <i>\"They've reached their invite limit\"</i>.\n\n"
+            "<b>How to fix in 10 seconds:</b>\n"
+            "1️⃣ Start a fresh round in TikTok (tip: pick <b>&lt;$100 items</b> so it finishes faster!) &amp; copy your <b>NEW link</b>\n"
+            "2️⃣ OR use a <b>family/friend's TikTok account</b> to create a new link\n"
+            "3️⃣ Paste the new link right here — your queue unlocks automatically! 👇"
+        ),
+        "ar": (
+            "🛑 <b>تيك توك أوقف رابطك: \"وصل للحد الأقصى للدعوات\"!</b>\n\n"
+            "رابطك (<code>{code}</code>) امتلأ للحسابات الحالية — تظهر للأعضاء رسالة أن الرابط وصل للحد الأقصى.\n\n"
+            "<b>الحل في 10 ثوانٍ:</b>\n"
+            "1️⃣ ابدأ جولة جديدة في تيك توك (نصيحة: اختر هدايا <b>أقل من $100</b> لتكتمل أسرع!) وانسخ <b>الرابط الجديد</b>\n"
+            "2️⃣ أو استخدم <b>حساب تيك توك لعائلتك أو صديقك</b> لعمل رابط جديد\n"
+            "3️⃣ الصق الرابط الجديد هنا فوراً وسيتابع الطابور تلقائياً! 👇"
+        ),
+        "fr": (
+            "🛑 <b>TikTok affiche « Limite d'invitations atteinte » sur votre lien !</b>\n\n"
+            "Votre lien (<code>{code}</code>) est plein pour les comptes existants.\n\n"
+            "<b>Comment régler en 10s :</b>\n"
+            "1️⃣ Lancez une nouvelle manche sur TikTok (choisissez des articles <b>&lt;100 $</b>) &amp; copiez le <b>NOUVEAU lien</b>\n"
+            "2️⃣ OU utilisez le compte TikTok d'un <b>proche / ami</b>\n"
+            "3️⃣ Collez le nouveau lien ici — ça repart automatiquement ! 👇"
+        ),
+        "es": (
+            "🛑 <b>TikTok dice que tu enlace \"Alcanzó el límite de invitaciones\"!</b>\n\n"
+            "Tu enlace (<code>{code}</code>) se llenó para cuentas existentes.\n\n"
+            "<b>Cómo solucionarlo en 10s:</b>\n"
+            "1️⃣ Inicia una nueva ronda en TikTok (elige productos <b>&lt;$100</b>) y copia tu <b>NUEVO enlace</b>\n"
+            "2️⃣ O usa la cuenta de un <b>familiar o amigo</b> para sacar un enlace nuevo\n"
+            "3️⃣ ¡Pégalo aquí y tu fila se desbloquea al instante! 👇"
+        ),
+        "zh": (
+            "🛑 <b>TikTok 提示你的链接“已达邀请上限”！</b>\n\n"
+            "你的链接（<code>{code}</code>）老用户助力次数已满，其他成员点开时会看到 <i>Reached their invite limit</i>。\n\n"
+            "<b>10 秒解决：</b>\n"
+            "1️⃣ 在 TikTok 重新开一轮（建议选 <b>$100 以内</b>商品更易完成）并复制<b>新链接</b>\n"
+            "2️⃣ 或用<b>家人/朋友的 TikTok 账号</b>开新链接\n"
+            "3️⃣ 直接粘贴到这里即可自动恢复排队！👇"
+        ),
+        "pt": (
+            "🛑 <b>O TikTok avisou: \"Limite de convites atingido\"!</b>\n\n"
+            "Seu link (<code>{code}</code>) lotou para contas antigas.\n\n"
+            "<b>Como resolver em 10s:</b>\n"
+            "1️⃣ Comece uma nova rodada no TikTok (itens <b>&lt;$100</b>) e copie o <b>NOVO link</b>\n"
+            "2️⃣ OU use o TikTok de um <b>familiar ou amigo</b>\n"
+            "3️⃣ Cole o novo link aqui para continuar automaticamente! 👇"
+        ),
+        "ru": (
+            "🛑 <b>TikTok сообщил: «Достигнут лимит приглашений»!</b>\n\n"
+            "Ваша ссылка (<code>{code}</code>) заполнена для обычных аккаунтов.\n\n"
+            "<b>Как исправить за 10 секунд:</b>\n"
+            "1️⃣ Запустите новый раунд в TikTok (выбирайте товары <b>до $100</b>) и скопируйте <b>НОВУЮ ссылку</b>\n"
+            "2️⃣ ИЛИ создайте ссылку с аккаунта <b>семьи или друга</b>\n"
+            "3️⃣ Вставьте новую ссылку сюда — очередь сразу возобновится! 👇"
+        ),
+        "tr": (
+            "🛑 <b>TikTok uyarısı: \"Davet limitine ulaştı\"!</b>\n\n"
+            "Linkin (<code>{code}</code>) mevcut hesaplar için doldu.\n\n"
+            "<b>10 saniyede nasıl çözülür:</b>\n"
+            "1️⃣ TikTok'ta yeni tur başlat (<b>$100 altı</b> ürün seç) ve <b>YENİ linkini</b> kopyala\n"
+            "2️⃣ VEYA bir <b>aile / arkadaş hesabından</b> yeni link oluştur\n"
+            "3️⃣ Yeni linki buraya yapıştır — sıran otomatik açılsın! 👇"
+        ),
     },
     "btn_switch_newuser": {
         "en": "🆕 Switch to New-User Mode",
