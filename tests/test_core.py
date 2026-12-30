@@ -1010,6 +1010,14 @@ class BotCoreTests(unittest.TestCase):
         onl = db.online_summary()
         self.assertGreaterEqual(onl["online_now"], 2)
 
+        # Expired link triggers expired_code in due_submit_nudges & all 8-language win/motivation keys exist
+        db.expire_target_by_id(t_pro["id"])
+        sn_rows = db.due_submit_nudges(cooldown_hours=0, min_age_sec=0, limit=10)
+        self.assertTrue(any(r["user_id"] == 201 and r["expired_code"] == "PRO123" for r in sn_rows))
+        for lang in i18n.LANGS:
+            for key in ("btn_share_priority", "nudge_replace_expired", "nudge_motivate_active", "win_owner_dm", "win_supporter_dm"):
+                self.assertNotEqual(i18n.t(lang, key, code="PRO123", filled=1, needed=3), key)
+
 
 if __name__ == "__main__":
     unittest.main()
