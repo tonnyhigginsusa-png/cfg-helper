@@ -549,14 +549,64 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "🎉 ✅ <b>Aramıza hoş geldin! Dil: Türkçe</b>\n<i>🔥 Gerçek topluluk, gerçek tıklar — bugün {slots}/{slots} yapalım!</i>",
     },
     "ask_link": {
-        "en": "<b>🔗 STEP 1 — Paste your TikTok link</b>\n\nOpen TikTok → Share → Copy link → paste it here.\n<i>Example:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "ar": "<b>🔗 الخطوة 1 — الصق رابط تيك توك</b>\n\nافتح تيك توك ← مشاركة ← نسخ الرابط ← الصقه هنا.\n<i>مثال:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "fr": "<b>🔗 ÉTAPE 1 — Collez votre lien TikTok</b>\n\nTikTok → Partager → Copier le lien → collez ici.\n<i>Exemple :</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "es": "<b>🔗 PASO 1 — Pega tu enlace de TikTok</b>\n\nTikTok → Compartir → Copiar enlace → pégalo aquí.\n<i>Ejemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "zh": "<b>🔗 第1步 — 粘贴你的 TikTok 链接</b>\n\n打开 TikTok → 分享 → 复制链接 → 粘贴到这里。\n<i>示例：</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "pt": "<b>🔗 PASSO 1 — Cole seu link do TikTok</b>\n\nTikTok → Compartilhar → Copiar link → cole aqui.\n<i>Exemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "ru": "<b>🔗 ШАГ 1 — Вставьте ссылку TikTok</b>\n\nTikTok → Поделиться → Копировать → вставьте сюда.\n<i>Пример:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
-        "tr": "<b>🔗 ADIM 1 — TikTok linkini yapıştır</b>\n\nTikTok → Paylaş → Bağlantıyı kopyala → buraya yapıştır.\n<i>Örnek:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>",
+        "en": (
+            "<b>🔗 EASY 1-2-3: HOW TO COPY &amp; PASTE YOUR LINK</b>\n"
+            "1️⃣ Open <b>TikTok</b> (or <b>TikTok Pro</b>) on your phone\n"
+            "2️⃣ Open your game (Slash, Spin, Tree, Ticket or Pro Gifts) → tap <b>Share / Invite</b>\n"
+            "3️⃣ Tap <b>Copy Link</b> → come back here &amp; <b>PASTE</b> it!\n\n"
+            "<i>Example:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>\n"
+            "💡 <i>You can paste your link directly in chat anytime — no button needed!</i>"
+        ),
+        "ar": (
+            "<b>🔗 طريقة سهلة 1-2-3: كيف تنسخ وترسل رابطك</b>\n"
+            "1️⃣ افتح <b>تيك توك</b> (أو <b>TikTok Pro</b>) على هاتفك\n"
+            "2️⃣ ادخل إلى لعبتك (سلاش، العجلة، الشجرة، البطاقة أو هدايا برو) ← اضغط <b>مشاركة / دعوة</b>\n"
+            "3️⃣ اضغط <b>نسخ الرابط</b> ← ارجع إلى هنا و<b>الصقه</b>!\n\n"
+            "<i>مثال:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>\n"
+            "💡 <i>يمكنك لصق رابطك مباشرة في المحادثة في أي وقت بدون الحاجة لأي زر!</i>"
+        ),
+        "fr": (
+            "<b>🔗 FACILE 1-2-3 : COMMENT COPIER &amp; COLLER VOTRE LIEN</b>\n"
+            "1️⃣ Ouvrez <b>TikTok</b> (ou <b>TikTok Pro</b>) sur votre téléphone\n"
+            "2️⃣ Allez dans votre jeu (Slash, Roue, Arbre, Ticket ou Pro) → touchez <b>Partager / Inviter</b>\n"
+            "3️⃣ Touchez <b>Copier le lien</b> → revenez ici &amp; <b>COLLEZ-LE</b> !\n\n"
+            "<i>Exemple :</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
+        "es": (
+            "<b>🔗 FÁCIL 1-2-3: CÓMO COPIAR Y PEGAR TU ENLACE</b>\n"
+            "1️⃣ Abre <b>TikTok</b> (o <b>TikTok Pro</b>) en tu móvil\n"
+            "2️⃣ Entra a tu juego (Slash, Ruleta, Árbol, Ticket o Pro) → toca <b>Compartir / Invitar</b>\n"
+            "3️⃣ Toca <b>Copiar enlace</b> → ¡vuelve aquí y <b>PÉGALO</b>!\n\n"
+            "<i>Ejemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
+        "zh": (
+            "<b>🔗 超简单 1-2-3：如何复制并发送你的链接</b>\n"
+            "1️⃣ 在手机打开 <b>TikTok</b>（或 <b>TikTok Pro</b>）\n"
+            "2️⃣ 进入你的活动（砍价、转盘、果树、门票或 Pro 好礼）→ 点 <b>分享 / 邀请好友</b>\n"
+            "3️⃣ 点 <b>复制链接</b> → 回到这里直接 <b>粘贴发送</b>！\n\n"
+            "<i>示例：</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
+        "pt": (
+            "<b>🔗 FÁCIL 1-2-3: COMO COPIAR E COLAR SEU LINK</b>\n"
+            "1️⃣ Abra o <b>TikTok</b> (ou <b>TikTok Pro</b>) no celular\n"
+            "2️⃣ Entre no jogo (Slash, Roleta, Árvore, Ticket ou Pro) → toque em <b>Compartilhar / Convidar</b>\n"
+            "3️⃣ Toque em <b>Copiar link</b> → volte aqui e <b>COLE</b>!\n\n"
+            "<i>Exemplo:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
+        "ru": (
+            "<b>🔗 ПРОСТО 1-2-3: КАК СКОПИРОВАТЬ И ВСТАВИТЬ ССЫЛКУ</b>\n"
+            "1️⃣ Откройте <b>TikTok</b> (или <b>TikTok Pro</b>) на телефоне\n"
+            "2️⃣ Откройте игру (Slash, Колесо, Дерево, Ticket или Pro) → нажмите <b>Поделиться / Пригласить</b>\n"
+            "3️⃣ Нажмите <b>Копировать ссылку</b> → вернитесь и <b>ВСТАВЬТЕ</b> её сюда!\n\n"
+            "<i>Пример:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
+        "tr": (
+            "<b>🔗 KOLAY 1-2-3: LİNKİNİ NASIL KOPYALAYIP YAPIŞTIRIRSIN?</b>\n"
+            "1️⃣ Telefonunda <b>TikTok</b> (veya <b>TikTok Pro</b>) uygulamasını aç\n"
+            "2️⃣ Oyununa gir (Slash, Çark, Ağaç, Ticket veya Pro) → <b>Paylaş / Davet Et</b>'e dokun\n"
+            "3️⃣ <b>Bağlantıyı Kopyala</b>'ya dokun → buraya dönüp <b>YAPIŞTIR</b>!\n\n"
+            "<i>Örnek:</i> <code>https://www.tiktok.com/d/1/ZP9mLuw8U7n54-fXZnk/</code>"
+        ),
     },
     "banned": {
         "en": "⛔ You are banned from this bot.",
@@ -2670,6 +2720,86 @@ STRINGS: dict[str, dict[str, str]] = {
             "🌟 <b>EMEK BONUSU: +25 PUAN!</b>\n\n"
             "Yardım ettiğiniz link (<code>{code}</code>) bugünkü çekilişi KAZANDI! Sıralama ve öncelik için yardıma devam edin."
         ),
+    },
+    "err_bad_link": {
+        "en": (
+            "⚠️ <b>That doesn't look like a valid TikTok reward link.</b>\n\n"
+            "1️⃣ Open <b>TikTok / TikTok Pro</b> on your phone\n"
+            "2️⃣ Tap <b>Share / Invite</b> inside the game → <b>Copy Link</b>\n"
+            "3️⃣ Paste it right here (e.g. <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "ar": (
+            "⚠️ <b>هذا لا يبدو كرابط دعوة تيك توك صحيح.</b>\n\n"
+            "1️⃣ افتح <b>تيك توك / TikTok Pro</b> من هاتفك\n"
+            "2️⃣ اضغط <b>مشاركة / دعوة</b> داخل اللعبة ← <b>نسخ الرابط</b>\n"
+            "3️⃣ الصقه هنا مباشرة (مثال: <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "fr": (
+            "⚠️ <b>Ce texte ne ressemble pas à un lien d'invitation TikTok valide.</b>\n\n"
+            "1️⃣ Ouvrez <b>TikTok / TikTok Pro</b> sur votre téléphone\n"
+            "2️⃣ Touchez <b>Partager / Inviter</b> → <b>Copier le lien</b>\n"
+            "3️⃣ Collez-le ici (ex : <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "es": (
+            "⚠️ <b>Eso no parece un enlace de invitación de TikTok válido.</b>\n\n"
+            "1️⃣ Abre <b>TikTok / TikTok Pro</b> en tu teléfono\n"
+            "2️⃣ Toca <b>Compartir / Invitar</b> → <b>Copiar enlace</b>\n"
+            "3️⃣ Pégalo aquí (ej: <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "zh": (
+            "⚠️ <b>这看起来不是有效的 TikTok 活动邀请链接。</b>\n\n"
+            "1️⃣ 在手机打开 <b>TikTok / TikTok Pro</b>\n"
+            "2️⃣ 点活动内的 <b>分享 / 邀请</b> → <b>复制链接</b>\n"
+            "3️⃣ 直接粘贴到这里（例如 <code>https://www.tiktok.com/d/1/...</code>）"
+        ),
+        "pt": (
+            "⚠️ <b>Isso não parece um link de convite válido do TikTok.</b>\n\n"
+            "1️⃣ Abra o <b>TikTok / TikTok Pro</b> no celular\n"
+            "2️⃣ Toque em <b>Compartilhar / Convidar</b> → <b>Copiar link</b>\n"
+            "3️⃣ Cole aqui (ex: <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "ru": (
+            "⚠️ <b>Это не похоже на пригласительную ссылку TikTok.</b>\n\n"
+            "1️⃣ Откройте <b>TikTok / TikTok Pro</b> на телефоне\n"
+            "2️⃣ Нажмите <b>Поделиться / Пригласить</b> → <b>Копировать</b>\n"
+            "3️⃣ Вставьте ссылку сюда (напр. <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+        "tr": (
+            "⚠️ <b>Bu geçerli bir TikTok davet linkine benzemiyor.</b>\n\n"
+            "1️⃣ Telefonda <b>TikTok / TikTok Pro</b>'yu aç\n"
+            "2️⃣ Oyundan <b>Paylaş / Davet Et</b> → <b>Bağlantıyı Kopyala</b>\n"
+            "3️⃣ Buraya yapıştır (örn. <code>https://www.tiktok.com/d/1/...</code>)"
+        ),
+    },
+    "coach_pending": {
+        "en": "👋 <b>Need help? You have 1 quick task waiting!</b>\n\n1️⃣ Tap <b>🤝 Open Task</b> below\n2️⃣ Tap <b>Open in TikTok</b> on your phone\n3️⃣ Tap <b>✅ I Helped</b> back here when done!",
+        "ar": "👋 <b>تحتاج مساعدة؟ لديك مهمة واحدة سريعة بانتظارك!</b>\n\n1️⃣ اضغط <b>🤝 ساعد شخصاً</b> بالأسفل\n2️⃣ افتح الرابط داخل تيك توك على هاتفك\n3️⃣ ارجع واضغط <b>✅ ساعدت</b> عند الانتهاء!",
+        "fr": "👋 <b>Besoin d'aide ? Une tâche rapide vous attend !</b>\n\n1️⃣ Touchez <b>🤝 Aider un membre</b>\n2️⃣ Ouvrez dans TikTok sur votre téléphone\n3️⃣ Revenez et touchez <b>✅ J'ai aidé</b> !",
+        "es": "👋 <b>¿Necesitas ayuda? ¡Tienes 1 tarea rápida pendiente!</b>\n\n1️⃣ Toca <b>🤝 Ayudar a alguien</b>\n2️⃣ Ábrelo en TikTok en tu móvil\n3️⃣ Vuelve y pulsa <b>✅ Ya ayudé</b>.",
+        "zh": "👋 <b>不知道怎么操作？你当前有 1 个待完成任务！</b>\n\n1️⃣ 点击下方 <b>🤝 帮别人助力</b>\n2️⃣ 在手机 TikTok App 中点助力\n3️⃣ 回来点击 <b>✅ 我已助力</b>！",
+        "pt": "👋 <b>Precisa de ajuda? Você tem 1 tarefa rápida esperando!</b>\n\n1️⃣ Toque em <b>🤝 Ajudar alguém</b>\n2️⃣ Abra no TikTok do celular\n3️⃣ Volte e toque em <b>✅ Já ajudei</b>!",
+        "ru": "👋 <b>Нужна подсказка? Вас ждёт 1 быстрое задание!</b>\n\n1️⃣ Нажмите <b>🤝 Помочь</b> ниже\n2️⃣ Откройте в TikTok на телефоне\n3️⃣ Вернитесь и нажмите <b>✅ Я помог</b>!",
+        "tr": "👋 <b>Yardım mı lazım? Seni bekleyen 1 hızlı görev var!</b>\n\n1️⃣ Aşağıdan <b>🤝 Yardım Et</b>'e dokun\n2️⃣ Telefonda TikTok'u aç\n3️⃣ Dönüp <b>✅ Yardım Ettim</b>'e bas!",
+    },
+    "coach_need_link": {
+        "en": "👋 <b>Not sure what to do? It takes 10 seconds:</b>\n\n1️⃣ Open <b>TikTok / TikTok Pro</b> on your phone\n2️⃣ Tap <b>Share / Invite → Copy Link</b>\n3️⃣ <b>Paste your link right here</b> — no button needed!\n\nOr tap <b>🔗 Send My Link</b> below 👇",
+        "ar": "👋 <b>لا تعرف ماذا تفعل؟ الأمر يستغرق 10 ثوانٍ فقط:</b>\n\n1️⃣ افتح <b>تيك توك / TikTok Pro</b> على هاتفك\n2️⃣ اضغط <b>مشاركة / دعوة ← نسخ الرابط</b>\n3️⃣ <b>الصق رابطك هنا مباشرة</b> في الدردشة!\n\nأو اضغط <b>🔗 أرسل رابطي</b> بالأسفل 👇",
+        "fr": "👋 <b>Vous ne savez pas quoi faire ? C'est prêt en 10s :</b>\n\n1️⃣ Ouvrez <b>TikTok / TikTok Pro</b> sur votre mobile\n2️⃣ Touchez <b>Partager / Inviter → Copier le lien</b>\n3️⃣ <b>Collez votre lien ici</b> — aucun bouton requis !\n\nOu touchez <b>🔗 Envoyer mon lien</b> 👇",
+        "es": "👋 <b>¿No sabes qué hacer? Solo toma 10 segundos:</b>\n\n1️⃣ Abre <b>TikTok / TikTok Pro</b> en tu móvil\n2️⃣ Toca <b>Compartir / Invitar → Copiar enlace</b>\n3️⃣ <b>Pega tu enlace aquí mismo</b> sin tocar botones.\n\n¡O toca <b>🔗 Enviar mi enlace</b> abajo! 👇",
+        "zh": "👋 <b>不确定怎么开始？只需 10 秒：</b>\n\n1️⃣ 手机打开 <b>TikTok / TikTok Pro</b>\n2️⃣ 点 <b>分享 / 邀请 → 复制链接</b>\n3️⃣ <b>直接把链接粘贴到这里发送即可！</b>\n\n或点击下方 <b>🔗 发送我的链接</b> 👇",
+        "pt": "👋 <b>Não sabe por onde começar? Leva 10 segundos:</b>\n\n1️⃣ Abra o <b>TikTok / TikTok Pro</b> no celular\n2️⃣ Toque em <b>Compartilhar / Convidar → Copiar link</b>\n3️⃣ <b>Cole seu link aqui mesmo</b> no chat!\n\nOu toque em <b>🔗 Enviar meu link</b> 👇",
+        "ru": "👋 <b>Не знаете, с чего начать? Это займёт 10 секунд:</b>\n\n1️⃣ Откройте <b>TikTok / TikTok Pro</b> на телефоне\n2️⃣ Нажмите <b>Поделиться → Копировать ссылку</b>\n3️⃣ <b>Вставьте ссылку прямо сюда</b> в чат!\n\nИли нажмите <b>🔗 Отправить ссылку</b> ниже 👇",
+        "tr": "👋 <b>Ne yapacağını bilmiyor musun? Sadece 10 saniye sürer:</b>\n\n1️⃣ Telefonunda <b>TikTok / TikTok Pro</b>'yu aç\n2️⃣ <b>Paylaş / Davet Et → Bağlantıyı Kopyala</b>\n3️⃣ <b>Linkini doğrudan buraya yapıştır!</b>\n\nVeya aşağıdan <b>🔗 Linkimi Gönder</b>'e dokun 👇",
+    },
+    "coach_idle_active": {
+        "en": "👍 <b>Your link is live ({filled}/{needed})!</b>\nNow tap <b>🤝 Help Someone</b> below to help 1 member — or <b>🚀 Share Bot</b> to boost your queue priority!",
+        "ar": "👍 <b>رابطك نشط الآن ({filled}/{needed})!</b>\nاضغط <b>🤝 ساعد شخصاً</b> بالأسفل لمساعدة عضو — أو <b>🚀 شارك البوت</b> لرفع أولويتك في الدور!",
+        "fr": "👍 <b>Votre lien est actif ({filled}/{needed}) !</b>\nTouchez <b>🤝 Aider un membre</b> ci-dessous ou <b>🚀 Partager</b> pour monter en priorité !",
+        "es": "👍 <b>¡Tu enlace está activo ({filled}/{needed})!</b>\nToca <b>🤝 Ayudar a alguien</b> abajo o <b>🚀 Compartir</b> para subir en la fila.",
+        "zh": "👍 <b>你的链接正在队列中（{filled}/{needed}）！</b>\n点击下方 <b>🤝 帮别人助力</b> 或 <b>🚀 分享机器人</b> 加速集满！",
+        "pt": "👍 <b>Seu link está ativo ({filled}/{needed})!</b>\nToque em <b>🤝 Ajudar alguém</b> ou <b>🚀 Compartilhar</b> para acelerar sua fila!",
+        "ru": "👍 <b>Ваша ссылка активна ({filled}/{needed})!</b>\nНажмите <b>🤝 Помочь</b> или <b>🚀 Поделиться</b>, чтобы ускорить очередь!",
+        "tr": "👍 <b>Linkin şu an aktif ({filled}/{needed})!</b>\nSıranı hızlandırmak için <b>🤝 Yardım Et</b> veya <b>🚀 Botu Paylaş</b>'a dokun!",
     },
 }
 
