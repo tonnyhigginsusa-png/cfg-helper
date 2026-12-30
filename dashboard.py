@@ -84,6 +84,7 @@ def kb_home() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [_b("⚙️ Smart Guard", "adm:ai"), _b("⭐ Priority Queue", "adm:prio")],
+            [_b("🟢 Who's Online", "adm:online"), _b("🔥 Wake Up Idle Users", "adm:wake_idle")],
             [_b("🎯 Targets", "adm:tg:open:0"), _b("👥 Users", "adm:us:0")],
             [_b("🔓 Unban Users", "adm:banned"), _b("🚫 Cheaters", "adm:ch")],
             [_b("⏳ Pending", "adm:pe"), _b("🧾 Activity Log", "adm:lg:0")],
@@ -104,6 +105,7 @@ def build_overview() -> str:
     v = db.verify_stats()
     d = db.expiry_digest()
     ai = ai_brain.ai_summary()
+    onl = db.online_summary()
     prios = db.priority_users()
     prio_names = ", ".join(
         f"{'👑' if int(p['priority']) >= 2 else '⭐'} {_name(p)}" for p in prios[:4]
@@ -114,7 +116,7 @@ def build_overview() -> str:
     lines = [
         "<b>🛡 ADMIN COMMAND CENTER</b>",
         "──────────────",
-        f"👥 Users: <b>{s['users']}</b> (⛔ banned <b>{ai['banned']}</b>)",
+        f"👥 Users: <b>{s['users']}</b> (⛔ banned <b>{ai['banned']}</b>) · 🟢 Online (15m): <b>{onl['online_now']}</b> · 📅 24h: <b>{onl['active_today']}</b>",
         f"🎯 Targets: <b>{s['open']}</b> open · <b>{s['ready']}</b> ready · <b>{s['winners']}</b> won",
         f"🤝 Helps: <b>{s['helps']}</b> (✅ {v['click']} real · <b>{v['confirmed_pct']}%</b>)",
         "──────────────",
@@ -138,6 +140,40 @@ async def cb_overview(cb: CallbackQuery, state: FSMContext) -> None:
         await _answer(cb, "admin only", True)
         return
     await _edit(cb, build_overview(), reply_markup=kb_home())
+    await _answer(cb)
+
+
+@router.callback_query(F.data == "adm:online")
+async def cb_adm_online(cb: CallbackQuery) -> None:
+    if not admin_only(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    onl = db.online_summary(online_min=15, active_hours=24, limit=18)
+    ts = db.now()
+    lines = [
+        "<b>🟢 LIVE ONLINE &amp; ACTIVE RADAR</b>",
+        "──────────────",
+        f"• Online (≤15m): <b>{onl['online_now']}</b> · Active 24h: <b>{onl['active_today']}</b>",
+        "──────────────",
+    ]
+    if onl["recent"]:
+        for r in onl["recent"]:
+            ago = max(0, ts - int(r["last_seen_at"] or ts))
+            ago_s = "just now" if ago < 60 else (f"{ago // 60}m ago" if ago < 3600 else f"{ago // 3600}h ago")
+            dot = "🟢" if ago <= 900 else ("🟡" if ago <= 86400 else "⚪")
+            tgt_s = f"🎯 {r['slots_filled']}/{r['slots_needed']}" if r["target_status"] == "open" else "no open link"
+            lines.append(
+                f"{dot} <b>{_name(r)}</b> · {ago_s} · 🤝 {r['helps_today']} today ({r['helps_done']} total) · {tgt_s}"
+            )
+    else:
+        lines.append("— Waiting for first live taps since radar enabled.")
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [_b("🔥 Wake Up Idle Users", "adm:wake_idle"), _b("🔄 Refresh", "adm:online")],
+            [_b("« Admin Menu", "adm:home")],
+        ]
+    )
+    await _edit(cb, "\n".join(lines), reply_markup=kb)
     await _answer(cb)
 
 
@@ -371,7 +407,6 @@ async def cb_banned(cb: CallbackQuery, state: FSMContext) -> None:
     txt, kb = _banned_view()
     await _edit(cb, txt, reply_markup=kb)
     await _answer(cb)
-
 
 @router.callback_query(F.data.startswith("adm:ub:"))
 async def cb_quick_unban(cb: CallbackQuery) -> None:
