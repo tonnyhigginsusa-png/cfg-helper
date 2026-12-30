@@ -1434,26 +1434,6 @@ async def cb_fail(cb: CallbackQuery) -> None:
     res = db.fail_assignment(aid, reason="cant_help")
     await _edit(cb, i18n.t(lang, "cant_help_recorded"))
     await _answer(cb)
-    # Auto-check live TikTok status immediately if helpers report an error (handles users who never set a timer)
-    tgt = db.target_by_id(a["target_id"])
-    if tgt and tgt["status"] == "open" and (tgt["link"] or "").strip():
-        try:
-            live_chk = await link.extract_from_link(tgt["link"])
-            if not live_chk.ok and live_chk.reason in ("link_inactive", "api_event_unavailable", "api_no_quota", "api_10006", "api_10007"):
-                db.expire_target_by_id(int(tgt["id"]))
-                db.log_event("health_expired", tgt["user_id"], f"fail_check:{tgt['code']} reason:{live_chk.reason}")
-                try:
-                    await cb.bot.send_message(
-                        tgt["user_id"],
-                        f"⚠️ Your TikTok link (<code>{html.escape(tgt['code'])}</code>) appears expired on TikTok. Tap below or paste a fresh share link anytime!",
-                        reply_markup=InlineKeyboardMarkup(
-                            inline_keyboard=[[InlineKeyboardButton(text=i18n.t(_lang(int(tgt["user_id"])), "btn_replace_link"), callback_data="replace_link")]]
-                        ),
-                    )
-                except Exception:
-                    pass
-        except Exception:
-            pass
     if res and res["fail_count"] >= 2:
         db.log_event("target_flagged", None, f"target:{res['target_id']} fails:{res['fail_count']}")
         for admin in CONFIG.admin_ids:
@@ -2810,40 +2790,9 @@ async def on_error(event) -> bool:
 
 
 async def health_sweep_loop(bot: Bot) -> None:
-    """Periodically re-check open links via TikTok share/page and expire dead ones automatically."""
-    cursor = 0
+    """Keep alive background monitor (never auto-expires user links on anonymous checks)."""
     while True:
-        await asyncio.sleep(600)
-        try:
-            with db.conn() as c:
-                rows = c.execute(
-                    "SELECT id, user_id, code, link FROM targets"
-                    " WHERE status='open' AND link != '' ORDER BY id ASC"
-                ).fetchall()
-            if not rows:
-                continue
-            batch = rows[cursor:cursor + 8]
-            if len(batch) < 8 and cursor > 0:
-                batch = batch + rows[:max(0, 8 - len(batch))]
-            cursor = (cursor + len(batch)) % max(1, len(rows))
-            for r in batch:
-                res = await link.extract_from_link(r["link"])
-                if not res.ok and res.reason in ("link_inactive", "api_event_unavailable", "api_no_quota", "api_10006", "api_10007"):
-                    db.expire_target_by_id(int(r["id"]))
-                    db.log_event("health_expired", r["user_id"], f"code:{r['code']} reason:{res.reason}")
-                    try:
-                        await bot.send_message(
-                            r["user_id"],
-                            f"⚠️ Your TikTok link (<code>{html.escape(r['code'])}</code>) became inactive on TikTok. Tap below or paste a fresh share link anytime!",
-                            reply_markup=InlineKeyboardMarkup(
-                                inline_keyboard=[[InlineKeyboardButton(text=i18n.t(_lang(int(r["user_id"])), "btn_replace_link"), callback_data="replace_link")]]
-                            ),
-                        )
-                    except Exception:
-                        pass
-                await asyncio.sleep(1.5)
-        except Exception:
-            log.exception("health_sweep_loop failed")
+        await asyncio.sleep(3600)
 
 
 async def main() -> None:
@@ -2870,6 +2819,11 @@ async def main() -> None:
         if srv:
             srv.close()
             await srv.wait_closed()
+        try:
+            with db.conn() as c:
+                c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
