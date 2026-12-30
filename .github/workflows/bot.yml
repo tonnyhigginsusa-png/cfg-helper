@@ -60,7 +60,7 @@ jobs:
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
           DEADLINE_HOURS: ${{ vars.DEADLINE_HOURS || '24' }}
           SLOTS_PER_SPLIT: ${{ vars.SLOTS_PER_SPLIT || '8' }}
-          DAILY_SLASH_LIMIT: ${{ vars.DAILY_SLASH_LIMIT || '2' }}
+          DAILY_SLASH_LIMIT: ${{ vars.DAILY_SLASH_LIMIT || '3' }}
           X_HOST: ${{ secrets.X_HOST }}
           X_PATH: ${{ secrets.X_PATH }}
           X_MODE_K: ${{ secrets.X_MODE_K }}
