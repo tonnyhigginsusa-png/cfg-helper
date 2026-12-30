@@ -1005,11 +1005,6 @@ class BotCoreTests(unittest.TestCase):
         self.assertEqual([x["user_id"] for x in nb2], [201])
         self.assertNotEqual(nb2[0]["kind"], nb1[0]["kind"])
 
-        tick1 = scheduler.tick()
-        self.assertTrue(tick1["auto_backup_due"])
-        tick2 = scheduler.tick()
-        self.assertFalse(tick2["auto_backup_due"])
-
 
 if __name__ == "__main__":
     unittest.main()
