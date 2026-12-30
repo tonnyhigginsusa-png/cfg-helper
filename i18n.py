@@ -2522,6 +2522,155 @@ STRINGS: dict[str, dict[str, str]] = {
             "Dürüstçe yardım edin ve bonus öncelik puanı için 1 arkadaş davet edin! 👇"
         ),
     },
+    "btn_share_priority": {
+        "en": "🚀 Share Bot (+Priority Pts)",
+        "ar": "🚀 شارك البوت (+نقاط أولوية)",
+        "fr": "🚀 Partager (+Points Priorité)",
+        "es": "🚀 Compartir (+Puntos Prioridad)",
+        "zh": "🚀 分享机器人（+优先积分）",
+        "pt": "🚀 Compartilhar (+Pontos Prioridade)",
+        "ru": "🚀 Поделиться (+Баллы приоритета)",
+        "tr": "🚀 Botu Paylaş (+Öncelik Puanı)",
+    },
+    "nudge_replace_expired": {
+        "en": (
+            "⏰ <b>Your old link (<code>{code}</code>) expired or paused!</b>\n"
+            "Don't sit outside the queue — generate a fresh TikTok / TikTok Pro link on your phone and tap <b>🔄 Replace Link</b> below!\n\n"
+            "🚀 <i>Tip: Share your personal bot invite with friends to earn priority points so your new link fills faster!</i>"
+        ),
+        "ar": (
+            "⏰ <b>انتهت صلاحية رابطك القديم (<code>{code}</code>) أو توقف مؤقتاً!</b>\n"
+            "لا تبقَ خارج الطابور — أنشئ رابط تيك توك أو تيك توك برو جديد من هاتفك واضغط <b>🔄 استبدال الرابط</b> بالأسفل!\n\n"
+            "🚀 <i>نصيحة: شارك رابط البوت الخاص بك مع أصدقائك لتكسب نقاط أولوية ويُملأ رابطك الجديد أسرع!</i>"
+        ),
+        "fr": (
+            "⏰ <b>Votre ancien lien (<code>{code}</code>) a expiré ou est en pause !</b>\n"
+            "Ne restez pas hors file — générez un nouveau lien TikTok / TikTok Pro sur votre téléphone et touchez <b>🔄 Remplacer</b> !\n\n"
+            "🚀 <i>Astuce : partagez le bot avec vos amis pour gagner des points de priorité !</i>"
+        ),
+        "es": (
+            "⏰ <b>¡Tu enlace anterior (<code>{code}</code>) expiró o se pausó!</b>\n"
+            "No te quedes fuera — genera un nuevo enlace TikTok / TikTok Pro en tu móvil y toca <b>🔄 Reemplazar</b> abajo.\n\n"
+            "🚀 <i>Tip: comparte el bot con amigos para ganar puntos de prioridad y llenar tu fila más rápido.</i>"
+        ),
+        "zh": (
+            "⏰ <b>你的旧链接（<code>{code}</code>）已过期或暂停！</b>\n"
+            "别错过本轮互助 — 在手机 TikTok 生成新链接后点击下方 <b>🔄 替换链接</b> 即可继续！\n\n"
+            "🚀 <i>分享机器人给好友还可赚取优先积分，让你的新链接更快排到前面！</i>"
+        ),
+        "pt": (
+            "⏰ <b>Seu link antigo (<code>{code}</code>) expirou ou pausou!</b>\n"
+            "Não fique de fora — gere um link novo no TikTok / TikTok Pro do celular e toque em <b>🔄 Substituir</b> abaixo!\n\n"
+            "🚀 <i>Dica: compartilhe o bot para ganhar pontos de prioridade e completar mais rápido!</i>"
+        ),
+        "ru": (
+            "⏰ <b>Ваша старая ссылка (<code>{code}</code>) истекла или на паузе!</b>\n"
+            "Создайте свежую ссылку TikTok / TikTok Pro на телефоне и нажмите <b>🔄 Заменить ссылку</b> ниже!\n\n"
+            "🚀 <i>Совет: пригласите друзей по вашей ссылке, чтобы повысить приоритет в очереди!</i>"
+        ),
+        "tr": (
+            "⏰ <b>Eski linkin (<code>{code}</code>) süresi doldu veya duraklatıldı!</b>\n"
+            "Sıradan düşme — telefonundan yeni bir TikTok / TikTok Pro linki alıp aşağıdaki <b>🔄 Linki Yenile</b>'ye dokun!\n\n"
+            "🚀 <i>İpucu: Arkadaşlarını davet ederek öncelik puanı kazan ve linkini daha hızlı doldur!</i>"
+        ),
+    },
+    "nudge_motivate_active": {
+        "en": (
+            "🔥 <b>KEEP GOING — YOUR LINK IS AT {filled}/{needed}!</b>\n"
+            "Members who help others today AND invite 1–2 real friends earn <b>bonus priority points</b> so their link rises to the top faster.\n\n"
+            "Tap <b>🤝 Help Someone</b> or <b>🚀 Share Bot</b> right now!"
+        ),
+        "ar": (
+            "🔥 <b>واصل التقدم — رابطك الآن عند {filled}/{needed}!</b>\n"
+            "الأعضاء الذين يساعدون اليوم ويشاركون البوت مع 1–2 من أصدقائهم يحصلون على <b>نقاط أولوية إضافية</b> ليتقدم رابطهم للأعلى أسرع.\n\n"
+            "اضغط <b>🤝 ساعد شخصاً</b> أو <b>🚀 شارك البوت</b> الآن!"
+        ),
+        "fr": (
+            "🔥 <b>CONTINUEZ — VOTRE LIEN EST À {filled}/{needed} !</b>\n"
+            "Aidez un membre aujourd'hui et invitez 1–2 amis pour gagner des <b>points de priorité</b> et monter plus vite.\n\n"
+            "Touchez <b>🤝 Aider</b> ou <b>🚀 Partager</b> maintenant !"
+        ),
+        "es": (
+            "🔥 <b>¡SIGUE ASÍ — TU ENLACE VA EN {filled}/{needed}!</b>\n"
+            "Quienes ayudan hoy e invitan 1–2 amigos reales ganan <b>puntos de prioridad</b> para subir más rápido en la fila.\n\n"
+            "¡Toca <b>🤝 Ayudar</b> o <b>🚀 Compartir</b> ahora!"
+        ),
+        "zh": (
+            "🔥 <b>继续加油 — 你的链接已达到 {filled}/{needed}！</b>\n"
+            "今天继续帮别人助力并邀请 1–2 位好友，即可获得<b>优先积分</b>，让你的链接更快集满！\n\n"
+            "立即点击 <b>🤝 帮别人助力</b> 或 <b>🚀 分享机器人</b>！"
+        ),
+        "pt": (
+            "🔥 <b>CONTINUE FIRME — SEU LINK ESTÁ EM {filled}/{needed}!</b>\n"
+            "Ajude hoje e convide 1–2 amigos reais para ganhar <b>pontos de prioridade</b> e subir na fila!\n\n"
+            "Toque em <b>🤝 Ajudar</b> ou <b>🚀 Compartilhar</b> agora!"
+        ),
+        "ru": (
+            "🔥 <b>НЕ ОСТАНАВЛИВАЙТЕСЬ — У ВАС {filled}/{needed}!</b>\n"
+            "Помогайте участникам сегодня и пригласите 1–2 друзей за <b>баллы приоритета</b>, чтобы быстрее закрыть цель!\n\n"
+            "Нажмите <b>🤝 Помочь</b> или <b>🚀 Поделиться</b>!"
+        ),
+        "tr": (
+            "🔥 <b>DEVAM ET — LİNKİN ŞU AN {filled}/{needed}!</b>\n"
+            "Bugün yardım eden ve 1–2 arkadaş davet eden üyeler <b>öncelik puanı</b> kazanıp sırada daha hızlı yükselir.\n\n"
+            "Hemen <b>🤝 Yardım Et</b> veya <b>🚀 Botu Paylaş</b>'a dokun!"
+        ),
+    },
+    "win_owner_dm": {
+        "en": (
+            "🏆 <b>CONGRATULATIONS — YOU WON &amp; YOU ARE ALL SET!</b> ✅\n\n"
+            "Your link (<code>{code}</code>) passed verification with real slashes and won today's draw.\n\n"
+            "Please confirm in TikTok that everything succeeded (and optionally share your reward screenshot for <b>+50 bonus pts</b>):"
+        ),
+        "ar": (
+            "🏆 <b>ألف مبروك — لقد فزت واكتملت مهمتك بنجاح!</b> ✅\n\n"
+            "اجتاز رابطك (<code>{code}</code>) التحقق بضغطات حقيقية وفاز في السحب اليومي.\n\n"
+            "يرجى التأكد داخل تيك توك من إتمام الفوز (ويمكنك مشاركة لقطة الشاشة لكسب <b>+50 نقطة مكافأة</b>):"
+        ),
+        "fr": (
+            "🏆 <b>FÉLICITATIONS — VOUS AVEZ GAGNÉ !</b> ✅\n\n"
+            "Votre lien (<code>{code}</code>) a passé la vérification avec de vrais clics et remporté le tirage du jour.\n\n"
+            "Confirmez dans TikTok et partagez une capture d'écran pour <b>+50 pts bonus</b> :"
+        ),
+        "es": (
+            "🏆 <b>¡FELICIDADES — GANASTE Y ESTÁS LISTO!</b> ✅\n\n"
+            "Tu enlace (<code>{code}</code>) superó la verificación con clics reales y ganó el sorteo de hoy.\n\n"
+            "Confirma en TikTok y sube tu captura si deseas ganar <b>+50 pts extra</b>:"
+        ),
+        "zh": (
+            "🏆 <b>恭喜你 — 今日抽奖获胜！</b> ✅\n\n"
+            "你的链接（<code>{code}</code>）已通过真实点击验证并赢得今日大奖。\n\n"
+            "请在 TikTok 中确认成功，并可上传获奖截图领取 <b>+50 额外积分</b>："
+        ),
+        "pt": (
+            "🏆 <b>PARABÉNS — VOCÊ GANHOU E ESTÁ TUDO PRONTO!</b> ✅\n\n"
+            "Seu link (<code>{code}</code>) foi verificado com cliques reais e venceu o sorteio de hoje.\n\n"
+            "Confirme no TikTok e envie o print da vitória para ganhar <b>+50 pts bônus</b>:"
+        ),
+        "ru": (
+            "🏆 <b>ПОЗДРАВЛЯЕМ — ВЫ ПОБЕДИЛИ В РОЗЫГРЫШЕ!</b> ✅\n\n"
+            "Ваша ссылка (<code>{code}</code>) прошла проверку реальными кликами и выиграла сегодня.\n\n"
+            "Подтвердите успех в TikTok и при желании отправьте скриншот за <b>+50 бонусных баллов</b>:"
+        ),
+        "tr": (
+            "🏆 <b>TEBRİKLER — ÇEKİLİŞİ KAZANDINIZ!</b> ✅\n\n"
+            "Linkiniz (<code>{code}</code>) gerçek tıklamalarla doğrulandı ve bugünkü çekilişi kazandı.\n\n"
+            "TikTok'ta onaylayın ve isterseniz <b>+50 bonus puan</b> için ekran görüntüsü paylaşın:"
+        ),
+    },
+    "win_supporter_dm": {
+        "en": "🌟 <b>HARD-WORKER BONUS: +25 PTS!</b>\n\nA link you slashed (<code>{code}</code>) just WON today's draw! Keep helping to boost your priority &amp; leaderboard rank.",
+        "ar": "🌟 <b>مكافأة المجتهد: +25 نقطة!</b>\n\nالرابط الذي ساعدته (<code>{code}</code>) فاز الآن في السحب! واصل المساعدة لترتفع نقاطك وأولويتك.",
+        "fr": "🌟 <b>BONUS TRAVAILLEUR : +25 PTS !</b>\n\nUn lien que vous avez aidé (<code>{code}</code>) vient de GAGNER le tirage ! Continuez pour monter en priorité.",
+        "es": "🌟 <b>BONO DE ESFUERZO: +25 PTS!</b>\n\n¡Un enlace que ayudaste (<code>{code}</code>) acaba de GANAR el sorteo! Sigue ayudando para subir tu prioridad.",
+        "zh": "🌟 <b>勤劳助力奖励：+25 积分！</b>\n\n你助力的链接（<code>{code}</code>）刚刚在今日抽奖获胜！继续互助可继续提升排名与优先积分。",
+        "pt": "🌟 <b>BÔNUS DE DEDICAÇÃO: +25 PTS!</b>\n\nUm link que você ajudou (<code>{code}</code>) acabou de VENCER o sorteio! Continue ajudando para subir de nível.",
+        "ru": "🌟 <b>БОНУС АКТИВНОМУ УЧАСТНИКУ: +25 БАЛЛОВ!</b>\n\nСсылка, которой вы помогли (<code>{code}</code>), только что ПОБЕДИЛА! Продолжайте, чтобы расти в рейтинге.",
+        "tr": (
+            "🌟 <b>EMEK BONUSU: +25 PUAN!</b>\n\n"
+            "Yardım ettiğiniz link (<code>{code}</code>) bugünkü çekilişi KAZANDI! Sıralama ve öncelik için yardıma devam edin."
+        ),
+    },
 }
 
 
