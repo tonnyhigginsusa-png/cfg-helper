@@ -1241,6 +1241,130 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "<b>🤝 ЛЁГКАЯ ПОМОЩЬ — 3 ПРОСТЫХ ШАГА</b>\n\n1️⃣ Нажмите <b>📲 1. Открыть ссылку TikTok</b> ниже\n2️⃣ Подтвердите помощь в TikTok на телефоне\n3️⃣ Вернитесь сюда и нажмите <b>✅ Я помог</b>\n\n✨ <i>Всего 10 секунд — и ваша ссылка идёт выше!</i>",
         "tr": "<b>🤝 ÇOK KOLAY YARDIM — 3 ADIM</b>\n\n1️⃣ Aşağıdaki <b>📲 1. TikTok Linkini Aç</b>'a dokun\n2️⃣ Telefonundaki TikTok uygulamasında yardım et\n3️⃣ Buraya dön ve <b>✅ Yardım Ettim</b>'e bas\n\n✨ <i>Çok basit! 10 saniyede kendi linkini öne çıkar!</i>",
     },
+    "btn_share_bot": {
+        "en": "📣 Invite & Earn +15 pts",
+        "ar": "📣 ادعُ أصدقاءك (+15 نقطة)",
+        "fr": "📣 Inviter (+15 pts)",
+        "es": "📣 Invitar (+15 pts)",
+        "zh": "📣 邀请好友 (+15分)",
+        "pt": "📣 Convidar (+15 pts)",
+        "ru": "📣 Позвать друзей (+15 б.)",
+        "tr": "📣 Davet Et (+15 Puan)",
+    },
+    "btn_send_to_friends": {
+        "en": "📤 Forward to Friends / Groups",
+        "ar": "📤 شارك في المجموعات والأصدقاء",
+        "fr": "📤 Partager aux amis / groupes",
+        "es": "📤 Compartir en grupos",
+        "zh": "📤 一键转发给好友 / 群组",
+        "pt": "📤 Enviar para amigos / grupos",
+        "ru": "📤 Поделиться в группах",
+        "tr": "📤 Gruplara / Arkadaşlara Gönder",
+    },
+    "share_hub": {
+        "en": (
+            "🚀 <b>FINISH YOUR 8/8 FASTER — INVITE &amp; EARN +15 PTS!</b>\n\n"
+            "💡 More active members = faster clicks for YOUR link.\n"
+            "For every friend who joins via your link and helps 1 member, you instantly earn <b>+15 priority points</b>!\n\n"
+            "📊 <b>Your Invites:</b> ✅ <b>{refs}</b> active friends · 💎 <b>{pts}</b> bonus pts\n"
+            "🔗 <b>Your Personal Link:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Copy &amp; paste this ready message into Facebook, WhatsApp, Telegram, or TikTok groups — or tap <b>📤 Forward</b> below:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "ar": (
+            "🚀 <b>أكمل 8/8 أسرع — ادعُ أصدقاءك واربح +15 نقطة!</b>\n\n"
+            "💡 كلما زاد عدد الأعضاء النشطين، زادت سرعة المساعدات على رابطك!\n"
+            "عن كل صديق ينضم عبر رابطك ويساعد عضواً واحداً، تحصل فوراً على <b>+15 نقطة أولوية</b>!\n\n"
+            "📊 <b>دعواتك:</b> ✅ <b>{refs}</b> أصدقاء نشطون · 💎 <b>{pts}</b> نقطة\n"
+            "🔗 <b>رابط دعوتك الخاص:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>انسخ هذه الرسالة الجاهزة وانشرها في مجموعات فيسبوك وواتساب وتيليجرام — أو اضغط <b>📤 شارك</b> بالأسفل:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "fr": (
+            "🚀 <b>FINISSEZ 8/8 PLUS VITE — INVITEZ &amp; GAGNEZ +15 PTS !</b>\n\n"
+            "💡 Plus de membres actifs = des clics plus rapides sur VOTRE lien.\n"
+            "Pour chaque ami qui rejoint via votre lien et aide 1 membre, vous gagnez <b>+15 pts de priorité</b> !\n\n"
+            "📊 <b>Vos invitations :</b> ✅ <b>{refs}</b> amis actifs · 💎 <b>{pts}</b> pts bonus\n"
+            "🔗 <b>Votre lien personnel :</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Copiez ce message prêt à l'emploi dans vos groupes ou touchez <b>📤 Partager</b> ci-dessous :</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "es": (
+            "🚀 <b>COMPLETA 8/8 MÁS RÁPIDO — ¡INVITA Y GANA +15 PTS!</b>\n\n"
+            "💡 Más miembros activos = toques más rápidos en TU enlace.\n"
+            "Por cada amigo que entre con tu enlace y ayude a 1 miembro, recibes <b>+15 pts de prioridad</b> al instante.\n\n"
+            "📊 <b>Tus invitados:</b> ✅ <b>{refs}</b> activos · 💎 <b>{pts}</b> pts\n"
+            "🔗 <b>Tu enlace personal:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Copia este mensaje listo para Facebook, WhatsApp o Telegram — o pulsa <b>📤 Compartir</b> abajo:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "zh": (
+            "🚀 <b>更快集满 8/8 — 邀请好友赚 +15 积分！</b>\n\n"
+            "💡 活跃成员越多，你的链接就能越快被点满！\n"
+            "每邀请 1 位好友通过你的链接加入并完成 1 次真实助力，你立刻获得 <b>+15 优先积分</b>！\n\n"
+            "📊 <b>你的邀请：</b> ✅ <b>{refs}</b> 位有效好友 · 💎 <b>{pts}</b> 积分\n"
+            "🔗 <b>专属邀请链接：</b>\n<code>{url}</code>\n\n"
+            "👇 <i>复制下方现成文案发到微信群/TG群/FB群，或直接点击 <b>📤 一键转发</b>：</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "pt": (
+            "🚀 <b>BATA 8/8 MAIS RÁPIDO — CONVIDE E GANHE +15 PTS!</b>\n\n"
+            "💡 Mais membros ativos = cliques mais rápidos no SEU link.\n"
+            "Cada amigo que entrar pelo seu link e ajudar 1 membro dá <b>+15 pts de prioridade</b> na hora!\n\n"
+            "📊 <b>Seus convites:</b> ✅ <b>{refs}</b> amigos ativos · 💎 <b>{pts}</b> pts\n"
+            "🔗 <b>Seu link pessoal:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Copie a mensagem pronta para grupos de WhatsApp, Facebook ou Telegram — ou toque em <b>📤 Enviar</b> abaixo:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "ru": (
+            "🚀 <b>ЗАКРОЙТЕ 8/8 БЫСТРЕЕ — +15 БАЛЛОВ ЗА ДРУГА!</b>\n\n"
+            "💡 Больше активных участников = быстрее клики по ВАШЕЙ ссылке.\n"
+            "За каждого друга, который перейдёт по вашей ссылке и поможет 1 человеку, вы получаете <b>+15 баллов приоритета</b>!\n\n"
+            "📊 <b>Приглашено:</b> ✅ <b>{refs}</b> активных · 💎 <b>{pts}</b> баллов\n"
+            "🔗 <b>Ваша ссылка:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Скопируйте готовый пост в группы или нажмите <b>📤 Поделиться</b> ниже:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+        "tr": (
+            "🚀 <b>8/8 DAHA HIZLI BİTİR — DAVET ET +15 PUAN KAZAN!</b>\n\n"
+            "💡 Daha fazla aktif üye = SENİN linkine daha hızlı tık!\n"
+            "Linkinle katılıp 1 kişiye yardım eden her arkadaşın için anında <b>+15 öncelik puanı</b> kazan!\n\n"
+            "📊 <b>Davetlerin:</b> ✅ <b>{refs}</b> aktif · 💎 <b>{pts}</b> puan\n"
+            "🔗 <b>Kişisel Linkin:</b>\n<code>{url}</code>\n\n"
+            "👇 <i>Hazır mesajı gruplara yapıştır veya aşağıdan <b>📤 Gönder</b>'e dokun:</i>\n\n"
+            "<code>{ad}</code>"
+        ),
+    },
+    "share_ad_text": {
+        "en": "Guys anyone playing TikTok Slash & Free? Found this active S4S Telegram queue where real members click each other's links daily to hit 8/8 faster (with real winner proofs!). Drop yours here 👉 {url}",
+        "ar": "شباب اللي يلعب تحدي تيك توك (Slash & Free) هذا طابور تيليجرام شغال 24 ساعة الكل يساعد بعض عشان نخلص 8/8 أسرع وفيه إثباتات فائزين حقيقية 👇 {url}",
+        "fr": "Salut ! Pour ceux qui font TikTok Slash & Free, j'utilise cette file d'entraide Telegram où de vrais membres cliquent à tour de rôle pour atteindre 8/8 plus vite 👉 {url}",
+        "es": "Hola! Para los que juegan TikTok Slash & Free, en esta cola de Telegram nos ayudamos 1 a 1 todos los días para llegar a 8/8 más rápido (con pruebas reales) 👉 {url}",
+        "zh": "大家玩 TikTok Slash 互助的可以来这个 24 小时真实排队机器人，大家轮流互点冲击 8/8，还有真实中奖截图 👉 {url}",
+        "pt": "Pessoal do TikTok Slash & Free! Estou usando essa fila no Telegram onde o pessoal se ajuda de verdade todo dia pra bater 8/8 mais rápido 👉 {url}",
+        "ru": "Ребята, кто играет в TikTok Slash & Free — вот живая очередь в Telegram, где все реально кликают друг другу и быстрее добивают 8/8 👉 {url}",
+        "tr": "TikTok Slash & Free oynayanlar! Herkesin sırayla birbirine gerçek destek attığı aktif Telegram sırası buldum, 8/8 çok hızlı doluyor 👉 {url}",
+    },
+    "share_nudge": {
+        "en": "🚀 <b>Want Faster Slashes on Your Link?</b>\n\nEvery active friend you bring into the queue helps push everyone's links to <b>8/8</b> — and you earn <b>+15 priority points</b> automatically when they help!\n\n👇 Tap below to get your ready-to-forward invite message:",
+        "ar": "🚀 <b>تريد مساعدات أسرع لرابطك؟</b>\n\nكل صديق نشط تدعوه يسرّع وصول روابط الجميع إلى <b>8/8</b> — وتربح أنت <b>+15 نقطة أولوية</b> تلقائياً بمجرد أن يساعد!\n\n👇 اضغط بالأسفل للحصول على رسالة جاهزة للمشاركة:",
+        "fr": "🚀 <b>Envie de recevoir des clics plus vite ?</b>\n\nChaque ami actif invité accélère tous les <b>8/8</b> — et vous rapporte <b>+15 pts de priorité</b> dès sa première aide !\n\n👇 Touchez ci-dessous pour partager en 1 clic :",
+        "es": "🚀 <b>¿Quieres toques más rápido en tu enlace?</b>\n\nCada amigo activo que traigas acelera el <b>8/8</b> de todos — ¡y te suma <b>+15 pts de prioridad</b> al ayudar!\n\n👇 Toca abajo para compartir en 1 clic:",
+        "zh": "🚀 <b>想让你的链接更快被点满吗？</b>\n\n每邀请 1 位真实好友加入，全队都能更快完成 <b>8/8</b>，好友助力后你还能自动获 <b>+15 优先积分</b>！\n\n👇 点击下方获取一键转发文案：",
+        "pt": "🚀 <b>Quer cliques mais rápidos no seu link?</b>\n\nCada amigo ativo que você traz acelera o <b>8/8</b> de todos — e você ganha <b>+15 pts de prioridade</b> na hora!\n\n👇 Toque abaixo para compartilhar com 1 toque:",
+        "ru": "🚀 <b>Хотите получать клики быстрее?</b>\n\nКаждый новый друг ускоряет закрытие <b>8/8</b> для всех — и даёт вам <b>+15 баллов приоритета</b> сразу после его первой помощи!\n\n👇 Нажмите ниже, чтобы поделиться в 1 клик:",
+        "tr": "🚀 <b>Linkine Daha Hızlı Destek İster misin?</b>\n\nDavet ettiğin her aktif arkadaş herkesin <b>8/8</b>'ini hızlandırır — ve yardım ettiğinde sana otomatik <b>+15 öncelik puanı</b> kazandırır!\n\n👇 Hazır davet mesajını almak için dokun:",
+    },
+    "ref_credited": {
+        "en": "🎉 <b>+15 Priority Points Earned!</b>\n\nA friend you invited just completed their first real help! Keep sharing to fill your <b>8/8</b> even faster 🚀",
+        "ar": "🎉 <b>ربحت +15 نقطة أولوية!</b>\n\nصديق دعوته أتمّ أول مساعدة حقيقية الآن! استمر في الدعوة ليصل رابطك إلى <b>8/8</b> أسرع 🚀",
+        "fr": "🎉 <b>+15 points de priorité gagnés !</b>\n\nUn ami invité vient de faire sa première vraie aide ! Continuez à partager 🚀",
+        "es": "🎉 <b>¡Ganaste +15 puntos de prioridad!</b>\n\n¡Un amigo que invitaste acaba de completar su primera ayuda real! Sigue compartiendo 🚀",
+        "zh": "🎉 <b>恭喜获得 +15 优先积分！</b>\n\n你邀请的好友刚刚完成首次真实助力！继续分享让 <b>8/8</b> 更快达成 🚀",
+        "pt": "🎉 <b>+15 pontos de prioridade ganhos!</b>\n\nUm amigo que você convidou acabou de concluir a primeira ajuda real! Continue compartilhando 🚀",
+        "ru": "🎉 <b>+15 баллов приоритета начислено!</b>\n\nПриглашённый вами друг только что сделал первый реальный клик! Делитесь дальше 🚀",
+        "tr": "🎉 <b>+15 Öncelik Puanı Kazandın!</b>\n\nDavet ettiğin bir arkadaşın ilk gerçek yardımını az önce tamamladı! Paylaşmaya devam et 🚀",
+    },
 }
 
 
