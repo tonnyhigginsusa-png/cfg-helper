@@ -1018,8 +1018,13 @@ class BotCoreTests(unittest.TestCase):
         sn_rows = db.due_submit_nudges(cooldown_hours=0, min_age_sec=0, limit=10)
         self.assertTrue(any(r["user_id"] == 201 and r["expired_code"] == "PRO123" for r in sn_rows))
         for lang in i18n.LANGS:
-            for key in ("btn_share_priority", "nudge_replace_expired", "nudge_motivate_active", "win_owner_dm", "win_supporter_dm", "err_bad_link", "coach_pending", "coach_need_link", "coach_idle_active"):
-                self.assertNotEqual(i18n.t(lang, key, code="PRO123", filled=1, needed=3), key)
+            for key in ("btn_share_priority", "nudge_replace_expired", "nudge_motivate_active", "win_owner_dm", "win_supporter_dm", "err_bad_link", "coach_pending", "coach_need_link", "coach_idle_active", "btn_ready_scripts", "share_scripts_pack"):
+                self.assertNotEqual(i18n.t(lang, key, code="PRO123", filled=1, needed=3, url="https://t.me/bot?start=ref_1"), key)
+
+        # Blocked bot users are excluded from nudges and their pending tasks are released
+        db.mark_bot_blocked(201)
+        self.assertEqual(int(db.get_user(201)["bot_blocked"]), 1)
+        self.assertEqual(db.due_share_nudges(cooldown_hours=0, include_all=True), [])
 
 
 if __name__ == "__main__":
