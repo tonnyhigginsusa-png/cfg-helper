@@ -55,6 +55,7 @@ dp = Dispatcher(storage=MemoryStorage())
 link = link_engine.LinkResolver()
 _qr_inflight: set[int] = set()
 _bg_tasks: set[asyncio.Task] = set()
+_SEEN_CACHE: dict[int, int] = {}
 
 FAST_CLICK_SECONDS = scheduler.FAST_CLICK_SECONDS
 MIN_HELP_GAP_SECONDS = 25
@@ -110,6 +111,13 @@ class Form(StatesGroup):
 
 
 def _lang(uid: int) -> str:
+    now_t = int(time.time())
+    if now_t - _SEEN_CACHE.get(int(uid), 0) >= 60:
+        _SEEN_CACHE[int(uid)] = now_t
+        try:
+            db.touch_seen(uid)
+        except Exception:
+            pass
     return db.get_lang(uid)
 
 
@@ -2292,6 +2300,32 @@ async def cb_adm_send_promo_now(cb: CallbackQuery) -> None:
     # Also preview one card directly to the triggering admin so they can verify how it looks!
     await _send_promo_ad(cb.bot, cb.from_user.id, _lang(cb.from_user.id), "pro_gifts")
     await _answer(cb, f"Sent {sent} promo AD(s) + preview in DM ✅", show_alert=True)
+
+
+@dp.callback_query(F.data == "adm:wake_idle")
+async def cb_adm_wake_idle(cb: CallbackQuery) -> None:
+    if not db.is_admin(cb.from_user.id):
+        await _answer(cb, "admin only", True)
+        return
+    ts = db.now()
+    cut = ts - 2 * 3600
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with db.conn() as c:
+        rows = c.execute(
+            f"SELECT user_id, lang, last_promo_kind FROM users"
+            f" WHERE banned=0 AND is_admin=0 AND user_id NOT IN ({ph})"
+            f" AND COALESCE(last_seen_at, 0) <= ?"
+            f" ORDER BY COALESCE(last_seen_at, 0) ASC LIMIT 60",
+            [*admins, cut],
+        ).fetchall()
+    sent = 0
+    for r in rows:
+        kind = "pro_gifts" if r["last_promo_kind"] != "pro_gifts" else "slash"
+        if await _send_promo_ad(cb.bot, int(r["user_id"]), r["lang"] or "en", kind):
+            sent += 1
+        await asyncio.sleep(0.05)
+    await _answer(cb, f"Sent motivational AI wake-up card to {sent} idle user(s) 🔥", show_alert=True)
 
 
 @dp.callback_query(F.data == "adm:toggle_news_auto")
