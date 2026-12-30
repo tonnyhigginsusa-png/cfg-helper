@@ -158,7 +158,7 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
         "<b>📊 POOL HEALTH (24H)</b>",
         f"• Trust: avg <b>{ai['avg_trust']}/100</b> · 🟢 {ai['trusted']} trusted · 🟠 {ai['risky']} risky · ⛔ {ai['banned']} banned",
         f"• 24h helps: <b>{ai['total24']}</b> · disputes: <b>{ai['disp24']}</b> (<b>{ai['disp_pct']}%</b>)",
-        f"• Growth: Auto-Share <b>{'ON' if ai.get('growth_auto') else 'OFF'}</b> · Referrals: <b>{ai.get('refs_joined', 0)}</b> joined (<b>{ai.get('refs_active', 0)}</b> verified)",
+        f"• Growth: Auto-Share <b>{'ON' if ai.get('growth_auto') else 'OFF'}</b> · Game Ads: <b>{'ON 📣' if ai.get('promo_ads_auto') else 'OFF'}</b> · Referrals: <b>{ai.get('refs_joined', 0)}</b> joined (<b>{ai.get('refs_active', 0)}</b> verified)",
         "──────────────",
         "<b>🧾 RECENT AUTO ACTIONS</b>",
     ]
@@ -178,6 +178,10 @@ def _ai_view() -> tuple[str, InlineKeyboardMarkup]:
             ],
             [
                 _b("📣 Growth: " + ("Turn OFF" if ai.get("growth_auto") else "Turn ON"), "adm:toggle_growth"),
+                _b("🎮 Game Ads: " + ("Turn OFF" if ai.get("promo_ads_auto") else "Turn ON"), "adm:toggle_promo_ads"),
+            ],
+            [
+                _b("🚀 Send Game Ad Now", "adm:send_promo_now"),
                 _b("✍️ Ready Ads (8 Langs)", "adm:ads"),
             ],
             [
