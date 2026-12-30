@@ -856,9 +856,9 @@ class BotCoreTests(unittest.TestCase):
         before_pts = int(db.get_user(201)["bonus_points"])
         res = db.complete_assignment(a_bob["id"], source="click")
         self.assertEqual(res.get("_ref_credited_inviter"), 201)
-        # Alice gets +15 priority pts, verified referral count 1, and NEVER gets Admin VIP
+        # Alice gets +30 priority pts, verified referral count 1, and NEVER gets Admin VIP
         u201 = db.get_user(201)
-        self.assertEqual(int(u201["bonus_points"]), before_pts + 15)
+        self.assertEqual(int(u201["bonus_points"]), before_pts + 30)
         self.assertEqual(int(u201["referrals_ok"]), 1)
         self.assertEqual(int(u201["is_admin"]), 0)
         self.assertEqual(int(u201["priority"]), 0)
