@@ -711,10 +711,16 @@ def _share_pack(uid: int, lang: str) -> tuple[str, str, InlineKeyboardMarkup]:
     uname = (db.get_state("bot_username", "tiktoksUSAbot") or "tiktoksUSAbot").lstrip("@")
     ref_url = f"https://t.me/{uname}?start=ref_{uid}"
     ad_txt = i18n.t(lang, "share_ad_text", url=ref_url)
-    fwd_url = f"https://t.me/share/url?url={quote(ref_url)}&text={quote(ad_txt)}"
+    tg_url = f"https://t.me/share/url?url={quote(ref_url)}&text={quote(ad_txt)}"
+    wa_url = f"https://wa.me/?text={quote(ad_txt)}"
+    fb_url = f"https://www.facebook.com/sharer/sharer.php?u={quote(ref_url)}"
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=i18n.t(lang, "btn_send_to_friends"), url=fwd_url)],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_send_to_friends"), url=tg_url)],
+            [
+                InlineKeyboardButton(text="💬 WhatsApp", url=wa_url),
+                InlineKeyboardButton(text="📘 Facebook", url=fb_url),
+            ],
             [InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
         ]
     )
@@ -3120,14 +3126,10 @@ async def scheduler_events(bot: Bot) -> None:
             for v_row in payload:
                 u_id = int(v_row["user_id"])
                 u_lang = v_row.get("lang") or "en"
-                ref_url, ad_txt, _ = _share_pack(u_id, u_lang)
-                fwd_url = f"https://t.me/share/url?url={quote(ref_url)}&text={quote(ad_txt)}"
-                v_kb = InlineKeyboardMarkup(
-                    inline_keyboard=[
-                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_send_to_friends"), url=fwd_url)],
-                        [InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_bot"), callback_data="share_bot")],
-                    ]
-                )
+                _, _, share_kb = _share_pack(u_id, u_lang)
+                v_rows = list(share_kb.inline_keyboard[:-1])
+                v_rows.append([InlineKeyboardButton(text=i18n.t(u_lang, "btn_share_bot"), callback_data="share_bot")])
+                v_kb = InlineKeyboardMarkup(inline_keyboard=v_rows)
                 try:
                     await bot.send_message(u_id, i18n.t(u_lang, "share_nudge"), reply_markup=v_kb)
                 except Exception:
