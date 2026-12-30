@@ -5,9 +5,25 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+import ai_art_pack
+
 ADS_DIR = Path(__file__).resolve().parent / "assets" / "ads"
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 GAME_KINDS = ("pro_gifts", "spinner", "tree", "ticket", "slash")
 NEWS_KINDS = ("news_pro", "news_tips", "news_midnight", "news_weekly")
+
+_AI_HERO_MAP = {
+    "welcome": "ai_welcome.jpg",
+    "pro_gifts": "ai_pro_gifts.jpg",
+    "spinner": "ai_games_play.jpg",
+    "tree": "ai_games_play.jpg",
+    "ticket": "ai_winners.jpg",
+    "slash": "ai_welcome.jpg",
+    "news_pro": "ai_pro_gifts.jpg",
+    "news_tips": "ai_welcome.jpg",
+    "news_midnight": "ai_games_play.jpg",
+    "news_weekly": "ai_winners.jpg",
+}
 
 _FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -242,3 +258,27 @@ def generate_news_card(kind: str) -> Path:
     clean_kind = kind if kind in _NEWS_SPECS else "news_pro"
     spec = _NEWS_SPECS[clean_kind]
     return _render_card(ADS_DIR / f"{clean_kind}_v1.png", spec, spec["emblem"])
+
+
+def promo_hero_image(kind: str) -> Path:
+    """Return high-craft AI-generated celebration artwork if present, else dynamic PIL card."""
+    ai_art_pack.ensure_ai_assets()
+    clean_kind = kind if kind in _CARD_SPECS else "slash"
+    fname = _AI_HERO_MAP.get(clean_kind)
+    if fname:
+        p = ASSETS_DIR / fname
+        if p.exists() and p.stat().st_size > 5000:
+            return p
+    return generate_promo_card(clean_kind)
+
+
+def news_hero_image(kind: str) -> Path:
+    """Return AI-generated motivational artwork for news bulletins, else dynamic PIL card."""
+    ai_art_pack.ensure_ai_assets()
+    clean_kind = kind if kind in _NEWS_SPECS else "news_pro"
+    fname = _AI_HERO_MAP.get(clean_kind)
+    if fname:
+        p = ASSETS_DIR / fname
+        if p.exists() and p.stat().st_size > 5000:
+            return p
+    return generate_news_card(clean_kind)
