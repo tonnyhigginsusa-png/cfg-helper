@@ -28,6 +28,10 @@ def is_promo_ads_auto() -> bool:
     return db.get_state("ai_promo_ads", "1") == "1"
 
 
+def is_news_auto() -> bool:
+    return db.get_state("ai_news_auto", "1") == "1"
+
+
 def fast_click_seconds() -> int:
     raw = db.get_state("ai_fast_sec", "8") or "8"
     try:
@@ -281,6 +285,9 @@ def ai_summary() -> dict:
         "autopilot": is_autopilot(),
         "growth_auto": is_growth_auto(),
         "promo_ads_auto": is_promo_ads_auto(),
+        "news_auto": is_news_auto(),
+        "public_channel": db.get_state("public_channel", "") or "",
+        "tracker_live": bool(CONFIG.tracker_base_url),
         "fast_sec": fast_click_seconds(),
         "stale_hours": stale_hours(),
         "proof_mode": db.get_state("proof_mode", "0") == "1",
