@@ -691,6 +691,13 @@ class BotCoreTests(unittest.TestCase):
             self.assertNotEqual(i18n.t(lang, "welcome_back", name="Sam", users=5, helps=10, winners=1, slots=8), "welcome_back")
             self.assertNotEqual(i18n.t(lang, "btn_open_step1"), "btn_open_step1")
             self.assertNotEqual(i18n.t(lang, "task_open_intro"), "task_open_intro")
+            for k in ("btn_share_bot", "btn_send_to_friends", "share_nudge", "ref_credited"):
+                self.assertNotEqual(i18n.t(lang, k), k)
+            self.assertNotEqual(i18n.t(lang, "share_ad_text", url="https://t.me/bot"), "share_ad_text")
+            self.assertNotEqual(
+                i18n.t(lang, "share_hub", url="https://t.me/bot", ad="hi", refs=1, pts=15),
+                "share_hub",
+            )
 
     def test_empty_queue_wakeup_and_submit_nudges(self) -> None:
         import time as _t
@@ -827,6 +834,37 @@ class BotCoreTests(unittest.TestCase):
         db.init_db()
         restored = db.target_by_id(t["id"])
         self.assertEqual(restored["status"], "open")
+
+    def test_referral_credit_and_viral_share_nudges(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        db.register_user(202, "bob", "Bob")  # invited by 201
+        self.assertTrue(db.set_referrer(202, 201))
+        self.assertFalse(db.set_referrer(202, 202))  # no self-referral
+
+        t_adm = db.set_target(100, "REF_TARG")
+        a_bob = db.assign_helper(202, t_adm["id"], t_adm["code"])
+        before_pts = int(db.get_user(201)["bonus_points"])
+        res = db.complete_assignment(a_bob["id"], source="click")
+        self.assertEqual(res.get("_ref_credited_inviter"), 201)
+        # Alice gets +15 priority pts, verified referral count 1, and NEVER gets Admin VIP
+        u201 = db.get_user(201)
+        self.assertEqual(int(u201["bonus_points"]), before_pts + 15)
+        self.assertEqual(int(u201["referrals_ok"]), 1)
+        self.assertEqual(int(u201["is_admin"]), 0)
+        self.assertEqual(int(u201["priority"]), 0)
+        # Second help does NOT double-credit Alice
+        t_other = db.set_target(201, "ALICE_LINK")
+        a_bob2 = db.assign_helper(202, t_other["id"], t_other["code"])
+        res2 = db.complete_assignment(a_bob2["id"], source="click")
+        self.assertIsNone(res2.get("_ref_credited_inviter"))
+
+        # Bob now has helps_done >= 1 -> eligible for 24h viral share nudge; admin excluded
+        sn = db.due_share_nudges(cooldown_hours=24)
+        self.assertEqual([x["user_id"] for x in sn], [202])
+        self.assertEqual(db.due_share_nudges(cooldown_hours=24), [])
+        rs = db.referral_stats()
+        self.assertEqual((rs["joined"], rs["active"]), (1, 1))
 
 
 if __name__ == "__main__":
