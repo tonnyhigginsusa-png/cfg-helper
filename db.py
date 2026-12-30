@@ -235,6 +235,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN last_news_at INTEGER NOT NULL DEFAULT 0")
         if "last_news_kind" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_news_kind TEXT NOT NULL DEFAULT ''")
+        if "last_seen_at" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0")
         # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
         done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
         if not done:
@@ -306,21 +308,52 @@ def claim_first_admin(user_id: int) -> bool:
 
 
 def register_user(user_id: int, username: str | None, first_name: str | None) -> bool:
+    ts = now()
     with conn() as c:
         exists = c.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone()
         if exists:
             c.execute(
-                "UPDATE users SET username=?, first_name=? WHERE user_id=?",
-                (username, first_name, user_id),
+                "UPDATE users SET username=?, first_name=?, last_seen_at=? WHERE user_id=?",
+                (username, first_name, ts, user_id),
             )
             return False
         is_adm = 1 if user_id in CONFIG.admin_ids else 0
         prio = 2 if is_adm else 0
         c.execute(
-            "INSERT INTO users(user_id,username,first_name,joined_at,is_admin,priority) VALUES(?,?,?,?,?,?)",
-            (user_id, username, first_name, now(), is_adm, prio),
+            "INSERT INTO users(user_id,username,first_name,joined_at,last_seen_at,is_admin,priority) VALUES(?,?,?,?,?,?,?)",
+            (user_id, username, first_name, ts, ts, is_adm, prio),
         )
         return True
+
+
+def touch_seen(user_id: int) -> None:
+    with conn() as c:
+        c.execute("UPDATE users SET last_seen_at=? WHERE user_id=?", (now(), int(user_id)))
+
+
+def online_summary(online_min: int = 15, active_hours: int = 24, limit: int = 15) -> dict:
+    """Return live online/active counts and recent active user rows."""
+    ts = now()
+    cut_now = ts - max(1, int(online_min)) * 60
+    cut_day = ts - max(1, int(active_hours)) * 3600
+    with conn() as c:
+        on_cnt = c.execute(
+            "SELECT COUNT(*) n FROM users WHERE banned=0 AND COALESCE(last_seen_at,0) >= ?",
+            (cut_now,),
+        ).fetchone()["n"]
+        day_cnt = c.execute(
+            "SELECT COUNT(*) n FROM users WHERE banned=0 AND COALESCE(last_seen_at,0) >= ?",
+            (cut_day,),
+        ).fetchone()["n"]
+        recent = c.execute(
+            "SELECT u.user_id, u.username, u.first_name, u.helps_done, u.helps_today, u.last_seen_at, u.is_admin,"
+            " t.status AS target_status, COALESCE(t.slots_filled,0) AS slots_filled, COALESCE(t.slots_needed,0) AS slots_needed"
+            " FROM users u LEFT JOIN targets t ON t.user_id=u.user_id"
+            " WHERE u.banned=0 AND COALESCE(u.last_seen_at,0) > 0"
+            " ORDER BY u.last_seen_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return {"online_now": int(on_cnt), "active_today": int(day_cnt), "recent": [dict(r) for r in recent]}
 
 
 def get_user(user_id: int) -> sqlite3.Row | None:
