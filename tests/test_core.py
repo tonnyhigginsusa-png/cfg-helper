@@ -946,6 +946,42 @@ class BotCoreTests(unittest.TestCase):
             )
             self.assertLessEqual(len(rendered), 1024, f"hero_welcome formatted too long for {code}")
 
+    def test_multi_game_promo_ads_links_and_ai_rotation(self) -> None:
+        import ad_cards
+
+        # 1. Visual promo cards render for all 4 TikTok mini-games & captions stay <= 1024 chars in all 8 languages
+        for g in ad_cards.GAME_KINDS:
+            p = ad_cards.generate_promo_card(g)
+            self.assertTrue(p.exists() and p.stat().st_size > 1000, f"Promo card missing for {g}")
+            for lang in i18n.LANGS:
+                cap = i18n.t(lang, f"ad_cap_{g}", users="1,251")
+                self.assertLessEqual(len(cap), 1024, f"ad_cap_{g} too long for {lang}")
+                self.assertNotEqual(i18n.t(lang, "btn_paste_game_link"), "btn_paste_game_link")
+                self.assertNotEqual(i18n.t(lang, "btn_games_hub"), "btn_games_hub")
+                self.assertNotEqual(i18n.t(lang, "games_hub_msg"), "games_hub_msg")
+
+        # 2. Link engine accepts Pro Gifts / Tree / Spinner / Purple Ticket invite URLs while still rejecting normal videos
+        self.assertTrue(link_engine._landing_matched("https://pro.tiktok.com/t/ZT9mDjNgg5sam-5TQR5", ""))
+        self.assertTrue(link_engine._landing_matched("https://www.tiktok.com/t/ZT9mSpin/", ""))
+        self.assertTrue(link_engine._landing_matched("https://www.tiktok.com/ug/incentive/tree?invite_code=ABC", ""))
+        self.assertTrue(link_engine._landing_matched("https://www.tiktok.com/purple_ticket?incentive_redirect=1", ""))
+        self.assertFalse(link_engine._landing_matched("https://www.tiktok.com/@charlidamelio/video/123", "<html></html>"))
+
+        # 3. AI smart promo selector excludes admin, respects cooldown, and rotates without back-to-back repeats
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        with db.conn() as c:
+            c.execute("UPDATE users SET joined_at=? WHERE user_id=201", (db.now() - 3600,))
+        batch1 = db.due_promo_ad_nudges(cooldown_hours=8, min_age_sec=900, limit=10)
+        self.assertEqual([b["user_id"] for b in batch1], [201])
+        k1 = batch1[0]["kind"]
+        # Within cooldown -> empty
+        self.assertEqual(db.due_promo_ad_nudges(cooldown_hours=8, min_age_sec=900, limit=10), [])
+        # When triggered again after cooldown / manual burst -> picks a DIFFERENT game
+        batch2 = db.due_promo_ad_nudges(cooldown_hours=0, min_age_sec=0, limit=10)
+        self.assertEqual([b["user_id"] for b in batch2], [201])
+        self.assertNotEqual(batch2[0]["kind"], k1)
+
 
 if __name__ == "__main__":
     unittest.main()
