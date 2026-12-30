@@ -85,7 +85,7 @@ def run_cycle(force: bool = False) -> dict:
                 " FROM targets t JOIN assignments a ON a.target_id=t.id"
                 " WHERE t.status='open' AND a.status='failed' AND a.done_at >= ?"
                 " AND a.result='cant_help'"
-                " GROUP BY t.id HAVING fails >= 2",
+                " GROUP BY t.id HAVING fails >= 3",
                 (ts - 86400,),
             ).fetchall()
             for r in dead_rows:
