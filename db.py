@@ -352,11 +352,12 @@ def set_target(
     with conn() as c:
         cur = c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone()
         if cur:
+            paused = int(cur["cooldown_until"] or 0) > ts
             reset = (
                 force_reset
                 or cur["status"] in ("expired", "winner", "ready")
                 or cur["code"] != clean_code
-                or (adm and bool(clean_link) and bool(cur["link"]) and clean_link != cur["link"])
+                or ((adm or paused) and bool(clean_link) and clean_link != cur["link"])
             )
             if reset:
                 deadline = ts + CONFIG.deadline_hours * 3600
@@ -372,14 +373,26 @@ def set_target(
                     " WHERE target_id=? AND status='pending'",
                     (ts, cur["id"]),
                 )
+                c.execute(
+                    "UPDATE assignments SET result='maxed_reset'"
+                    " WHERE target_id=? AND result='target_maxed'",
+                    (cur["id"],),
+                )
             else:
+                deadline = max(int(cur["deadline_at"]), ts + CONFIG.deadline_hours * 3600)
                 c.execute(
                     "UPDATE targets SET label_code=COALESCE(?, label_code),"
                     " sharer_id=COALESCE(NULLIF(?, ''), sharer_id),"
-                    " last_ping_at=?,"
+                    " cooldown_until=0, deadline_at=?, last_ping_at=?,"
                     " link=COALESCE(NULLIF(?, ''), link) WHERE user_id=?",
-                    (label_code, clean_sharer, ts, clean_link, user_id),
+                    (label_code, clean_sharer, deadline, ts, clean_link, user_id),
                 )
+                if clean_link:
+                    c.execute(
+                        "UPDATE assignments SET result='maxed_reset'"
+                        " WHERE target_id=? AND result='target_maxed'",
+                        (cur["id"],),
+                    )
             return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
         deadline = ts + CONFIG.deadline_hours * 3600
         c.execute(
@@ -610,7 +623,7 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             frows = c.execute(
                 "SELECT DISTINCT a.target_id FROM assignments a JOIN targets t0 ON t0.id=a.target_id"
                 " WHERE a.helper_id=? AND a.status IN ('failed', 'skipped')"
-                " AND a.result NOT IN ('daily_limit_cleared', 'already_helped') AND a.done_at >= ? AND a.code=t0.code",
+                " AND a.result NOT IN ('daily_limit_cleared', 'already_helped', 'maxed_reset') AND a.done_at >= ? AND a.code=t0.code",
                 (helper_id, ts - 6 * 3600),
             ).fetchall()
             drows = c.execute(
