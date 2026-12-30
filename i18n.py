@@ -1454,14 +1454,46 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "TikTok Slash & Free oynayanlar! Herkesin sırayla birbirine gerçek destek attığı aktif Telegram sırası buldum, 8/8 çok hızlı doluyor 👉 {url}",
     },
     "share_nudge": {
-        "en": "🚀 <b>Want Faster Slashes on Your Link?</b>\n\nEvery active friend you bring into the queue helps push everyone's links to <b>8/8</b> — and you earn <b>+15 priority points</b> automatically when they help!\n\n👇 Tap below to get your ready-to-forward invite message:",
-        "ar": "🚀 <b>تريد مساعدات أسرع لرابطك؟</b>\n\nكل صديق نشط تدعوه يسرّع وصول روابط الجميع إلى <b>8/8</b> — وتربح أنت <b>+15 نقطة أولوية</b> تلقائياً بمجرد أن يساعد!\n\n👇 اضغط بالأسفل للحصول على رسالة جاهزة للمشاركة:",
-        "fr": "🚀 <b>Envie de recevoir des clics plus vite ?</b>\n\nChaque ami actif invité accélère tous les <b>8/8</b> — et vous rapporte <b>+15 pts de priorité</b> dès sa première aide !\n\n👇 Touchez ci-dessous pour partager en 1 clic :",
-        "es": "🚀 <b>¿Quieres toques más rápido en tu enlace?</b>\n\nCada amigo activo que traigas acelera el <b>8/8</b> de todos — ¡y te suma <b>+15 pts de prioridad</b> al ayudar!\n\n👇 Toca abajo para compartir en 1 clic:",
-        "zh": "🚀 <b>想让你的链接更快被点满吗？</b>\n\n每邀请 1 位真实好友加入，全队都能更快完成 <b>8/8</b>，好友助力后你还能自动获 <b>+15 优先积分</b>！\n\n👇 点击下方获取一键转发文案：",
-        "pt": "🚀 <b>Quer cliques mais rápidos no seu link?</b>\n\nCada amigo ativo que você traz acelera o <b>8/8</b> de todos — e você ganha <b>+15 pts de prioridade</b> na hora!\n\n👇 Toque abaixo para compartilhar com 1 toque:",
-        "ru": "🚀 <b>Хотите получать клики быстрее?</b>\n\nКаждый новый друг ускоряет закрытие <b>8/8</b> для всех — и даёт вам <b>+15 баллов приоритета</b> сразу после его первой помощи!\n\n👇 Нажмите ниже, чтобы поделиться в 1 клик:",
-        "tr": "🚀 <b>Linkine Daha Hızlı Destek İster misin?</b>\n\nDavet ettiğin her aktif arkadaş herkesin <b>8/8</b>'ini hızlandırır — ve yardım ettiğinde sana otomatik <b>+15 öncelik puanı</b> kazandırır!\n\n👇 Hazır davet mesajını almak için dokun:",
+        "en": (
+            "🔥 <b>JUMP TO THE FRONT OF THE QUEUE IN 10 SECONDS!</b>\n"
+            "Members waiting silently finish slower — members who share 1–2 friends unlock <b>+30 Priority Points</b> AND <b>Priority Queue Tier</b> automatically!\n\n"
+            "📲 Tap <b>💬 WhatsApp</b>, <b>📘 Facebook</b>, or <b>📋 3 Ready Posts</b> below to bring fresh clickers now 👇"
+        ),
+        "ar": (
+            "🔥 <b>تقدّم إلى مقدمة الطابور خلال 10 ثوانٍ!</b>\n"
+            "من ينتظر بصمت يتأخر — أما من يدعو 1–2 من أصدقائه فيحصل فوراً على <b>+30 نقطة أولوية</b> + <b>ترتيب أولوية متقدم</b> في السحب والدور!\n\n"
+            "📲 اضغط <b>💬 WhatsApp</b> أو <b>📘 Facebook</b> أو <b>📋 3 منشورات جاهزة</b> بالأسفل الآن 👇"
+        ),
+        "fr": (
+            "🔥 <b>PASSEZ EN TÊTE DE FILE EN 10 SECONDES !</b>\n"
+            "Invitez 1–2 amis actifs pour débloquer <b>+30 Points de Priorité</b> et monter devant les autres dans la file !\n\n"
+            "📲 Touchez <b>💬 WhatsApp</b>, <b>📘 Facebook</b> ou <b>📋 3 Messages prêts</b> ci-dessous 👇"
+        ),
+        "es": (
+            "🔥 <b>¡SUBE AL INICIO DE LA FILA EN 10 SEGUNDOS!</b>\n"
+            "Invita 1–2 amigos reales para ganar <b>+30 Puntos de Prioridad</b> y pasar adelante en la cola automáticamente.\n\n"
+            "📲 ¡Toca <b>💬 WhatsApp</b>, <b>📘 Facebook</b> o <b>📋 3 Textos listos</b> abajo! 👇"
+        ),
+        "zh": (
+            "🔥 <b>10 秒冲上队列最前排！</b>\n"
+            "只要邀请 1–2 位好友加入并完成助力，立即解锁 <b>+30 优先积分</b> 与 <b>优先排队特权</b>！\n\n"
+            "📲 点击下方 <b>💬 WhatsApp</b>、<b>📘 Facebook</b> 或 <b>📋 3 条现成推广文案</b> 立即分享 👇"
+        ),
+        "pt": (
+            "🔥 <b>SUBA PARA A FRENTE DA FILA EM 10 SEGUNDOS!</b>\n"
+            "Convide 1–2 amigos reais para liberar <b>+30 Pontos de Prioridade</b> e furar a fila mais rápido!\n\n"
+            "📲 Toque em <b>💬 WhatsApp</b>, <b>📘 Facebook</b> ou <b>📋 3 Textos prontos</b> abaixo 👇"
+        ),
+        "ru": (
+            "🔥 <b>ПОДНИМИТЕСЬ В НАЧАЛО ОЧЕРЕДИ ЗА 10 СЕКУНД!</b>\n"
+            "Пригласите 1–2 друзей и получите <b>+30 Баллов Приоритета</b> + автоматический приоритет в очереди!\n\n"
+            "📲 Нажмите <b>💬 WhatsApp</b>, <b>📘 Facebook</b> или <b>📋 3 Готовых поста</b> ниже 👇"
+        ),
+        "tr": (
+            "🔥 <b>10 SANİYEDE SIRANIN EN ÖNÜNE GEÇ!</b>\n"
+            "1–2 arkadaş davet ederek otomatik <b>+30 Öncelik Puanı</b> ve <b>Öncelikli Sıra</b> kazan!\n\n"
+            "📲 Hemen aşağıdan <b>💬 WhatsApp</b>, <b>📘 Facebook</b> veya <b>📋 3 Hazır Paylaşım</b>'a dokun 👇"
+        ),
     },
     "ref_credited": {
         "en": "🎉 <b>+15 Priority Points Earned!</b>\n\nA friend you invited just completed their first real help! Keep sharing to fill your <b>8/8</b> even faster 🚀",
