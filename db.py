@@ -457,6 +457,47 @@ def count_open_others(exclude_user: int) -> int:
         return int(row["n"]) if row else 0
 
 
+def explain_no_target(uid: int) -> dict:
+    """Diagnose why no open target was assigned to `uid`."""
+    ts = now()
+    with conn() as c:
+        # Auto-heal any open target whose slots are already full
+        c.execute(
+            "UPDATE targets SET status='ready' WHERE status='open' AND slots_filled >= slots_needed"
+        )
+        others = c.execute(
+            "SELECT t.id, t.code, COALESCE(t.cooldown_until,0) AS cd, t.deadline_at, t.slash_deadline_at"
+            " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+            " WHERE t.status='open' AND COALESCE(u.banned,0)=0"
+            " AND t.slots_filled < t.slots_needed AND t.deadline_at > ?"
+            " AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?) AND t.user_id != ?",
+            (ts, ts, uid),
+        ).fetchall()
+        helped = 0
+        skipped = 0
+        paused = 0
+        for r in others:
+            tid, code = int(r["id"]), r["code"]
+            if int(r["cd"]) > ts:
+                paused += 1
+                continue
+            h = c.execute(
+                "SELECT 1 FROM help_log WHERE helper_id=? AND target_id=? AND code=? AND created_at >= ? LIMIT 1",
+                (uid, tid, code, ts - 86400),
+            ).fetchone()
+            if h:
+                helped += 1
+                continue
+            sk = c.execute(
+                "SELECT 1 FROM assignments WHERE helper_id=? AND target_id=? AND code=?"
+                " AND status IN ('failed','skipped') AND done_at >= ? LIMIT 1",
+                (uid, tid, code, ts - 6 * 3600),
+            ).fetchone()
+            if sk:
+                skipped += 1
+        return {"open_others": len(others), "helped": helped, "skipped": skipped, "paused": paused}
+
+
 def pending_assignment(helper_id: int) -> sqlite3.Row | None:
     ts = now()
     with conn() as c:
