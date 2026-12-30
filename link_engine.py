@@ -135,7 +135,17 @@ def app_deeplink(code: str) -> str:
 
 
 def _landing_matched(final_url: str, body: str) -> bool:
-    if CONFIG.path_landing and CONFIG.path_landing in urlparse(final_url).path:
+    parsed = urlparse(final_url)
+    path_l = (parsed.path or "").lower()
+    query_l = (parsed.query or "").lower()
+    if CONFIG.path_landing and CONFIG.path_landing in parsed.path:
+        return True
+    # Accept all TikTok / TikTok Pro reward & referral mini-games (Pro Gifts, Slash, Spinner, Tree, Purple Ticket)
+    if "pro.tiktok.com" in (parsed.hostname or "").lower() and len(path_l) > 1:
+        return True
+    if any(p in path_l for p in ("/ug/incentive/", "/d/1/", "/t/", "/purple_ticket", "/reward", "/spin", "/tree")):
+        return True
+    if any(q in query_l for q in ("incentive_redirect=", "ug_launch_category=", "share_invite_code=", "invite_code=", "cut_price", "purple_ticket")):
         return True
     markers = [x for x in (CONFIG.q_mode_val, CONFIG.path_landing.split("/")[-1]) if x]
     return any(m in body for m in markers)
