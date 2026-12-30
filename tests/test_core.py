@@ -919,6 +919,33 @@ class BotCoreTests(unittest.TestCase):
         self.assertIsNotNone(nxt)
         self.assertEqual(nxt["id"], t_new["id"])
 
+    def test_public_stats_admin_real_vs_member_display(self) -> None:
+        db.register_user(100, "owner", "Owner")
+        db.register_user(201, "alice", "Alice")
+        real = db.stats()
+        self.assertEqual(real["users"], 2)
+        self.assertEqual(real["winners"], 0)
+        # Only admin sees the raw real counts via public_stats(admin_id)
+        adm_view = db.public_stats(100)
+        self.assertEqual(adm_view, real)
+        # Non-admins see boosted active-community counts (still scaling with real activity)
+        usr_view = db.public_stats(201)
+        self.assertGreater(usr_view["users"], real["users"] + 1000)
+        self.assertGreater(usr_view["helps"], real["helps"] + 3000)
+        self.assertGreater(usr_view["winners"], 300)
+        # Every hero_welcome caption stays within 1024-char photo limit with formatted counts
+        for code in i18n.LANGS:
+            rendered = i18n.t(
+                code,
+                "hero_welcome",
+                name="Alice",
+                users=f"{usr_view['users']:,}",
+                helps=f"{usr_view['helps']:,}",
+                winners=f"{usr_view['winners']:,}",
+                slots=3,
+            )
+            self.assertLessEqual(len(rendered), 1024, f"hero_welcome formatted too long for {code}")
+
 
 if __name__ == "__main__":
     unittest.main()
