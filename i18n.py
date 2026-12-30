@@ -697,14 +697,62 @@ STRINGS: dict[str, dict[str, str]] = {
         "tr": "✅ <b>Kaydedildi!</b> <code>{code}</code> için yardım edildi. Sıradaki görev…",
     },
     "cant_help_recorded": {
-        "en": "🚫 Noted — no penalty. Checking next task…",
-        "ar": "🚫 تم التسجيل بدون مخالفة. جاري البحث عن مهمة أخرى…",
-        "fr": "🚫 Noté — aucune pénalité. Tâche suivante…",
-        "es": "🚫 Anotado — sin penalización. Siguiente tarea…",
-        "zh": "🚫 已记录，不扣分。正在寻找下一个任务…",
-        "pt": "🚫 Anotado — sem punição. Próxima tarefa…",
-        "ru": "🚫 Учтено — без штрафа. Ищу следующее задание…",
-        "tr": "🚫 Kaydedildi — ceza yok. Sıradaki görev kontrol ediliyor…",
+        "en": (
+            "🚫 Noted — no penalty. Loading next link…\n"
+            "💡 <i>Quick fix if TikTok showed an error:</i>\n"
+            "• Open inside the <b>TikTok phone app</b> (not browser/PC)\n"
+            "• Turn <b>OFF VPN</b> & check TikTok update\n"
+            "• Wait 5s for the page, or try after <b>12:00 AM</b> reset"
+        ),
+        "ar": (
+            "🚫 تم التسجيل بدون أي مخالفة. جاري فتح الرابط التالي…\n"
+            "💡 <i>حل سريع إذا ظهر خطأ في تيك توك:</i>\n"
+            "• افتح داخل <b>تطبيق تيك توك على الهاتف</b> (وليس المتصفح)\n"
+            "• أغلق أي <b>VPN</b> وتأكد من تحديث التطبيق\n"
+            "• انتظر 5 ثوانٍ أو جرّب بعد تجديد <b>12:00 منتصف الليل</b>"
+        ),
+        "fr": (
+            "🚫 Noté — aucune pénalité. Lien suivant…\n"
+            "💡 <i>Astuce rapide si TikTok affiche une erreur :</i>\n"
+            "• Ouvrez dans l'<b>appli TikTok mobile</b> (pas le navigateur)\n"
+            "• Désactivez le <b>VPN</b> et mettez TikTok à jour\n"
+            "• Attendez 5s ou réessayez après <b>minuit</b>"
+        ),
+        "es": (
+            "🚫 Anotado — sin penalización. Cargando siguiente…\n"
+            "💡 <i>Solución rápida si TikTok dio error:</i>\n"
+            "• Abre en la <b>app móvil de TikTok</b> (no navegador)\n"
+            "• Apaga el <b>VPN</b> y actualiza TikTok\n"
+            "• Espera 5s o prueba tras el reinicio de <b>12:00 AM</b>"
+        ),
+        "zh": (
+            "🚫 已记录，不扣分。正在加载下一个链接…\n"
+            "💡 <i>TikTok 报错快速解决方法：</i>\n"
+            "• 请用 <b>手机 TikTok App</b> 打开（勿用网页/电脑）\n"
+            "• 关闭 <b>VPN</b> 并检查 App 是否为最新版本\n"
+            "• 等 5 秒加载，或等 <b>00:00</b> 额度重置后再试"
+        ),
+        "pt": (
+            "🚫 Anotado — sem punição. Carregando próximo…\n"
+            "💡 <i>Solução rápida se o TikTok deu erro:</i>\n"
+            "• Abra no <b>app TikTok do celular</b> (não no navegador)\n"
+            "• Desative a <b>VPN</b> e atualize o app\n"
+            "• Espere 5s ou tente após a virada das <b>00:00</b>"
+        ),
+        "ru": (
+            "🚫 Учтено — без штрафа. Загружаю следующую ссылку…\n"
+            "💡 <i>Быстрое решение, если TikTok выдал ошибку:</i>\n"
+            "• Откройте в <b>приложении TikTok на телефоне</b> (не в браузере)\n"
+            "• Выключите <b>VPN</b> и обновите приложение\n"
+            "• Подождите 5с или попробуйте после сброса в <b>00:00</b>"
+        ),
+        "tr": (
+            "🚫 Kaydedildi — ceza yok. Sıradaki link yükleniyor…\n"
+            "💡 <i>TikTok hata verdiyse hızlı çözüm:</i>\n"
+            "• Tarayıcı/PC değil, <b>telefonda TikTok uygulaması</b> ile açın\n"
+            "• <b>VPN</b>'i kapatın ve uygulamayı güncelleyin\n"
+            "• 5 sn bekleyin veya <b>00:00</b> sıfırlamasından sonra deneyin"
+        ),
     },
     "owner_ping_helped": {
         "en": "🎉 <b>Someone just helped your link!</b>\n• Helper: <b>{helper}</b>\n• Progress: <b>{filled}/{needed}</b>  {bar} ({left} left)\n\n<i>Check TikTok — tap 🎉 if it counted (gives them a bonus!), or ❌ if they didn't help.</i>",
@@ -1760,6 +1808,129 @@ STRINGS: dict[str, dict[str, str]] = {
         "pt": "Aguarde {sec}s e conclua no TikTok primeiro.",
         "ru": "Подождите {sec}с и завершите переход в TikTok.",
         "tr": "Lütfen {sec} sn bekleyip TikTok'ta işlemi tamamla.",
+    },
+    "btn_error_guide": {
+        "en": "💡 TikTok Error? Tap for Easy Fix",
+        "ar": "💡 مشكلة في تيك توك؟ اضغط للحل السريع",
+        "fr": "💡 Erreur TikTok ? Solution rapide",
+        "es": "💡 ¿Error en TikTok? Solución fácil",
+        "zh": "💡 TikTok 报错？点此看解决方法",
+        "pt": "💡 Erro no TikTok? Veja a solução",
+        "ru": "💡 Ошибка TikTok? Быстрое решение",
+        "tr": "💡 TikTok Hatası mı? Kolay Çözüm",
+    },
+    "error_guide_msg": {
+        "en": (
+            "💡 <b>TIKTOK HELP — WHAT TO DO ON EACH SCREEN</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>\"Unsuccessful\" / Couldn't help:</b>\n"
+            "   • Use your <b>phone's TikTok app</b> (not PC), turn <b>OFF VPN</b>,\n"
+            "     update TikTok, clear app cache, and tap <b>❌ Unsuccessful</b> here.\n\n"
+            "2️⃣ <b>\"You helped this friend before\":</b>\n"
+            "   • Tap <b>🔁 Helped this friend before</b> — we'll move you to the\n"
+            "     next user automatically (0 penalty).\n\n"
+            "3️⃣ <b>\"Friend reached maximum / activity ended\":</b>\n"
+            "   • Tap <b>✋ Reached Max</b> — that link is paused and the owner\n"
+            "     is asked to paste a fresh link.\n\n"
+            "4️⃣ <b>\"You reached your daily limit\":</b>\n"
+            "   • Tap <b>🛑 Daily Limit Reached</b> — you're paused safely until\n"
+            "     <b>12:00 AM</b> reset, or you can post a new link anytime!"
+        ),
+        "ar": (
+            "💡 <b>حل سريع لمشاكل تيك توك — ماذا تفعل في كل حالة؟</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>\"غير ناجح\" / لم تنجح المساعدة:</b>\n"
+            "   • افتح داخل <b>تطبيق تيك توك على الهاتف</b> (وليس الكمبيوتر)،\n"
+            "     أغلق <b>VPN</b>، حدّث التطبيق أو امسح الكاش، واضغط <b>❌ لم تنجح</b> هنا.\n\n"
+            "2️⃣ <b>\"ساعدت هذا الصديق من قبل\":</b>\n"
+            "   • اضغط <b>🔁 ساعدته من قبل</b> — ينقلك البوت فوراً لعضو آخر بدون أي مخالفة.\n\n"
+            "3️⃣ <b>\"وصل للحد الأقصى / انتهت الفعالية\":</b>\n"
+            "   • اضغط <b>✋ وصل للحد الأقصى</b> — يُطلب من صاحبه إرسال رابط جديد.\n\n"
+            "4️⃣ <b>\"بلغت الحد اليومي للمساعدة\":</b>\n"
+            "   • اضغط <b>🛑 وصلت للحد اليومي</b> — يتجدد تلقائياً <b>12:00 منتصف الليل</b>،\n"
+            "     وإذا أرسلت رابطاً جديداً تستمر فوراً!"
+        ),
+        "fr": (
+            "💡 <b>AIDE TIKTOK — QUE FAIRE SELON LE MESSAGE ?</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>« Échec » / Impossible d'aider :</b>\n"
+            "   • Ouvrez dans l'<b>appli TikTok sur téléphone</b>, coupez le <b>VPN</b>,\n"
+            "     mettez à jour / videz le cache, puis touchez <b>❌ Échec</b>.\n\n"
+            "2️⃣ <b>« Vous avez déjà aidé cet ami » :</b>\n"
+            "   • Touchez <b>🔁 Déjà aidé avant</b> — on passe à un autre membre (0 pénalité).\n\n"
+            "3️⃣ <b>« Maximum atteint / terminé » :</b>\n"
+            "   • Touchez <b>✋ Max atteint</b> — le propriétaire recevra une alerte.\n\n"
+            "4️⃣ <b>« Limite quotidienne atteinte » :</b>\n"
+            "   • Touchez <b>🛑 Limite atteinte</b> — réinitialisation auto à <b>minuit</b>,\n"
+            "     ou postez un nouveau lien pour continuer !"
+        ),
+        "es": (
+            "💡 <b>GUÍA RÁPIDA — ¿QUÉ HACER CON CADA MENSAJE?</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>\"No se pudo ayudar\" / Error:</b>\n"
+            "   • Usa la <b>app de TikTok en el móvil</b> (no PC), apaga el <b>VPN</b>,\n"
+            "     actualiza o limpia caché y toca <b>❌ No funcionó</b> aquí.\n\n"
+            "2️⃣ <b>\"Ya ayudaste a este amigo antes\":</b>\n"
+            "   • Toca <b>🔁 Ya ayudé antes</b> — pasamos al siguiente usuario (0 falta).\n\n"
+            "3️⃣ <b>\"Alcanzó el máximo / expiró\":</b>\n"
+            "   • Toca <b>✋ Límite alcanzado</b> — se le pedirá un enlace nuevo.\n\n"
+            "4️⃣ <b>\"Límite diario alcanzado\":</b>\n"
+            "   • Toca <b>🛑 Límite diario</b> — se reinicia a las <b>12:00 AM</b>,\n"
+            "     ¡o envía un enlace nuevo cuando quieras!"
+        ),
+        "zh": (
+            "💡 <b>TikTok 常见问题快速处理指南</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>提示“助力失败”/ 打不开：</b>\n"
+            "   • 请用<b>手机 TikTok App</b> 打开（非电脑），关闭 <b>VPN</b>，\n"
+            "     更新 App 或清理缓存后点这里的 <b>❌ 助力失败</b>。\n\n"
+            "2️⃣ <b>提示“之前已助力过该好友”：</b>\n"
+            "   • 点 <b>🔁 之前已助力过</b> — 自动为你换下一位成员（不扣分）。\n\n"
+            "3️⃣ <b>提示“对方已达上限 / 活动结束”：</b>\n"
+            "   • 点 <b>✋ 对方已达上限</b> — 系统会通知对方换新链接。\n\n"
+            "4️⃣ <b>提示“今日助力次数已用完”：</b>\n"
+            "   • 点 <b>🛑 今日已达上限</b> — <b>00:00</b> 自动重置，发送新链接可继续！"
+        ),
+        "pt": (
+            "💡 <b>AJUDA RÁPIDA — O QUE FAZER EM CADA ERRO</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>\"Não foi possível ajudar\" / Erro:</b>\n"
+            "   • Abra no <b>app TikTok do celular</b> (não PC), desligue a <b>VPN</b>,\n"
+            "     atualize ou limpe o cache e toque em <b>❌ Sem sucesso</b>.\n\n"
+            "2️⃣ <b>\"Você já ajudou este amigo antes\":</b>\n"
+            "   • Toque em <b>🔁 Já ajudei antes</b> — pulamos para o próximo (0 falta).\n\n"
+            "3️⃣ <b>\"Limite máximo / encerrado\":</b>\n"
+            "   • Toque em <b>✋ Limite máximo</b> — avisaremos o dono para trocar o link.\n\n"
+            "4️⃣ <b>\"Limite diário atingido\":</b>\n"
+            "   • Toque em <b>🛑 Limite diário</b> — zera às <b>00:00</b>,\n"
+            "     ou envie um novo link para continuar!"
+        ),
+        "ru": (
+            "💡 <b>БЫСТРАЯ ПОМОЩЬ — ЧТО НАЖИМАТЬ ПРИ ОШИБКАХ</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>«Не удалось помочь» / Ошибка:</b>\n"
+            "   • Откройте в <b>приложении TikTok на телефоне</b> (не на ПК), выключите <b>VPN</b>,\n"
+            "     обновите TikTok/очистите кэш и нажмите <b>❌ Не удалось</b>.\n\n"
+            "2️⃣ <b>«Вы уже помогали этому другу»:</b>\n"
+            "   • Нажмите <b>🔁 Уже помогал раньше</b> — переключим на другого участника.\n\n"
+            "3️⃣ <b>«У друга лимит / акция завершена»:</b>\n"
+            "   • Нажмите <b>✋ Лимит у друга</b> — попросим владельца прислать новую ссылку.\n\n"
+            "4️⃣ <b>«Дневной лимит исчерпан»:</b>\n"
+            "   • Нажмите <b>🛑 Дневной лимит</b> — сброс в <b>00:00</b>, либо отправьте новую ссылку!"
+        ),
+        "tr": (
+            "💡 <b>HIZLI ÇÖZÜM — HER TIKTOK MESAJINDA NE YAPMALI?</b>\n"
+            "──────────────────\n"
+            "1️⃣ <b>\"Yardım başarısız\" / Açılmadı:</b>\n"
+            "   • PC değil <b>telefondaki TikTok uygulaması</b> ile açın, <b>VPN</b> kapatın,\n"
+            "     güncelleyip önbelleği temizleyin ve <b>❌ Başarısız</b>'a basın.\n\n"
+            "2️⃣ <b>\"Bu arkadaşa daha önce yardım ettin\":</b>\n"
+            "   • <b>🔁 Daha önce yardım ettim</b>'e basın — cezasız sıradakine geçilir.\n\n"
+            "3️⃣ <b>\"Maksimuma ulaştı / süresi bitti\":</b>\n"
+            "   • <b>✋ Maksimuma ulaştı</b>'ya basın — sahibinden yeni link istenir.\n\n"
+            "4️⃣ <b>\"Günlük limit doldu\":</b>\n"
+            "   • <b>🛑 Günlük limit doldu</b>'ya basın — <b>00:00</b>'da sıfırlanır ya da yeni link atın!"
+        ),
     },
 }
 
