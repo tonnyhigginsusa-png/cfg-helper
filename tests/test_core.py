@@ -801,14 +801,19 @@ class BotCoreTests(unittest.TestCase):
         a2 = db.assign_helper(201, t2["id"], t2["code"])
         db.complete_assignment(a2["id"], source="click")
         self.assertEqual(db.explain_no_target(201)["helped"], 1)
-        # Skip fallback assigns skipped open target when explicitly requested by helper/admin
-        t3 = db.set_target(201, "SKIP_TEST")
+        # Skip fallback assigns the LATEST skipped/paused open target when explicitly requested
+        t3 = db.set_target(201, "SKIP_OLD")
+        db.register_user(202, "bob", "Bob")
+        t4 = db.set_target(202, "SKIP_LATEST")
+        with db.conn() as c:
+            c.execute("UPDATE targets SET created_at=? WHERE id=?", (1000, t3["id"]))
+            c.execute("UPDATE targets SET created_at=? WHERE id=?", (2000, t4["id"]))
         a_sk = db.assign_helper(100, t3["id"], t3["code"])
         db.skip_assignment(a_sk["id"])
-        self.assertIsNone(db.next_open_target(exclude_user=100, helper_id=100))
-        a_retry = db.assign_skipped_fallback(100)
+        db.pause_target_cooldown(t4["id"], hours=6)
+        a_retry = db.assign_skipped_fallback(100, include_paused=True)
         self.assertIsNotNone(a_retry)
-        self.assertEqual(a_retry["target_id"], t3["id"])
+        self.assertEqual(a_retry["target_id"], t4["id"])
 
 
 if __name__ == "__main__":
