@@ -495,27 +495,52 @@ def explain_no_target(uid: int) -> dict:
             ).fetchone()
             if sk:
                 skipped += 1
-        return {"open_others": len(others), "helped": helped, "skipped": skipped, "paused": paused}
+        ready_others = c.execute(
+            "SELECT COUNT(*) n FROM targets WHERE status='ready' AND user_id != ?", (uid,)
+        ).fetchone()["n"]
+        expired_others = c.execute(
+            "SELECT COUNT(*) n FROM targets WHERE status='expired' AND user_id != ?", (uid,)
+        ).fetchone()["n"]
+        return {
+            "open_others": len(others),
+            "helped": helped,
+            "skipped": skipped,
+            "paused": paused,
+            "ready_others": int(ready_others),
+            "expired_others": int(expired_others),
+        }
 
 
-def assign_skipped_fallback(helper_id: int) -> dict | None:
-    """Assign an open non-paused target that helper previously skipped/failed within 6h."""
+def assign_skipped_fallback(helper_id: int, include_paused: bool = False) -> dict | None:
+    """Assign the latest open target that helper previously skipped/failed within 6h."""
     ts = now()
+    cd_sql = "" if include_paused else " AND COALESCE(t.cooldown_until,0) <= ?"
+    q_params: list = [] if include_paused else [ts]
+    q_params.extend([ts, ts, helper_id, helper_id, ts - 86400])
+    picked: tuple[int, str] | None = None
     with conn() as c:
+        # Clear any old unclicked pending row for this helper so retry jumps straight to the latest link
+        c.execute(
+            "UPDATE assignments SET status='expired', done_at=?"
+            " WHERE helper_id=? AND status='pending' AND COALESCE(clicked_at,0)=0",
+            (ts, helper_id),
+        )
         row = c.execute(
-            "SELECT t.* FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+            "SELECT t.id, t.code FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
             " WHERE t.status='open' AND COALESCE(u.banned,0)=0"
-            " AND COALESCE(t.cooldown_until,0) <= ?"
+            f"{cd_sql}"
             " AND t.slots_filled < t.slots_needed AND t.deadline_at > ?"
             " AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
             " AND t.user_id != ?"
             " AND NOT EXISTS(SELECT 1 FROM help_log h WHERE h.helper_id=? AND h.target_id=t.id AND h.code=t.code AND h.created_at >= ?)"
-            " ORDER BY t.deadline_at ASC, t.id ASC LIMIT 1",
-            (ts, ts, ts, helper_id, helper_id, ts - 86400),
+            " ORDER BY t.created_at DESC, t.id DESC LIMIT 1",
+            q_params,
         ).fetchone()
-        if not row:
-            return None
-        return assign_helper(helper_id, int(row["id"]), row["code"])
+        if row:
+            picked = (int(row["id"]), row["code"])
+    if not picked:
+        return None
+    return assign_helper(helper_id, picked[0], picked[1])
 
 
 def pending_assignment(helper_id: int) -> sqlite3.Row | None:
