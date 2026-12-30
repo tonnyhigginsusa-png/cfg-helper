@@ -3004,34 +3004,6 @@ async def scheduler_events(bot: Bot) -> None:
                 )
                 await asyncio.sleep(0.05)
             return
-        if kind == "auto_backup":
-            tmp = str(Path(tempfile.gettempdir()) / f"auto_backup_{int(time.time())}.db")
-            try:
-                snap = db.dump_clean_snapshot(tmp)
-                s = db.stats()
-                cap = (
-                    f"💾 <b>Daily Automatic DB Backup ({html.escape(str(payload))})</b>\n"
-                    f"👥 {s['users']} users · 🎯 {s['open']} open · 🤝 {s['helps']} helps\n"
-                    "<i>Zero data loss guarantee — keep or upload back anytime to merge safely.</i>"
-                )
-                for adm_id in CONFIG.admin_ids:
-                    try:
-                        await bot.send_document(
-                            adm_id,
-                            FSInputFile(snap, filename=f"bot_backup_{payload}.db"),
-                            caption=cap,
-                        )
-                    except Exception:
-                        pass
-            except Exception:
-                log.exception("auto_backup snapshot failed")
-            finally:
-                try:
-                    if os.path.exists(tmp):
-                        os.remove(tmp)
-                except OSError:
-                    pass
-            return
         if kind == "winner":
             names = payload if isinstance(payload, list) else [payload]
             await _announce_winners(bot, names)
