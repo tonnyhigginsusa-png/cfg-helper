@@ -204,6 +204,8 @@ def init_db() -> None:
             c.execute("ALTER TABLE targets ADD COLUMN last_ping_at INTEGER NOT NULL DEFAULT 0")
         if "cooldown_until" not in tcols:
             c.execute("ALTER TABLE targets ADD COLUMN cooldown_until INTEGER NOT NULL DEFAULT 0")
+        if "game_kind" not in tcols:
+            c.execute("ALTER TABLE targets ADD COLUMN game_kind TEXT NOT NULL DEFAULT 'slash'")
         ucols = [r["name"] for r in c.execute("PRAGMA table_info(users)")]
         if "lang" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'")
@@ -229,6 +231,10 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN last_promo_at INTEGER NOT NULL DEFAULT 0")
         if "last_promo_kind" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_promo_kind TEXT NOT NULL DEFAULT ''")
+        if "last_news_at" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_news_at INTEGER NOT NULL DEFAULT 0")
+        if "last_news_kind" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_news_kind TEXT NOT NULL DEFAULT ''")
         # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
         done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
         if not done:
@@ -346,11 +352,13 @@ def set_target(
     link: str = "",
     sharer_id: str = "",
     force_reset: bool = False,
+    game_kind: str = "slash",
 ) -> dict:
     """Create or update the user's own target (the code/link they want helped)."""
     clean_code = code.strip()
     clean_link = link.strip()
     clean_sharer = (sharer_id or "").strip()
+    clean_game = game_kind if game_kind in ("pro_gifts", "spinner", "tree", "ticket", "slash") else "slash"
     ts = now()
     adm = is_admin(user_id)
     with conn() as c:
@@ -366,11 +374,11 @@ def set_target(
             if reset:
                 deadline = ts + CONFIG.deadline_hours * 3600
                 c.execute(
-                    "UPDATE targets SET code=?, label_code=?, link=?, sharer_id=?, value='',"
+                    "UPDATE targets SET code=?, label_code=?, link=?, sharer_id=?, game_kind=?, value='',"
                     " slash_deadline_at=0, need_type='any', owner_confirmed=0, last_ping_at=?, cooldown_until=0,"
                     " created_at=?, deadline_at=?, status='open', slots_filled=0, slots_needed=?,"
                     " helped_by='' WHERE user_id=?",
-                    (clean_code, label_code, clean_link, clean_sharer, ts, ts, deadline, CONFIG.slots_per_split, user_id),
+                    (clean_code, label_code, clean_link, clean_sharer, clean_game, ts, ts, deadline, CONFIG.slots_per_split, user_id),
                 )
                 c.execute(
                     "UPDATE assignments SET status='expired', done_at=?"
@@ -387,9 +395,9 @@ def set_target(
                 c.execute(
                     "UPDATE targets SET label_code=COALESCE(?, label_code),"
                     " sharer_id=COALESCE(NULLIF(?, ''), sharer_id),"
-                    " cooldown_until=0, deadline_at=?, last_ping_at=?,"
+                    " game_kind=?, cooldown_until=0, deadline_at=?, last_ping_at=?,"
                     " link=COALESCE(NULLIF(?, ''), link) WHERE user_id=?",
-                    (label_code, clean_sharer, deadline, ts, clean_link, user_id),
+                    (label_code, clean_sharer, clean_game, deadline, ts, clean_link, user_id),
                 )
                 if clean_link:
                     c.execute(
@@ -400,9 +408,9 @@ def set_target(
             return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
         deadline = ts + CONFIG.deadline_hours * 3600
         c.execute(
-            "INSERT INTO targets(user_id,code,label_code,link,sharer_id,created_at,deadline_at,last_ping_at,slots_needed)"
-            " VALUES(?,?,?,?,?,?,?,?,?)",
-            (user_id, clean_code, label_code, clean_link, clean_sharer, ts, deadline, ts, CONFIG.slots_per_split),
+            "INSERT INTO targets(user_id,code,label_code,link,sharer_id,game_kind,created_at,deadline_at,last_ping_at,slots_needed)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (user_id, clean_code, label_code, clean_link, clean_sharer, clean_game, ts, deadline, ts, CONFIG.slots_per_split),
         )
         return dict(c.execute("SELECT * FROM targets WHERE user_id=?", (user_id,)).fetchone())
 
@@ -1580,6 +1588,45 @@ def due_promo_ad_nudges(cooldown_hours: int = 8, min_age_sec: int = 900, limit: 
             kind = _pick_promo_kind(r, has_open, int(r["slots_filled"] or 0))
             c.execute(
                 "UPDATE users SET last_promo_at=?, last_promo_kind=? WHERE user_id=?",
+                (ts, kind, int(r["user_id"])),
+            )
+            out.append({"user_id": int(r["user_id"]), "lang": r["lang"] or "en", "kind": kind})
+        return out
+
+
+NEWS_BULLETINS = ("news_pro", "news_tips", "news_midnight", "news_weekly")
+
+
+def due_news_updates(cooldown_hours: int = 18, min_age_sec: int = 1800, limit: int = 15) -> list[dict]:
+    """Return non-admin, non-banned users due for an illustrated community news & tips bulletin."""
+    ts = now()
+    cutoff = ts - max(0, int(cooldown_hours)) * 3600
+    age_cut = ts - max(0, int(min_age_sec))
+    promo_gap = ts - (3 * 3600 if cooldown_hours > 0 else 0)
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT u.user_id, u.lang, u.last_news_kind
+            FROM users u
+            WHERE u.banned = 0
+              AND u.is_admin = 0
+              AND u.user_id NOT IN ({ph})
+              AND u.joined_at <= ?
+              AND COALESCE(u.last_news_at, 0) <= ?
+              AND COALESCE(u.last_promo_at, 0) <= ?
+            ORDER BY COALESCE(u.last_news_at, 0) ASC, u.joined_at DESC
+            LIMIT ?
+            """,
+            [*admins, age_cut, cutoff, promo_gap, limit],
+        ).fetchall()
+        out = []
+        for r in rows:
+            prev = str(r["last_news_kind"] or "")
+            kind = next((k for k in NEWS_BULLETINS if k != prev), NEWS_BULLETINS[0])
+            c.execute(
+                "UPDATE users SET last_news_at=?, last_news_kind=? WHERE user_id=?",
                 (ts, kind, int(r["user_id"])),
             )
             out.append({"user_id": int(r["user_id"]), "lang": r["lang"] or "en", "kind": kind})
