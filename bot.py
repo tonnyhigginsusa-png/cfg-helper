@@ -3158,9 +3158,13 @@ async def scheduler_events(bot: Bot) -> None:
                 img_p = ad_cards.promo_hero_image("ticket")
                 try:
                     await bot.send_photo(u_id, FSInputFile(img_p), caption=cap[:1024], reply_markup=v_kb)
+                except TelegramForbiddenError:
+                    db.mark_bot_blocked(u_id)
                 except Exception:
                     try:
                         await bot.send_message(u_id, cap, reply_markup=v_kb)
+                    except TelegramForbiddenError:
+                        db.mark_bot_blocked(u_id)
                     except Exception:
                         pass
                 await asyncio.sleep(0.05)
