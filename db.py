@@ -697,8 +697,8 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
         )
         base = (
             f"SELECT t.*, u.is_admin AS owner_admin, COALESCE(u.priority,0) AS owner_prio,"
-            f" COALESCE(u.bonus_points,0) AS owner_bonus, {load_expr} AS load,"
-            f" {pend_expr} AS pend_cnt, {rec3h_expr} AS recent_3h"
+            f" COALESCE(u.bonus_points,0) AS owner_bonus, COALESCE(u.referrals_ok,0) AS owner_refs,"
+            f" {load_expr} AS load, {pend_expr} AS pend_cnt, {rec3h_expr} AS recent_3h"
             " FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
             f" WHERE t.status='open' AND COALESCE(u.banned,0)=0 AND COALESCE(t.cooldown_until,0) <= ?"
             " AND t.deadline_at > ? AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
@@ -713,8 +713,12 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             f"(CASE WHEN (COALESCE(owner_admin,0)=1 OR COALESCE(owner_prio,0) > 0)"
             f" AND pend_cnt < 2 AND recent_3h < 3 THEN 0 ELSE 1 END)"
         )
+        ref_active = (
+            "(CASE WHEN COALESCE(owner_refs,0) >= 1"
+            " AND pend_cnt < 2 AND recent_3h < 3 THEN 0 ELSE 1 END)"
+        )
         tail = (
-            f" ORDER BY {prio_active} ASC,"
+            f" ORDER BY {prio_active} ASC, {ref_active} ASC,"
             " (CASE WHEN pend_cnt < 2 THEN 0 ELSE 1 END) ASC,"
             " (CASE WHEN COALESCE(t.need_type,'any')='any' THEN 0 ELSE 1 END) ASC,"
             f" (CASE WHEN {eff_dl} <= ? THEN 0 ELSE 1 END) ASC,"
@@ -830,7 +834,7 @@ def complete_assignment(assignment_id: int, source: str = "click") -> dict | Non
                     if inv_row and int(inv_row["banned"] or 0) == 0:
                         c.execute("UPDATE users SET ref_credited=1 WHERE user_id=?", (a["helper_id"],))
                         c.execute(
-                            "UPDATE users SET referrals_ok=referrals_ok+1, bonus_points=bonus_points+15 WHERE user_id=?",
+                            "UPDATE users SET referrals_ok=referrals_ok+1, bonus_points=bonus_points+30 WHERE user_id=?",
                             (inv,),
                         )
                         ref_inviter = inv
