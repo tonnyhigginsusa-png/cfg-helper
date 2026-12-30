@@ -609,12 +609,13 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             ).fetchall()
             frows = c.execute(
                 "SELECT DISTINCT a.target_id FROM assignments a JOIN targets t0 ON t0.id=a.target_id"
-                " WHERE a.helper_id=? AND a.status IN ('failed', 'skipped') AND a.done_at >= ? AND a.code=t0.code",
+                " WHERE a.helper_id=? AND a.status IN ('failed', 'skipped')"
+                " AND a.result NOT IN ('daily_limit_cleared', 'already_helped') AND a.done_at >= ? AND a.code=t0.code",
                 (helper_id, ts - 6 * 3600),
             ).fetchall()
             drows = c.execute(
                 "SELECT DISTINCT a.target_id FROM assignments a JOIN targets t0 ON t0.id=a.target_id"
-                " WHERE a.helper_id=? AND a.result='disputed' AND a.done_at >= ? AND a.code=t0.code",
+                " WHERE a.helper_id=? AND a.result IN ('disputed', 'already_helped') AND a.done_at >= ? AND a.code=t0.code",
                 (helper_id, ts - 86400),
             ).fetchall()
             blocked_ids = sorted({int(r["target_id"]) for r in (*rows, *frows, *drows)})
@@ -858,9 +859,20 @@ def skip_assignment(assignment_id: int) -> None:
         )
 
 
-def daily_reset() -> None:
+def daily_reset() -> list[dict]:
+    """Reset daily slash counters & clear yesterday's daily_limit holds at 12:00 AM EST."""
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
     with conn() as c:
         c.execute("UPDATE users SET helps_today=0")
+        c.execute(
+            "UPDATE assignments SET result='daily_limit_cleared' WHERE result='daily_limit'"
+        )
+        rows = c.execute(
+            f"SELECT user_id, lang FROM users WHERE banned=0 AND is_admin=0 AND user_id NOT IN ({ph})",
+            admins,
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def queue_ready() -> list[sqlite3.Row]:
