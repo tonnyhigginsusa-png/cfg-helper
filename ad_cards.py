@@ -1,4 +1,4 @@
-"""Dynamic studio-styled PNG promotional ad cards for TikTok reward mini-games."""
+"""Dynamic studio-styled PNG promotional ad and news cards for TikTok reward mini-games."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,10 +7,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 ADS_DIR = Path(__file__).resolve().parent / "assets" / "ads"
 GAME_KINDS = ("pro_gifts", "spinner", "tree", "ticket", "slash")
+NEWS_KINDS = ("news_pro", "news_tips", "news_midnight", "news_weekly")
 
 _FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-_FONT_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 
 _CARD_SPECS = {
     "pro_gifts": {
@@ -85,6 +85,69 @@ _CARD_SPECS = {
     },
 }
 
+_NEWS_SPECS = {
+    "news_pro": {
+        "emblem": "pro_gifts",
+        "badge": "COMMUNITY NEWS  •  TIKTOK PRO UPDATE",
+        "title": "TikTok Pro Gift Links Now Supported!",
+        "sub": "Paste pro.tiktok.com links alongside Slash, Tree & Spinner",
+        "accent": "#f472b6",
+        "accent2": "#25f4ee",
+        "pill_bg": "#261529",
+        "tiles": [
+            ("TIKTOK PRO", "Echo Dot • AirPods", "#f472b6"),
+            ("SKINCARE", "Medicube • Gifts", "#38bdf8"),
+            ("QUEUE", "Auto-Detected", "#4ade80"),
+        ],
+        "cta": "TAP PASTE MY LINK BELOW -> DROP ANY TIKTOK REWARD LINK NOW",
+    },
+    "news_tips": {
+        "emblem": "slash",
+        "badge": "EXPERT WINNING GUIDE  •  FINISH FASTER",
+        "title": "3 Easy Secrets to Hit $0 Today",
+        "sub": "Why smart members finish smaller carts twice as fast",
+        "accent": "#25f4ee",
+        "accent2": "#4ade80",
+        "pill_bg": "#0f2928",
+        "tiles": [
+            ("SWEET SPOT", "Pick < $100 Cart", "#4ade80"),
+            ("BEST SETUP", "Phone App • No VPN", "#25f4ee"),
+            ("CLAIM RULE", "48h After $0", "#fbbf24"),
+        ],
+        "cta": "HELP 2-3 USERS DAILY -> YOUR TRUST & QUEUE PRIORITY RISE",
+    },
+    "news_midnight": {
+        "emblem": "spinner",
+        "badge": "DAILY RESET ALERT  •  12:00 AM EST",
+        "title": "Midnight Reset Unlocks Fresh Clicks!",
+        "sub": "Counters clear every night — grab open queues first",
+        "accent": "#fbbf24",
+        "accent2": "#f43f5e",
+        "pill_bg": "#2b2010",
+        "tiles": [
+            ("DAILY RESET", "00:00 EST / NY", "#fbbf24"),
+            ("SPINS + TREE", "Fresh Quota", "#f43f5e"),
+            ("NOTIFIED", "Auto Wakeup", "#25f4ee"),
+        ],
+        "cta": "DON'T MISS OPEN LINKS -> TAP HELP SOMEONE IN 1 CLICK",
+    },
+    "news_weekly": {
+        "emblem": "ticket",
+        "badge": "LIVE COMMUNITY BULLETIN  •  24/7 ACTIVE",
+        "title": "Active Draws, Proofs & Multi-Game Queue",
+        "sub": "Verified winners + top helpers boosted every round",
+        "accent": "#a855f7",
+        "accent2": "#4ade80",
+        "pill_bg": "#1e1633",
+        "tiles": [
+            ("5 GAMES", "All Links Open", "#c084fc"),
+            ("8 LANGUAGES", "100% Translated", "#4ade80"),
+            ("SAFE QUEUE", "Anti-Cheat 24/7", "#38bdf8"),
+        ],
+        "cta": "INVITE 1 REAL FRIEND -> UNLOCK BONUS PRIORITY POINTS",
+    },
+}
+
 
 def _font(path: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     try:
@@ -117,7 +180,6 @@ def _draw_game_emblem(draw: ImageDraw.ImageDraw, kind: str, cx: int, cy: int) ->
         draw.ellipse([cx + 52, cy - 12, cx + 68, cy + 12], fill="#151b28")
         draw.text((cx - 38, cy - 14), "VIP PASS", fill="#fef08a", font=_font(_FONT_BOLD, 18))
     elif kind == "pro_gifts":
-        # Stylized gift box with ribbon, bow loops & gold GIFT tag
         draw.rounded_rectangle([cx - 46, cy - 16, cx + 46, cy + 46], radius=10, fill="#db2777", outline="#f9a8d4", width=3)
         draw.rounded_rectangle([cx - 52, cy - 28, cx + 52, cy - 8], radius=8, fill="#f472b6", outline="#fbcfe8", width=2)
         draw.rectangle([cx - 9, cy - 28, cx + 9, cy + 46], fill="#facc15")
@@ -128,17 +190,13 @@ def _draw_game_emblem(draw: ImageDraw.ImageDraw, kind: str, cx: int, cy: int) ->
         r = 52
         draw.arc([cx - r, cy - r, cx + r, cy + r], start=200, end=20, fill="#25f4ee", width=8)
         draw.arc([cx - r + 10, cy - r + 10, cx + r - 10, cy + r - 10], start=20, end=200, fill="#fe2c55", width=8)
-        pts = [(cx - 26, cy + 20), (cx + 28, cy - 24)]
-        draw.line(pts, fill="#f8fafc", width=6)
+        draw.line([(cx - 26, cy + 20), (cx + 28, cy - 24)], fill="#f8fafc", width=6)
         draw.text((cx - 18, cy - 14), "$0", fill="#4ade80", font=_font(_FONT_BOLD, 28))
 
 
-def generate_promo_card(kind: str) -> Path:
-    """Render and cache a 960x540 PNG promotional card for a TikTok reward game."""
-    clean_kind = kind if kind in _CARD_SPECS else "slash"
-    spec = _CARD_SPECS[clean_kind]
+def _render_card(out: Path, spec: dict, emblem_kind: str) -> Path:
+    """Shared card renderer used by both promo AD cards and news bulletin cards."""
     ADS_DIR.mkdir(parents=True, exist_ok=True)
-    out = ADS_DIR / f"promo_{clean_kind}_v1.png"
     if out.exists() and out.stat().st_size > 1000:
         return out
 
@@ -146,25 +204,17 @@ def generate_promo_card(kind: str) -> Path:
     img = Image.new("RGB", (w, h), "#0d111a")
     draw = ImageDraw.Draw(img)
 
-    # Top TikTok dual accent stripe
     draw.rectangle([0, 0, w // 2, 10], fill=spec["accent"])
     draw.rectangle([w // 2, 0, w, 10], fill=spec["accent2"])
-
-    # Main outer card panel
     draw.rounded_rectangle([32, 32, w - 32, h - 32], radius=24, fill="#151b28", outline="#263147", width=2)
 
-    # Top pill badge
-    draw.rounded_rectangle([68, 62, 540, 104], radius=20, fill=spec["pill_bg"], outline=spec["accent"], width=2)
+    draw.rounded_rectangle([68, 62, 570, 104], radius=20, fill=spec["pill_bg"], outline=spec["accent"], width=2)
     draw.text((88, 73), spec["badge"], fill=spec["accent"], font=_font(_FONT_BOLD, 17))
 
-    # Headline & subheadline
-    draw.text((68, 126), spec["title"], fill="#f8fafc", font=_font(_FONT_BOLD, 38))
-    draw.text((68, 180), spec["sub"], fill="#cbd5e1", font=_font(_FONT_REG, 22))
+    draw.text((68, 126), spec["title"], fill="#f8fafc", font=_font(_FONT_BOLD, 34))
+    draw.text((68, 180), spec["sub"], fill="#cbd5e1", font=_font(_FONT_REG, 21))
+    _draw_game_emblem(draw, emblem_kind, w - 145, 132)
 
-    # Emblem badge on upper right
-    _draw_game_emblem(draw, clean_kind, w - 145, 132)
-
-    # Three crisp feature tiles
     tile_w = 256
     start_x = 68
     for idx, (label, val_txt, accent) in enumerate(spec["tiles"]):
@@ -172,11 +222,23 @@ def generate_promo_card(kind: str) -> Path:
         y0, x1, y1 = 246, x0 + tile_w, 376
         draw.rounded_rectangle([x0, y0, x1, y1], radius=16, fill="#0f1522", outline=accent, width=2)
         draw.text((x0 + 20, y0 + 22), label, fill="#94a3b8", font=_font(_FONT_BOLD, 15))
-        draw.text((x0 + 20, y0 + 62), val_txt, fill=accent, font=_font(_FONT_BOLD, 28))
+        draw.text((x0 + 20, y0 + 62), val_txt, fill=accent, font=_font(_FONT_BOLD, 25))
 
-    # Bottom high-contrast CTA banner
     draw.rounded_rectangle([68, 408, w - 68, 476], radius=16, fill=spec["pill_bg"], outline=spec["accent2"], width=2)
     draw.text((92, 430), spec["cta"], fill="#f8fafc", font=_font(_FONT_BOLD, 19))
 
     img.save(out, format="PNG")
     return out
+
+
+def generate_promo_card(kind: str) -> Path:
+    """Render and cache a 960x540 PNG promotional card for a TikTok reward game."""
+    clean_kind = kind if kind in _CARD_SPECS else "slash"
+    return _render_card(ADS_DIR / f"promo_{clean_kind}_v1.png", _CARD_SPECS[clean_kind], clean_kind)
+
+
+def generate_news_card(kind: str) -> Path:
+    """Render and cache a 960x540 PNG illustrated community news card."""
+    clean_kind = kind if kind in _NEWS_SPECS else "news_pro"
+    spec = _NEWS_SPECS[clean_kind]
+    return _render_card(ADS_DIR / f"{clean_kind}_v1.png", spec, spec["emblem"])
