@@ -1932,6 +1932,326 @@ STRINGS: dict[str, dict[str, str]] = {
             "   • <b>🛑 Günlük limit doldu</b>'ya basın — <b>00:00</b>'da sıfırlanır ya da yeni link atın!"
         ),
     },
+    "btn_paste_game_link": {
+        "en": "🔗 Paste My Game Link",
+        "ar": "🔗 الصق رابط لعبتي",
+        "fr": "🔗 Coller mon lien de jeu",
+        "es": "🔗 Pegar enlace de juego",
+        "zh": "🔗 粘贴我的活动链接",
+        "pt": "🔗 Colar link do jogo",
+        "ru": "🔗 Вставить ссылку игры",
+        "tr": "🔗 Oyun Linkimi Yapıştır",
+    },
+    "btn_games_hub": {
+        "en": "🎮 All TikTok Reward Games",
+        "ar": "🎮 جميع ألعاب مكافآت تيك توك",
+        "fr": "🎮 Tous les jeux TikTok",
+        "es": "🎮 Todos los juegos TikTok",
+        "zh": "🎮 全部 TikTok 奖励活动",
+        "pt": "🎮 Todos os jogos TikTok",
+        "ru": "🎮 Все игры наград TikTok",
+        "tr": "🎮 Tüm TikTok Ödül Oyunları",
+    },
+    "ad_cap_pro_gifts": {
+        "en": (
+            "🎁 <b>CLAIM REAL TIKTOK PRO GIFTS WITH OUR QUEUE!</b>\n"
+            "Members on <b>TikTok Pro</b> (<code>pro.tiktok.com</code>) are redeeming <b>Gift Cards, Amazon Alexa / Echo Dot, AirPods / DotPods, Medicube Skincare &amp; Beauty items</b> every week!\n\n"
+            "👥 <b>{users}</b> active members are trading real clicks 24/7 — paste your TikTok Pro link below &amp; help 1 person to unlock gifts way faster! 👇"
+        ),
+        "ar": (
+            "🎁 <b>احصل على هدايا TikTok Pro الحقيقية مع مجتمعنا!</b>\n"
+            "اللاعبون في <b>تيك توك برو</b> (<code>pro.tiktok.com</code>) يربحون الآن <b>بطاقات هدايا، أليكسا Echo Dot، سماعات AirPods، ومستحضرات التجميل والعناية بالبشرة Medicube</b>!\n\n"
+            "👥 <b>{users}</b> عضو يتبادلون الضغطات الحقيقية الآن — الصق رابط تيك توك برو أدناه وساعد عضواً لتجمع النقاط وتطلب هديتك أسرع! 👇"
+        ),
+        "fr": (
+            "🎁 <b>RÉCLAMEZ DE VRAIS CADEAUX SUR TIKTOK PRO !</b>\n"
+            "Les joueurs sur <b>TikTok Pro</b> (<code>pro.tiktok.com</code>) débloquent <b>Cartes Cadeaux, Alexa Echo Dot, AirPods / écouteurs, et soins beauté Medicube</b> grâce aux clics d'amis !\n\n"
+            "👥 <b>{users}</b> membres cliquent en direct — collez votre lien TikTok Pro ci-dessous et passez à la récompense ! 👇"
+        ),
+        "es": (
+            "🎁 <b>¡RECLAMA REGALOS REALES EN TIKTOK PRO!</b>\n"
+            "Usuarios en <b>TikTok Pro</b> (<code>pro.tiktok.com</code>) están canjeando <b>Tarjetas de Regalo, Alexa Echo Dot, AirPods / auriculares y cosméticos Medicube</b> cada semana.\n\n"
+            "👥 <b>{users}</b> miembros ayudan 24/7 — ¡pega tu enlace TikTok Pro abajo y ayuda a 1 persona para acelerar tu premio! 👇"
+        ),
+        "zh": (
+            "🎁 <b>用 TikTok Pro 真实互助兑换热门实物大礼！</b>\n"
+            "<b>TikTok Pro</b>（<code>pro.tiktok.com</code>）玩家都在兑换：<b>礼品卡、Alexa / Echo Dot 音箱、AirPods / 耳机、Medicube 护肤美妆</b>等真实奖品！\n\n"
+            "👥 <b>{users}</b> 位活跃成员全天互点 — 在下方粘贴你的 TikTok Pro 链接，更快集齐积分免费兑奖！👇"
+        ),
+        "pt": (
+            "🎁 <b>RESGATE PRÊMIOS REAIS NO TIKTOK PRO COM A COMUNIDADE!</b>\n"
+            "Quem joga no <b>TikTok Pro</b> (<code>pro.tiktok.com</code>) já está resgatando <b>Gift Cards, Alexa Echo Dot, AirPods e cosméticos Medicube</b>!\n\n"
+            "👥 <b>{users}</b> membros clicam 24h — cole seu link do TikTok Pro abaixo e ajude 1 membro para acelerar seu resgate! 👇"
+        ),
+        "ru": (
+            "🎁 <b>ЗАБИРАЙТЕ РЕАЛЬНЫЕ ПОДАРКИ В TIKTOK PRO!</b>\n"
+            "Участники <b>TikTok Pro</b> (<code>pro.tiktok.com</code>) забирают <b>подарочные карты, Alexa Echo Dot, AirPods и косметику Medicube</b> с помощью взаимных кликов!\n\n"
+            "👥 <b>{users}</b> активных участников в сети — вставьте ссылку TikTok Pro ниже и помогите 1 человеку! 👇"
+        ),
+        "tr": (
+            "🎁 <b>TIKTOK PRO İLE GERÇEK HEDİYELERİ TOPLA!</b>\n"
+            "<b>TikTok Pro</b> (<code>pro.tiktok.com</code>) üyeleri her hafta <b>Hediye Kartları, Alexa Echo Dot, AirPods / kulaklık ve Medicube kozmetik ürünleri</b> kazanıyor!\n\n"
+            "👥 <b>{users}</b> aktif üye 7/24 tıklıyor — TikTok Pro linkini aşağıya yapıştır ve hediyeni çok daha hızlı al! 👇"
+        ),
+    },
+    "ad_cap_spinner": {
+        "en": (
+            "🎡 <b>DON'T LEAVE FREE SPINS UNUSED TONIGHT!</b>\n"
+            "Did you open TikTok's <b>Lucky Wheel / Spinner</b> today? Every invite click stacks extra spins toward real Shop credits &amp; gift prizes.\n\n"
+            "👥 <b>{users}</b> members are exchanging clicks right now — paste your Spinner or Slash link once and let real phones push it faster before midnight reset! 👇"
+        ),
+        "ar": (
+            "🎡 <b>لا تترك لفّات عجلة الحظ تضيع الليلة!</b>\n"
+            "هل جرّبت لعبة <b>العجلة / السبينر</b> في تيك توك؟ كل نقرة عبر رابطك تمنحك لفّات إضافية وجوائز متجر حقيقية.\n\n"
+            "👥 <b>{users}</b> عضو يتبادلون الضغطات الآن — الصق رابط السبينر أو السلاش مرة واحدة ودع الأعضاء يرفعونه قبل منتصف الليل! 👇"
+        ),
+        "fr": (
+            "🎡 <b>NE LAISSEZ PAS VOS TOURS GRATUITS EXPIRER !</b>\n"
+            "Vous jouez à la <b>Roue / Spinner TikTok</b> ? Chaque clic reçu ajoute des lancers bonus pour débloquer des récompenses.\n\n"
+            "👥 <b>{users}</b> membres s'entraident en direct — collez votre lien Spinner ou Slash et profitez avant minuit ! 👇"
+        ),
+        "es": (
+            "🎡 <b>¡NO DEJES PERDER TUS GIROS GRATIS HOY!</b>\n"
+            "¿Tienes activa la <b>Ruleta / Spinner de TikTok</b>? Cada clic en tu enlace suma giros extra para reclamar recompensas reales.\n\n"
+            "👥 <b>{users}</b> miembros ayudan ahora — ¡pega tu enlace Spinner o Slash antes del reinicio de medianoche! 👇"
+        ),
+        "zh": (
+            "🎡 <b>别让今天的免费转盘次数白白过期！</b>\n"
+            "你在玩 TikTok <b>幸运转盘 / Spinner</b> 吗？每次好友助力都能增加抽奖次数与奖励进度。\n\n"
+            "👥 当前已有 <b>{users}</b> 位成员在线互助 — 立即粘贴你的转盘或砍价链接，趁零点重置前加速冲榜！👇"
+        ),
+        "pt": (
+            "🎡 <b>NÃO DEIXE SEUS GIROS GRÁTIS EXPIRAREM HOJE!</b>\n"
+            "Jogando a <b>Roleta / Spinner do TikTok</b>? Cada clique no seu link garante giros extras para resgatar prêmios.\n\n"
+            "👥 <b>{users}</b> membros estão clicando agora — cole seu link Spinner ou Slash antes da meia-noite! 👇"
+        ),
+        "ru": (
+            "🎡 <b>НЕ ТЕРЯЙТЕ БЕСПЛАТНЫЕ ВРАЩЕНИЯ СЕГОДНЯ!</b>\n"
+            "Открыли <b>Колесо удачи / Spinner</b> в TikTok? Каждый клик по ссылке даёт дополнительные вращения и бонусы.\n\n"
+            "👥 <b>{users}</b> участников уже в очереди — вставьте ссылку Spinner или Slash до сброса в полночь! 👇"
+        ),
+        "tr": (
+            "🎡 <b>BUGÜNKÜ ÜCRETSİZ ÇEVİRMELERİN BOŞA GİTMESİN!</b>\n"
+            "TikTok <b>Şans Çarkı / Spinner</b> oynuyor musun? Linkine gelen her tıklama ekstra çevirme ve ödül kazandırır.\n\n"
+            "👥 <b>{users}</b> üye şu an aktif yardım ediyor — gece yarısı sıfırlanmadan Spinner veya Slash linkini hemen yapıştır! 👇"
+        ),
+    },
+    "ad_cap_tree": {
+        "en": (
+            "🌳 <b>CLAIM YOUR TREE POINTS BEFORE RESET!</b>\n"
+            "Playing TikTok's <b>Fruit / Point Tree</b>? Most players miss easy daily water &amp; point drops simply because they play alone.\n\n"
+            "👥 <b>{users}</b> active members are ready to tap for you — drop your Tree invite link below so your points grow faster today! 👇"
+        ),
+        "ar": (
+            "🌳 <b>اجمع نقاط شجرة تيك توك قبل انتهاء اليوم!</b>\n"
+            "هل تلعب <b>شجرة النقاط / السقي</b> في تيك توك؟ الكثير يضيعون النقاط المجانية لأنهم يلعبون وحدهم.\n\n"
+            "👥 <b>{users}</b> عضو نشط جاهزون لدعم رابطك الآن — أرسل رابط الشجرة أو السلاش لتنمو نقاطك أسرع اليوم! 👇"
+        ),
+        "fr": (
+            "🌳 <b>RÉCUPÉREZ VOS POINTS D'ARBRE AUJOURD'HUI !</b>\n"
+            "Vous jouez à l'<b>Arbre à points TikTok</b> ? Ne perdez plus vos gouttes et points quotidiens en jouant seul.\n\n"
+            "👥 <b>{users}</b> membres actifs cliquent chaque jour — déposez votre lien ci-dessous pour accélérer vos gains ! 👇"
+        ),
+        "es": (
+            "🌳 <b>¡RECLAMA LOS PUNTOS DE TU ÁRBOL HOY!</b>\n"
+            "¿Juegas al <b>Árbol de Puntos de TikTok</b>? Muchos pierden gotas y puntos diarios por no tener quién clique su enlace.\n\n"
+            "👥 <b>{users}</b> miembros activos están listos — ¡pega tu enlace aquí y haz crecer tus puntos más rápido! 👇"
+        ),
+        "zh": (
+            "🌳 <b>别错过今天的 TikTok 果树积分与水滴奖励！</b>\n"
+            "单打独斗太慢了？把你的<b>果树 / 浇水助力链接</b>发进互助队列，让真实成员帮你一起集分。\n\n"
+            "👥 <b>{users}</b> 位活跃成员正在互助中 — 马上发送你的活动链接更快兑奖！👇"
+        ),
+        "pt": (
+            "🌳 <b>RESGATE SEUS PONTOS DA ÁRVORE HOJE!</b>\n"
+            "Está jogando a <b>Árvore de Pontos do TikTok</b>? Não perca gotas e bônus diários jogando sozinho.\n\n"
+            "👥 <b>{users}</b> membros ativos clicam juntos — cole seu link abaixo para acumular pontos muito mais rápido! 👇"
+        ),
+        "ru": (
+            "🌳 <b>ЗАБЕРИТЕ БАЛЛЫ ДЕРЕВА В TIKTOK СЕГОДНЯ!</b>\n"
+            "Собираете очки в <b>Денежном / Фруктовом дереве</b>? В одиночку капли и бонусы набираются вдвое медленнее.\n\n"
+            "👥 <b>{users}</b> активных участников готовы нажать вашу ссылку — добавьте её в очередь сейчас! 👇"
+        ),
+        "tr": (
+            "🌳 <b>BUGÜNKÜ AĞAÇ PUANLARINI KAÇIRMA!</b>\n"
+            "TikTok <b>Puan Ağacı / Sulama</b> oyununu mu oynuyorsun? Tek başına günlük damlaları toplamak zor.\n\n"
+            "👥 <b>{users}</b> aktif üye tıklamaya hazır — ağaç veya slash linkini aşağıdan paylaş, puanların hızla dolsun! 👇"
+        ),
+    },
+    "ad_cap_ticket": {
+        "en": (
+            "🎟️ <b>STACK PURPLE TICKET + SHOP CREDITS FASTER!</b>\n"
+            "Smart players don't rely on one link — combine your <b>Purple Ticket / Daily Check-In</b> link with our <b>Slash &amp; Free</b> queue to cash out coupons faster.\n\n"
+            "👥 <b>{users}</b> members online now — share your active reward link &amp; help 1 person to get pushed next! 👇"
+        ),
+        "ar": (
+            "🎟️ <b>اجمع بطاقة Purple Ticket ورصيد التسوق أسرع!</b>\n"
+            "اللاعبون الأذكياء لا يكتفون برابط واحد — شارك رابط <b>Purple Ticket / المكافآت اليومية</b> مع طابور السلاش لتحصل على القسائم أسرع.\n\n"
+            "👥 <b>{users}</b> عضو متصل الآن — أرسل رابطك وساعد عضواً ليُدفع رابطك فوراً! 👇"
+        ),
+        "fr": (
+            "🎟️ <b>CUMULEZ VOS CRÉDITS PURPLE TICKET PLUS VITE !</b>\n"
+            "Ne jouez pas à un seul jeu : partagez aussi votre lien <b>Purple Ticket / Récompenses</b> dans notre file vérifiée.\n\n"
+            "👥 <b>{users}</b> membres en ligne — envoyez votre lien et aidez un membre pour passer en priorité ! 👇"
+        ),
+        "es": (
+            "🎟️ <b>¡ACUMULA CRÉDITOS PURPLE TICKET MÁS RÁPIDO!</b>\n"
+            "Combina tu enlace de <b>Purple Ticket / Tienda TikTok</b> con la fila oficial para canjear cupones en menos tiempo.\n\n"
+            "👥 <b>{users}</b> miembros conectados — ¡envía tu enlace ahora y ayuda a uno para subir en la fila! 👇"
+        ),
+        "zh": (
+            "🎟️ <b>Purple Ticket 与购物券额度加速解锁！</b>\n"
+            "聪明的玩家不只发一个活动 — 把你的 <b>Purple Ticket / 每日奖励链接</b>也放进队列，大家一起互点更快提现换券！\n\n"
+            "👥 <b>{users}</b> 位成员在线 — 发送链接并互助 1 位成员，下一位就推你！👇"
+        ),
+        "pt": (
+            "🎟️ <b>ACUMULE CRÉDITOS DO PURPLE TICKET MAIS RÁPIDO!</b>\n"
+            "Combine seu link de <b>Purple Ticket / Cupons TikTok</b> com nossa fila oficial e resgate recompensas mais cedo.\n\n"
+            "👥 <b>{users}</b> membros online agora — envie seu link e ajude 1 pessoa para ganhar impulso! 👇"
+        ),
+        "ru": (
+            "🎟️ <b>НАКАПЛИВАЙТЕ КУПОНЫ PURPLE TICKET БЫСТРЕЕ!</b>\n"
+            "Используйте <b>Purple Ticket и ежедневные бонусы TikTok</b> вместе с нашей очередью, чтобы быстрее дойти до вывода.\n\n"
+            "👥 <b>{users}</b> участников в сети — отправьте ссылку и помогите 1 человеку, чтобы продвинуть свою! 👇"
+        ),
+        "tr": (
+            "🎟️ <b>PURPLE TICKET &amp; MAĞAZA KREDİLERİNİ HIZLA TOPLA!</b>\n"
+            "Sadece tek oyunla kalma — <b>Purple Ticket / Günlük Ödül</b> linkini de gönder, gerçek üyeler tıklasın.\n\n"
+            "👥 <b>{users}</b> üye şu an aktif — linkini bırak ve 1 kişiye yardım ederek öne geç! 👇"
+        ),
+    },
+    "ad_cap_slash": {
+        "en": (
+            "⚔️ <b>YOUR $0 SLASH CARD WON'T FINISH ITSELF!</b>\n"
+            "Remember why you joined: finishing a card before TikTok's <b>24h countdown</b> drops it to <b>$0.00</b>.\n\n"
+            "👥 <b>{users}</b> active members are slashing live — paste your freshest link &amp; help 1 member right now so the community pushes yours next! 👇"
+        ),
+        "ar": (
+            "⚔️ <b>بطاقتك المجانية $0 لن تكتمل وحدها!</b>\n"
+            "تذكّر هدفك: إكمال الضغطات قبل انتهاء <b>عداد الـ 24 ساعة</b> للحصول على هديتك مجاناً.\n\n"
+            "👥 <b>{users}</b> عضو نشط يتبادلون الآن — أرسل رابطك المحدّث وساعد عضواً الآن ليصل دور رابطك فوراً! 👇"
+        ),
+        "fr": (
+            "⚔️ <b>VOTRE CARTE À 0€ NE SE REMPLIRA PAS SEULE !</b>\n"
+            "Le compte à rebours <b>24h</b> avance : gardez un lien frais dans la file et donnez un coup de pouce pour passer ensuite.\n\n"
+            "👥 <b>{users}</b> membres actifs vous attendent — cliquez maintenant ! 👇"
+        ),
+        "es": (
+            "⚔️ <b>¡TU TARJETA DE $0 NO SE COMPLETA SOLA!</b>\n"
+            "El reloj de <b>24 horas</b> sigue corriendo — mantén tu enlace activo y ayuda a un miembro para que todos empujen el tuyo.\n\n"
+            "👥 <b>{users}</b> miembros activos están en línea ahora mismo. 👇"
+        ),
+        "zh": (
+            "⚔️ <b>别让 24 小时倒计时白白结束！</b>\n"
+            "距离 <b>$0 免单</b>只差最后几次助力 — 保持你的最新链接在线，并帮 1 位成员点一下，大家立刻推你！\n\n"
+            "👥 当前有 <b>{users}</b> 位真实成员在线互助中。👇"
+        ),
+        "pt": (
+            "⚔️ <b>SEU PRÊMIO DE $0 NÃO SE COMPLETA SOZINHO!</b>\n"
+            "O cronômetro de <b>24h</b> continua rodando — mantenha um link novo ativo e ajude 1 membro para ser o próximo.\n\n"
+            "👥 <b>{users}</b> membros ativos estão clicando agora mesmo. 👇"
+        ),
+        "ru": (
+            "⚔️ <b>ВАША КАРТА НА $0 САМА СЕБЯ НЕ ЗАКРОЕТ!</b>\n"
+            "Таймер <b>24 часа</b> тикает — держите свежую ссылку в очереди и помогите 1 участнику, чтобы мы продвинули вас следующим.\n\n"
+            "👥 <b>{users}</b> участников уже активно помогают! 👇"
+        ),
+        "tr": (
+            "⚔️ <b>$0 ÖDÜL KARTIN KENDİLİĞİNDEN DOLMAZ!</b>\n"
+            "<b>24 saatlik sayaç</b> ilerliyor — taze linkini paylaş ve 1 üyeye yardım et ki topluluk senin linkini öne alsın.\n\n"
+            "👥 <b>{users}</b> aktif üye şu an sırada! 👇"
+        ),
+    },
+    "games_hub_msg": {
+        "en": (
+            "🎮 <b>ALL TIKTOK REWARD GAMES SUPPORTED HERE</b>\n"
+            "──────────────────\n"
+            "You can paste ANY official TikTok reward invite link below — the bot verifies &amp; rotates all of them:\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free ($0 Items)</b> — share your Cut-Price / Slash invite link\n"
+            "2️⃣ <b>🎁 TikTok Pro Gifts (<code>pro.tiktok.com</code>)</b> — Gift Cards, Alexa Echo Dot, AirPods, Medicube &amp; cosmetics\n"
+            "3️⃣ <b>🎡 Lucky Spinner / Cash Wheel</b> — share your spin-invite link for extra wheel turns\n"
+            "4️⃣ <b>🌳 Tree Points / Fruit Water</b> — share your Tree invite link to claim water &amp; points\n"
+            "5️⃣ <b>🎟️ Purple Ticket &amp; Daily Rewards</b> — share your Ticket / Shop credits referral link\n\n"
+            "📲 <i>Tip: Open TikTok on your phone → tap the event's Share / Invite button → Copy Link → paste it right here!</i>"
+        ),
+        "ar": (
+            "🎮 <b>جميع ألعاب مكافآت تيك توك المدعومة هنا</b>\n"
+            "──────────────────\n"
+            "يمكنك لصق أي رابط دعوة رسمي لمكافآت تيك توك وسيدعمه البوت مباشرة:\n\n"
+            "1️⃣ <b>⚔️ سلاش أند فري (Slash &amp; Free)</b> — رابط خفض السعر إلى $0\n"
+            "2️⃣ <b>🎁 هدايا تيك توك برو (<code>pro.tiktok.com</code>)</b> — بطاقات هدايا، Echo Dot، سماعات AirPods، ومنتجات Medicube\n"
+            "3️⃣ <b>🎡 عجلة الحظ (Lucky Spinner)</b> — رابط دعوة لجمع لفّات إضافية\n"
+            "4️⃣ <b>🌳 شجرة النقاط (Tree Points)</b> — رابط دعوة للسقي وجمع النقاط\n"
+            "5️⃣ <b>🎟️ البطاقة البنفسجية (Purple Ticket)</b> — رابط رصيد المتجر والمكافآت اليومية\n\n"
+            "📲 <i>نصيحة: افتح تيك توك من هاتفك ← اضغط مشاركة/دعوة داخل اللعبة ← نسخ الرابط ← الصقه هنا مباشرة!</i>"
+        ),
+        "fr": (
+            "🎮 <b>TOUS LES JEUX TIKTOK ACCEPTÉS ICI</b>\n"
+            "──────────────────\n"
+            "Collez n'importe lequel de vos liens d'invitation TikTok officiels :\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free</b> — articles gratuits à 0€\n"
+            "2️⃣ <b>🎁 Cadeaux TikTok Pro (<code>pro.tiktok.com</code>)</b> — Cartes cadeaux, Echo Dot, AirPods, cosmétiques Medicube\n"
+            "3️⃣ <b>🎡 Lucky Spinner / Roue</b> — tours bonus par invitation\n"
+            "4️⃣ <b>🌳 Arbre à points (Tree Points)</b> — gouttes et points quotidiens\n"
+            "5️⃣ <b>🎟️ Purple Ticket</b> — coupons et crédits TikTok Shop\n\n"
+            "📲 <i>Astuce : TikTok sur mobile → Partager / Inviter → Copier le lien → coller ici !</i>"
+        ),
+        "es": (
+            "🎮 <b>TODOS LOS JUEGOS DE TIKTOK COMPATIBLES</b>\n"
+            "──────────────────\n"
+            "Pega cualquiera de estos enlaces oficiales de recompensa de TikTok:\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free</b> — artículos a $0\n"
+            "2️⃣ <b>🎁 Regalos TikTok Pro (<code>pro.tiktok.com</code>)</b> — Gift Cards, Echo Dot, AirPods, Medicube y cosméticos\n"
+            "3️⃣ <b>🎡 Ruleta / Lucky Spinner</b> — giros extra por invitación\n"
+            "4️⃣ <b>🌳 Árbol de Puntos (Tree Points)</b> — agua y puntos diarios\n"
+            "5️⃣ <b>🎟️ Purple Ticket</b> — créditos y cupones de TikTok Shop\n\n"
+            "📲 <i>Tip: Abre TikTok en tu teléfono → Compartir / Invitar → Copiar enlace → pégalo aquí.</i>"
+        ),
+        "zh": (
+            "🎮 <b>本机器人支持的所有 TikTok 奖励小游戏</b>\n"
+            "──────────────────\n"
+            "以下任意官方 TikTok 助力/邀请链接都可直接粘贴进来：\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free 免费砍价</b>\n"
+            "2️⃣ <b>🎁 TikTok Pro 实物好礼（<code>pro.tiktok.com</code>）</b> — 礼品卡、Echo Dot、AirPods、Medicube 美妆\n"
+            "3️⃣ <b>🎡 Lucky Spinner 幸运转盘抽奖</b>\n"
+            "4️⃣ <b>🌳 Tree Points 果树浇水领积分</b>\n"
+            "5️⃣ <b>🎟️ Purple Ticket 紫色门票 / 购物券</b>\n\n"
+            "📲 <i>操作方法：手机打开 TikTok 活动页 → 点分享/邀请好友 → 复制链接 → 直接粘贴到这里！</i>"
+        ),
+        "pt": (
+            "🎮 <b>TODOS OS JOGOS TIKTOK SUPORTADOS AQUI</b>\n"
+            "──────────────────\n"
+            "Cole qualquer um destes links oficiais de convite do TikTok:\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free</b> — itens a $0\n"
+            "2️⃣ <b>🎁 Prêmios TikTok Pro (<code>pro.tiktok.com</code>)</b> — Gift Cards, Echo Dot, AirPods, Medicube &amp; beleza\n"
+            "3️⃣ <b>🎡 Roleta / Lucky Spinner</b> — giros extras por convite\n"
+            "4️⃣ <b>🌳 Árvore de Pontos</b> — pontos e água diários\n"
+            "5️⃣ <b>🎟️ Purple Ticket</b> — créditos e cupons TikTok Shop\n\n"
+            "📲 <i>Dica: Abra o TikTok no celular → Convidar / Compartilhar → Copiar link → cole aqui!</i>"
+        ),
+        "ru": (
+            "🎮 <b>ВСЕ ИГРЫ НАГРАД TIKTOK В ОДНОМ БОТЕ</b>\n"
+            "──────────────────\n"
+            "Сюда можно вставлять любую официальную реферальную ссылку TikTok:\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free</b> — товары за $0\n"
+            "2️⃣ <b>🎁 Подарки TikTok Pro (<code>pro.tiktok.com</code>)</b> — карты, Echo Dot, AirPods, косметика Medicube\n"
+            "3️⃣ <b>🎡 Колесо удачи / Spinner</b> — дополнительные вращения\n"
+            "4️⃣ <b>🌳 Денежное / Фруктовое дерево</b> — баллы и вода\n"
+            "5️⃣ <b>🎟️ Purple Ticket</b> — купоны и баланс TikTok Shop\n\n"
+            "📲 <i>Совет: откройте TikTok на телефоне → Поделиться → Копировать ссылку → вставьте сюда!</i>"
+        ),
+        "tr": (
+            "🎮 <b>BURADA DESTEKLENEN TÜM TIKTOK ÖDÜL OYUNLARI</b>\n"
+            "──────────────────\n"
+            "Aşağıdaki tüm resmi TikTok davet linklerini buraya yapıştırabilirsiniz:\n\n"
+            "1️⃣ <b>⚔️ Slash &amp; Free</b> — $0 indirim kartı\n"
+            "2️⃣ <b>🎁 TikTok Pro Hediyeleri (<code>pro.tiktok.com</code>)</b> — Hediye Kartı, Echo Dot, AirPods, Medicube kozmetik\n"
+            "3️⃣ <b>🎡 Şans Çarkı / Spinner</b> — ekstra çevirme linki\n"
+            "4️⃣ <b>🌳 Puan Ağacı / Sulama</b> — günlük puan toplama\n"
+            "5️⃣ <b>🎟️ Purple Ticket</b> — TikTok Shop kupon ve kredileri\n\n"
+            "📲 <i>İpucu: Telefonda TikTok'u aç → Davet Et / Paylaş → Linki Kopyala → buraya yapıştır!</i>"
+        ),
+    },
 }
 
 
