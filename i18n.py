@@ -1221,6 +1221,26 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "⏰ <b>Ваши 20 часов в очереди истекли</b> (<code>{code}</code>)\n\nУчастники готовы помочь прямо сейчас — нажмите ниже, чтобы вставить новую ссылку!",
         "tr": "⏰ <b>20 Saatlik Sıra Süren Doldu</b> (<code>{code}</code>)\n\nÜyeler şu an yardım etmeye hazır — yeni TikTok linkini koymak için aşağıya dokun!",
     },
+    "btn_open_step1": {
+        "en": "📲 1. Open TikTok Link",
+        "ar": "📲 1. افتح رابط تيك توك",
+        "fr": "📲 1. Ouvrir le lien TikTok",
+        "es": "📲 1. Abrir enlace TikTok",
+        "zh": "📲 1. 打开 TikTok 链接",
+        "pt": "📲 1. Abrir link do TikTok",
+        "ru": "📲 1. Открыть ссылку TikTok",
+        "tr": "📲 1. TikTok Linkini Aç",
+    },
+    "task_open_intro": {
+        "en": "<b>🤝 EASY HELP — 3 QUICK TAPS</b>\n\n1️⃣ Tap <b>📲 1. Open TikTok Link</b> below\n2️⃣ Help/Slash inside TikTok on your phone\n3️⃣ Come back here &amp; tap <b>✅ I Helped</b>\n\n✨ <i>Easy! Takes 10 seconds and boosts your own link!</i>",
+        "ar": "<b>🤝 مساعدة سهلة جداً — 3 خطوات فقط</b>\n\n1️⃣ اضغط <b>📲 1. افتح رابط تيك توك</b> بالأسفل\n2️⃣ اضغط مساعدة داخل تطبيق تيك توك على هاتفك\n3️⃣ ارجع هنا واضغط <b>✅ ساعدت</b>\n\n✨ <i>بسيطة! تأخذ 10 ثوانٍ وترفع رابطك للأمام!</i>",
+        "fr": "<b>🤝 AIDE FACILE — 3 GESTES SIMPLES</b>\n\n1️⃣ Touchez <b>📲 1. Ouvrir le lien TikTok</b> ci-dessous\n2️⃣ Aidez dans l'appli TikTok sur votre téléphone\n3️⃣ Revenez ici et touchez <b>✅ J'ai aidé</b>\n\n✨ <i>Très simple ! 10 secondes pour faire avancer votre lien !</i>",
+        "es": "<b>🤝 AYUDA FÁCIL — 3 PASOS</b>\n\n1️⃣ Toca <b>📲 1. Abrir enlace TikTok</b> abajo\n2️⃣ Ayuda dentro de la app TikTok en tu celular\n3️⃣ Vuelve aquí y toca <b>✅ Ya ayudé</b>\n\n✨ <i>¡Súper fácil! Solo 10 segundos y sube tu enlace.</i>",
+        "zh": "<b>🤝 简单 3 步帮人助力</b>\n\n1️⃣ 点击下方 <b>📲 1. 打开 TikTok 链接</b>\n2️⃣ 在手机 TikTok 里点一下助力\n3️⃣ 回到这里点击 <b>✅ 我已助力</b>\n\n✨ <i>超简单！10 秒就能提高你的链接优先级！</i>",
+        "pt": "<b>🤝 AJUDA FÁCIL — 3 TOQUES</b>\n\n1️⃣ Toque em <b>📲 1. Abrir link do TikTok</b> abaixo\n2️⃣ Ajude no app TikTok no seu celular\n3️⃣ Volte aqui e toque em <b>✅ Já ajudei</b>\n\n✨ <i>Muito fácil! Leva 10 segundos e sobe o seu link!</i>",
+        "ru": "<b>🤝 ЛЁГКАЯ ПОМОЩЬ — 3 ПРОСТЫХ ШАГА</b>\n\n1️⃣ Нажмите <b>📲 1. Открыть ссылку TikTok</b> ниже\n2️⃣ Подтвердите помощь в TikTok на телефоне\n3️⃣ Вернитесь сюда и нажмите <b>✅ Я помог</b>\n\n✨ <i>Всего 10 секунд — и ваша ссылка идёт выше!</i>",
+        "tr": "<b>🤝 ÇOK KOLAY YARDIM — 3 ADIM</b>\n\n1️⃣ Aşağıdaki <b>📲 1. TikTok Linkini Aç</b>'a dokun\n2️⃣ Telefonundaki TikTok uygulamasında yardım et\n3️⃣ Buraya dön ve <b>✅ Yardım Ettim</b>'e bas\n\n✨ <i>Çok basit! 10 saniyede kendi linkini öne çıkar!</i>",
+    },
 }
 
 
