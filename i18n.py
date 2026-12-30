@@ -2252,6 +2252,276 @@ STRINGS: dict[str, dict[str, str]] = {
             "📲 <i>İpucu: Telefonda TikTok'u aç → Davet Et / Paylaş → Linki Kopyala → buraya yapıştır!</i>"
         ),
     },
+    "btn_news_feed": {
+        "en": "📰 News & Pro Updates",
+        "ar": "📰 الأخبار وتحديثات برو",
+        "fr": "📰 Actus & Jeux Pro",
+        "es": "📰 Noticias y Juegos Pro",
+        "zh": "📰 最新资讯与攻略",
+        "pt": "📰 Notícias e Jogos Pro",
+        "ru": "📰 Новости и TikTok Pro",
+        "tr": "📰 Haberler ve Pro İpuçları",
+    },
+    "game_tag_slash": {
+        "en": "\n🎮 Game: <b>⚔️ Slash &amp; Free ($0)</b>",
+        "ar": "\n🎮 اللعبة: <b>⚔️ سلاش $0</b>",
+        "fr": "\n🎮 Jeu : <b>⚔️ Slash &amp; Free</b>",
+        "es": "\n🎮 Juego: <b>⚔️ Slash &amp; Free</b>",
+        "zh": "\n🎮 活动：<b>⚔️ 免费砍价 $0</b>",
+        "pt": "\n🎮 Jogo: <b>⚔️ Slash &amp; Free</b>",
+        "ru": "\n🎮 Игра: <b>⚔️ Slash &amp; Free</b>",
+        "tr": "\n🎮 Oyun: <b>⚔️ Slash &amp; Free</b>",
+    },
+    "game_tag_pro_gifts": {
+        "en": "\n🎮 Game: <b>🎁 TikTok Pro Gifts</b>",
+        "ar": "\n🎮 اللعبة: <b>🎁 هدايا تيك توك برو</b>",
+        "fr": "\n🎮 Jeu : <b>🎁 Cadeaux TikTok Pro</b>",
+        "es": "\n🎮 Juego: <b>🎁 Regalos TikTok Pro</b>",
+        "zh": "\n🎮 活动：<b>🎁 TikTok Pro 实物好礼</b>",
+        "pt": "\n🎮 Jogo: <b>🎁 Prêmios TikTok Pro</b>",
+        "ru": "\n🎮 Игра: <b>🎁 Подарки TikTok Pro</b>",
+        "tr": "\n🎮 Oyun: <b>🎁 TikTok Pro Hediyeleri</b>",
+    },
+    "game_tag_spinner": {
+        "en": "\n🎮 Game: <b>🎡 Lucky Spinner</b>",
+        "ar": "\n🎮 اللعبة: <b>🎡 عجلة الحظ</b>",
+        "fr": "\n🎮 Jeu : <b>🎡 Lucky Spinner</b>",
+        "es": "\n🎮 Juego: <b>🎡 Ruleta Spinner</b>",
+        "zh": "\n🎮 活动：<b>🎡 幸运转盘</b>",
+        "pt": "\n🎮 Jogo: <b>🎡 Roleta Spinner</b>",
+        "ru": "\n🎮 Игра: <b>🎡 Колесо удачи</b>",
+        "tr": "\n🎮 Oyun: <b>🎡 Şans Çarkı</b>",
+    },
+    "game_tag_tree": {
+        "en": "\n🎮 Game: <b>🌳 Tree Points</b>",
+        "ar": "\n🎮 اللعبة: <b>🌳 شجرة النقاط</b>",
+        "fr": "\n🎮 Jeu : <b>🌳 Arbre à points</b>",
+        "es": "\n🎮 Juego: <b>🌳 Árbol de Puntos</b>",
+        "zh": "\n🎮 活动：<b>🌳 果树积分</b>",
+        "pt": "\n🎮 Jogo: <b>🌳 Árvore de Pontos</b>",
+        "ru": "\n🎮 Игра: <b>🌳 Дерево баллов</b>",
+        "tr": "\n🎮 Oyun: <b>🌳 Puan Ağacı</b>",
+    },
+    "game_tag_ticket": {
+        "en": "\n🎮 Game: <b>🎟️ Purple Ticket</b>",
+        "ar": "\n🎮 اللعبة: <b>🎟️ البطاقة البنفسجية</b>",
+        "fr": "\n🎮 Jeu : <b>🎟️ Purple Ticket</b>",
+        "es": "\n🎮 Juego: <b>🎟️ Purple Ticket</b>",
+        "zh": "\n🎮 活动：<b>🎟️ 紫色门票</b>",
+        "pt": "\n🎮 Jogo: <b>🎟️ Purple Ticket</b>",
+        "ru": "\n🎮 Игра: <b>🎟️ Purple Ticket</b>",
+        "tr": "\n🎮 Oyun: <b>🎟️ Purple Ticket</b>",
+    },
+    "high_value_tip": {
+        "en": "\n💡 <i>Pro Tip: Carts under $50–$100 finish way faster than $150+ boards!</i>",
+        "ar": "\n💡 <i>نصيحة ذكية: البطاقات أقل من $50–$100 تكتمل أسرع بكثير من البطاقات الكبيرة!</i>",
+        "fr": "\n💡 <i>Astuce : les paniers sous 50–100 $ se terminent bien plus vite !</i>",
+        "es": "\n💡 <i>Consejo: ¡los carritos menores de $50–$100 se completan mucho más rápido!</i>",
+        "zh": "\n💡 <i>小贴士：总价低于 $50–$100 的商品比高价商品更容易快速砍成！</i>",
+        "pt": "\n💡 <i>Dica: carrinhos abaixo de $50–$100 completam muito mais rápido!</i>",
+        "ru": "\n💡 <i>Совет: корзины до $50–$100 закрываются намного быстрее, чем $150+!</i>",
+        "tr": "\n💡 <i>İpucu: $50–$100 altındaki sepetler çok daha hızlı tamamlanır!</i>",
+    },
+    "news_cap_news_pro": {
+        "en": (
+            "📰 <b>COMMUNITY NEWS • TIKTOK PRO GIFTS LIVE!</b>\n"
+            "You can now paste <b><code>pro.tiktok.com</code></b> gift links right alongside Slash, Spinner, Tree &amp; Purple Ticket.\n\n"
+            "🎁 Gift Cards, Echo Dot, AirPods &amp; Medicube — 👥 <b>{users}</b> active members help push links 24/7! 👇"
+        ),
+        "ar": (
+            "📰 <b>خبر عاجل • دعم هدايا تيك توك برو الآن!</b>\n"
+            "يمكنك الآن إرسال روابط <b><code>pro.tiktok.com</code></b> بجانب روابط السلاش والعجلة والشجرة.\n\n"
+            "🎁 بطاقات هدايا، Echo Dot، سماعات AirPods، ومستحضرات Medicube — 👥 <b>{users}</b> عضو نشط يساعدون الآن! 👇"
+        ),
+        "fr": (
+            "📰 <b>ACTU COMMUNAUTÉ • CADEAUX TIKTOK PRO EN LIGNE !</b>\n"
+            "Collez vos liens <b><code>pro.tiktok.com</code></b> avec vos liens Slash, Spinner et Arbre.\n\n"
+            "🎁 Cartes cadeaux, Echo Dot, AirPods &amp; Medicube — 👥 <b>{users}</b> membres actifs 24/7 ! 👇"
+        ),
+        "es": (
+            "📰 <b>NOTICIA • ¡REGALOS TIKTOK PRO YA ACTIVOS!</b>\n"
+            "Ya puedes pegar enlaces de <b><code>pro.tiktok.com</code></b> junto a Slash, Spinner, Árbol y Purple Ticket.\n\n"
+            "🎁 Gift Cards, Echo Dot, AirPods y Medicube — 👥 <b>{users}</b> miembros ayudan 24/7. 👇"
+        ),
+        "zh": (
+            "📰 <b>社区快讯 • 现已全面支持 TikTok Pro 好礼链接！</b>\n"
+            "现在可直接粘贴 <b><code>pro.tiktok.com</code></b>、砍价、转盘与果树链接！\n\n"
+            "🎁 礼品卡、Echo Dot、AirPods 与 Medicube — 👥 <b>{users}</b> 位活跃成员全天互助！👇"
+        ),
+        "pt": (
+            "📰 <b>NOVIDADE • PRÊMIOS TIKTOK PRO LIBERADOS!</b>\n"
+            "Agora aceitamos links <b><code>pro.tiktok.com</code></b> junto com Slash, Roleta e Árvore.\n\n"
+            "🎁 Gift Cards, Echo Dot, AirPods e Medicube — 👥 <b>{users}</b> membros online 24h! 👇"
+        ),
+        "ru": (
+            "📰 <b>НОВОСТИ • ПОДАРКИ TIKTOK PRO УЖЕ РАБОТАЮТ!</b>\n"
+            "Теперь принимаются ссылки <b><code>pro.tiktok.com</code></b> наряду со Slash, Колесом и Деревом.\n\n"
+            "🎁 Карты, Echo Dot, AirPods и Medicube — 👥 <b>{users}</b> активных участников 24/7! 👇"
+        ),
+        "tr": (
+            "📰 <b>TOPLULUK HABERİ • TIKTOK PRO HEDİYELERİ AKTİF!</b>\n"
+            "Artık <b><code>pro.tiktok.com</code></b> linklerini Slash, Çark ve Ağaç ile birlikte paylaşabilirsiniz.\n\n"
+            "🎁 Hediye Kartı, Echo Dot, AirPods &amp; Medicube — 👥 <b>{users}</b> aktif üye 7/24 sırada! 👇"
+        ),
+    },
+    "news_cap_news_tips": {
+        "en": (
+            "📰 <b>EXPERT GUIDE • 3 SECRETS TO WIN FASTER</b>\n"
+            "1️⃣ Pick a <b>&lt;$100</b> cart/reward — finishes way easier\n"
+            "2️⃣ Always open on your <b>phone TikTok app</b> with VPN OFF\n"
+            "3️⃣ Claim within <b>48h</b> once you hit $0!\n\n"
+            "👥 <b>{users}</b> members · Tap <b>🔗 Paste My Game Link</b> or <b>🤝 Help</b> below! 👇"
+        ),
+        "ar": (
+            "📰 <b>دليل الخبراء • 3 أسرار للفوز بشكل أسرع</b>\n"
+            "1️⃣ اختر بطاقة أو هدية <b>أقل من $100</b> لأنها تكتمل أسرع\n"
+            "2️⃣ افتح دائماً عبر <b>تطبيق تيك توك بالهاتف</b> وأغلق VPN\n"
+            "3️⃣ استلم هديتك خلال <b>48 ساعة</b> فور اكتمال $0!\n\n"
+            "👥 <b>{users}</b> عضو — اضغط <b>🔗 الصق رابطي</b> أو <b>🤝 ساعد الآن</b>! 👇"
+        ),
+        "fr": (
+            "📰 <b>GUIDE EXPERT • 3 SECRETS POUR FINIR PLUS VITE</b>\n"
+            "1️⃣ Choisissez un panier <b>&lt;100 $</b>\n"
+            "2️⃣ Ouvrez dans l'<b>appli mobile TikTok</b> sans VPN\n"
+            "3️⃣ Réclamez sous <b>48h</b> dès que c'est à 0€ !\n\n"
+            "👥 <b>{users}</b> membres actifs — c'est parti ! 👇"
+        ),
+        "es": (
+            "📰 <b>GUÍA EXPERTA • 3 CLAVES PARA GANAR MÁS RÁPIDO</b>\n"
+            "1️⃣ Elige productos menores de <b>$100</b>\n"
+            "2️⃣ Usa siempre la <b>app TikTok móvil</b> sin VPN\n"
+            "3️⃣ Reclama dentro de <b>48h</b> al llegar a $0.\n\n"
+            "👥 <b>{users}</b> miembros — ¡toca abajo para empezar! 👇"
+        ),
+        "zh": (
+            "📰 <b>高手攻略 • 更快成功领奖的 3 个技巧</b>\n"
+            "1️⃣ 选择 <b>$100 以内</b>的商品更容易集满\n"
+            "2️⃣ 务必用<b>手机 TikTok App</b>打开并关闭 VPN\n"
+            "3️⃣ 砍到 $0 后请在 <b>48 小时内</b>领取！\n\n"
+            "👥 已有 <b>{users}</b> 位成员互助中 👇"
+        ),
+        "pt": (
+            "📰 <b>GUIA RÁPIDO • 3 SEGREDOS PARA GANHAR MAIS RÁPIDO</b>\n"
+            "1️⃣ Escolha itens abaixo de <b>$100</b>\n"
+            "2️⃣ Use o <b>app TikTok no celular</b> sem VPN\n"
+            "3️⃣ Resgate em até <b>48h</b> ao bater $0!\n\n"
+            "👥 <b>{users}</b> membros ativos 👇"
+        ),
+        "ru": (
+            "📰 <b>ГАЙД • 3 СЕКРЕТА БЫСТРОЙ ПОБЕДЫ</b>\n"
+            "1️⃣ Выбирайте корзину до <b>$100</b>\n"
+            "2️⃣ Открывайте в <b>приложении TikTok на телефоне</b> без VPN\n"
+            "3️⃣ Забирайте приз в течение <b>48 часов</b> после $0!\n\n"
+            "👥 <b>{users}</b> участников онлайн 👇"
+        ),
+        "tr": (
+            "📰 <b>UZMAN REHBERİ • DAHA HIZLI KAZANMANIN 3 SIRRI</b>\n"
+            "1️⃣ <b>$100 altı</b> ürünleri seçin — çok daha kolay biter\n"
+            "2️⃣ VPN kapalı, <b>telefon TikTok uygulaması</b> ile açın\n"
+            "3️⃣ $0 olunca <b>48 saat</b> içinde ödülünüzü alın!\n\n"
+            "👥 <b>{users}</b> aktif üye 👇"
+        ),
+    },
+    "news_cap_news_midnight": {
+        "en": (
+            "📰 <b>12:00 AM DAILY RESET ALERT!</b>\n"
+            "Every midnight (EST), daily help limits refresh across <b>Slash, TikTok Pro, Spinner &amp; Tree</b>.\n\n"
+            "⏰ Early clickers fill their queues first — tap <b>🤝 Help Someone</b> or update your link now! 👇"
+        ),
+        "ar": (
+            "📰 <b>تنبيه التجديد اليومي الساعة 12:00 منتصف الليل!</b>\n"
+            "كل منتصف ليل تتجدد فرص المساعدة في <b>سلاش وتيك توك برو والعجلة والشجرة</b>.\n\n"
+            "⏰ المبادرون أوائل الناس وصولاً — اضغط <b>🤝 ساعد شخصاً</b> أو حدّث رابطك الآن! 👇"
+        ),
+        "fr": (
+            "📰 <b>ALERTE RÉINITIALISATION À MINUIT !</b>\n"
+            "Chaque nuit à 00h00 (EST), les limites quotidiennes repartent sur tous les jeux.\n\n"
+            "⏰ Passez en premier — touchez <b>🤝 Aider</b> ou collez votre lien ! 👇"
+        ),
+        "es": (
+            "📰 <b>¡ALERTA DE REINICIO DIARIO 12:00 AM!</b>\n"
+            "Cada medianoche se renuevan los clics diarios en todos los juegos TikTok y TikTok Pro.\n\n"
+            "⏰ Entra primero a la fila tocando abajo 👇"
+        ),
+        "zh": (
+            "📰 <b>每日 12:00 零点重置提醒！</b>\n"
+            "每天午夜后，砍价、TikTok Pro、转盘和果树的每日助力次数都会刷新。\n\n"
+            "⏰ 抢先帮别人点一下，更快把你的链接推上热榜！👇"
+        ),
+        "pt": (
+            "📰 <b>ALERTA DE VIRADA ÀS 00:00!</b>\n"
+            "Toda meia-noite os limites diários zeram no Slash, TikTok Pro, Roleta e Árvore.\n\n"
+            "⏰ Garanta sua vez na frente tocando abaixo 👇"
+        ),
+        "ru": (
+            "📰 <b>СБРОС ЛИМИТОВ В 00:00 ПОЛНОЧЬ!</b>\n"
+            "Каждую ночь счётчики помощи обновляются для всех игр TikTok и TikTok Pro.\n\n"
+            "⏰ Успейте занять очередь первым — нажмите ниже 👇"
+        ),
+        "tr": (
+            "📰 <b>HER GECE 00:00 GÜNLÜK SIFIRLAMA!</b>\n"
+            "Her gece yarısı Slash, TikTok Pro, Çark ve Ağaç yardım limitleri yenilenir.\n\n"
+            "⏰ İlk sırayı kapmak için aşağıdan hemen katılın 👇"
+        ),
+    },
+    "news_cap_news_weekly": {
+        "en": (
+            "📰 <b>COMMUNITY SPOTLIGHT &amp; LIVE QUEUE REPORT</b>\n"
+            "• 👥 <b>{users}</b> active members\n"
+            "• 🤝 <b>{helps}</b> verified phone helps\n"
+            "• 🏆 <b>{winners}</b> draw winners confirmed\n\n"
+            "Help others honestly + invite 1 real friend to unlock bonus priority points! 👇"
+        ),
+        "ar": (
+            "📰 <b>تقرير المجتمع المباشر • أبطال الأسبوع</b>\n"
+            "• 👥 <b>{users}</b> عضو نشط\n"
+            "• 🤝 <b>{helps}</b> مساعدة حقيقية موثقة\n"
+            "• 🏆 <b>{winners}</b> فائز مؤكد\n\n"
+            "ساعد الأعضاء بصدق وادعُ صديقاً حقيقياً لكسب نقاط أولوية إضافية! 👇"
+        ),
+        "fr": (
+            "📰 <b>BULLETIN COMMUNAUTÉ EN DIRECT</b>\n"
+            "• 👥 <b>{users}</b> membres actifs\n"
+            "• 🤝 <b>{helps}</b> aides vérifiées\n"
+            "• 🏆 <b>{winners}</b> gagnants confirmés\n\n"
+            "Aidez honnêtement et invitez 1 ami pour gagner des points bonus ! 👇"
+        ),
+        "es": (
+            "📰 <b>RESUMEN DE LA COMUNIDAD EN VIVO</b>\n"
+            "• 👥 <b>{users}</b> miembros activos\n"
+            "• 🤝 <b>{helps}</b> ayudas verificadas\n"
+            "• 🏆 <b>{winners}</b> ganadores confirmados\n\n"
+            "¡Ayuda hoy e invita 1 amigo real para sumar puntos extra! 👇"
+        ),
+        "zh": (
+            "📰 <b>社区每周精选与实时播报</b>\n"
+            "• 👥 <b>{users}</b> 位成员\n"
+            "• 🤝 <b>{helps}</b> 次真实有效助力\n"
+            "• 🏆 <b>{winners}</b> 位真实获奖者\n\n"
+            "真实互助并邀请 1 位好友，即可获得优先加分！👇"
+        ),
+        "pt": (
+            "📰 <b>BOLETIM AO VIVO DA COMUNIDADE</b>\n"
+            "• 👥 <b>{users}</b> membros ativos\n"
+            "• 🤝 <b>{helps}</b> ajudas reais\n"
+            "• 🏆 <b>{winners}</b> ganhadores confirmados\n\n"
+            "Ajude com honestidade e convide 1 amigo para ganhar pontos extras! 👇"
+        ),
+        "ru": (
+            "📰 <b>ДАЙДЖЕСТ СООБЩЕСТВА 24/7</b>\n"
+            "• 👥 <b>{users}</b> участников\n"
+            "• 🤝 <b>{helps}</b> подтверждённых кликов\n"
+            "• 🏆 <b>{winners}</b> победителей\n\n"
+            "Помогайте честно и пригласите 1 друга за бонусные баллы! 👇"
+        ),
+        "tr": (
+            "📰 <b>TOPLULUK BÜLTENİ &amp; CANLI DURUM</b>\n"
+            "• 👥 <b>{users}</b> aktif üye\n"
+            "• 🤝 <b>{helps}</b> doğrulanmış yardım\n"
+            "• 🏆 <b>{winners}</b> onaylı kazanan\n\n"
+            "Dürüstçe yardım edin ve bonus öncelik puanı için 1 arkadaş davet edin! 👇"
+        ),
+    },
 }
 
 
