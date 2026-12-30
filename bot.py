@@ -420,16 +420,12 @@ def _ensure_user(msg: Message) -> str:
     return "en"
 
 
-def _link_err_text(reason: str | None) -> str:
+def _link_err_text(reason: str | None, lang: str = "en") -> str:
     r = reason or "unknown"
     if r == "link_inactive":
         return "That TikTok invite link is expired or inactive. Generate a fresh link in TikTok and send it again."
     if r in ("wrong_domain", "not_referral_link", "bad_input"):
-        return (
-            "That doesn't look like a valid TikTok invite link.\n\n"
-            "Copy the link from TikTok's Share button (e.g. <code>https://www.tiktok.com/d/1/...</code>) "
-            "and send it here, or /cancel."
-        )
+        return i18n.t(lang, "err_bad_link")
     if r.startswith("api_"):
         return "TikTok rejected that link as unavailable or expired. Generate a fresh share link and try again."
     if r.startswith("net:"):
@@ -633,7 +629,7 @@ async def on_code(msg: Message, state: FSMContext) -> None:
 
     res = await link.extract_from_link(raw)
     if not res.ok or not res.code:
-        await msg.answer(_link_err_text(res.reason), reply_markup=kb_cancel(lang))
+        await msg.answer(_link_err_text(res.reason, lang), reply_markup=kb_cancel(lang))
         return
     code = res.code
     label_code = res.label
@@ -2845,9 +2841,36 @@ async def on_raw_session(msg: Message) -> None:
 async def on_fallback_text(msg: Message) -> None:
     if not msg.from_user or (msg.text or "").startswith("/"):
         return
+    uid = msg.from_user.id
     lang = _ensure_user(msg)
-    txt, kb = _build_home_card(msg.from_user.id, lang)
-    await msg.answer(i18n.t(lang, "fallback_hint") + "\n\n" + txt, reply_markup=kb)
+    p = db.pending_assignment(uid)
+    t_row = db.get_target_by_user(uid)
+    ts = int(time.time())
+    if p:
+        coach = i18n.t(lang, "coach_pending")
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"), InlineKeyboardButton(text=i18n.t(lang, "btn_menu"), callback_data="menu")],
+        ])
+    elif t_row and (t_row["status"] == "expired" or int(t_row["cooldown_until"] or 0) > ts):
+        coach = i18n.t(lang, "nudge_replace_expired", code=html.escape(t_row["code"]))
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_replace_link"), callback_data="replace_link")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_share_priority"), callback_data="share_bot"), InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto")],
+        ])
+    elif not t_row or t_row["status"] != "open":
+        coach = i18n.t(lang, "coach_need_link")
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_enter_link"), callback_data="enter_code")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_howto"), callback_data="howto"), InlineKeyboardButton(text=i18n.t(lang, "btn_lang"), callback_data="pick_lang")],
+        ])
+    else:
+        coach = i18n.t(lang, "coach_idle_active", filled=int(t_row["slots_filled"]), needed=int(t_row["slots_needed"]))
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_next_help"), callback_data="next_help")],
+            [InlineKeyboardButton(text=i18n.t(lang, "btn_share_priority"), callback_data="share_bot"), InlineKeyboardButton(text=i18n.t(lang, "btn_my_status"), callback_data="my_status")],
+        ])
+    await msg.answer(coach, reply_markup=kb)
 
 
 async def broadcast(bot: Bot, text: str) -> None:
