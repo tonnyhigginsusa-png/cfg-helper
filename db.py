@@ -498,6 +498,26 @@ def explain_no_target(uid: int) -> dict:
         return {"open_others": len(others), "helped": helped, "skipped": skipped, "paused": paused}
 
 
+def assign_skipped_fallback(helper_id: int) -> dict | None:
+    """Assign an open non-paused target that helper previously skipped/failed within 6h."""
+    ts = now()
+    with conn() as c:
+        row = c.execute(
+            "SELECT t.* FROM targets t LEFT JOIN users u ON u.user_id=t.user_id"
+            " WHERE t.status='open' AND COALESCE(u.banned,0)=0"
+            " AND COALESCE(t.cooldown_until,0) <= ?"
+            " AND t.slots_filled < t.slots_needed AND t.deadline_at > ?"
+            " AND (t.slash_deadline_at=0 OR t.slash_deadline_at > ?)"
+            " AND t.user_id != ?"
+            " AND NOT EXISTS(SELECT 1 FROM help_log h WHERE h.helper_id=? AND h.target_id=t.id AND h.code=t.code AND h.created_at >= ?)"
+            " ORDER BY t.deadline_at ASC, t.id ASC LIMIT 1",
+            (ts, ts, ts, helper_id, helper_id, ts - 86400),
+        ).fetchone()
+        if not row:
+            return None
+        return assign_helper(helper_id, int(row["id"]), row["code"])
+
+
 def pending_assignment(helper_id: int) -> sqlite3.Row | None:
     ts = now()
     with conn() as c:
