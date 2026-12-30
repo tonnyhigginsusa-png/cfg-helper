@@ -719,7 +719,7 @@ def next_open_target(exclude_user: int, exclude_code: str | None = None, helper_
             " (CASE WHEN COALESCE(t.need_type,'any')='any' THEN 0 ELSE 1 END) ASC,"
             f" (CASE WHEN {eff_dl} <= ? THEN 0 ELSE 1 END) ASC,"
             " (CAST(load AS REAL)/t.slots_needed) ASC,"
-            f" {eff_dl} ASC, t.id ASC LIMIT 1"
+            f" owner_bonus DESC, {eff_dl} ASC, t.id ASC LIMIT 1"
         )
         params: list = [ts, ts, ts, ts, ts, ts, exclude_user, *blocked_ids, exclude_user, exclude_code or ""]
         if blocked_ids:
@@ -1438,7 +1438,7 @@ def due_submit_nudges(
     min_age_sec: int = 1800,
     limit: int = 25,
 ) -> list[dict]:
-    """Return unbanned non-admin users who have no open/ready link so they can post one."""
+    """Return unbanned non-admin users who have no open/ready link (or paused link) so they can post/replace one."""
     ts = now()
     cutoff_nudge = ts - max(60, int(cooldown_hours) * 3600)
     cutoff_join = ts - max(0, int(min_age_sec))
@@ -1447,7 +1447,11 @@ def due_submit_nudges(
     with conn() as c:
         rows = c.execute(
             f"""
-            SELECT u.user_id, u.lang
+            SELECT u.user_id, u.lang,
+                   (SELECT t2.code FROM targets t2
+                    WHERE t2.user_id = u.user_id
+                      AND (t2.status = 'expired' OR COALESCE(t2.cooldown_until, 0) > ?)
+                    ORDER BY t2.id DESC LIMIT 1) AS expired_code
             FROM users u
             WHERE u.banned = 0
               AND u.is_admin = 0
@@ -1456,12 +1460,14 @@ def due_submit_nudges(
               AND COALESCE(u.last_nudge_at, 0) <= ?
               AND NOT EXISTS(
                   SELECT 1 FROM targets t
-                  WHERE t.user_id = u.user_id AND t.status IN ('open', 'ready')
+                  WHERE t.user_id = u.user_id
+                    AND t.status IN ('open', 'ready')
+                    AND COALESCE(t.cooldown_until, 0) <= ?
               )
             ORDER BY u.joined_at DESC
             LIMIT ?
             """,
-            [*admins, cutoff_join, cutoff_nudge, limit],
+            [ts, *admins, cutoff_join, cutoff_nudge, ts, limit],
         ).fetchall()
         out = [dict(r) for r in rows]
         if out:
