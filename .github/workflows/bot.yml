@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
           ADMIN_IDS: "100"
           DB_PATH: "/tmp/ci_test.db"
         run: |
-          python -m py_compile ai_brain.py bot.py click_tracker.py config.py dashboard.py db.py db_trust.py i18n.py link_engine.py scheduler.py tt_qr.py tt_session.py win_cards.py
+          python -m py_compile *.py tests/test_core.py
           python -m unittest discover -s tests -v
 
   bot:
@@ -92,7 +92,7 @@ jobs:
             timeout -s TERM "$REM" python bot.py
             RC=$?
             set -e
-            if [ "$RC" -eq 0 ] || [ "$RC" -eq 124 ] || [ "$RC" -eq 143 ]; then
+            if [ "$RC" -eq 124 ] || [ "$RC" -eq 143 ]; then
               break
             fi
             echo "bot exited with $RC; restarting in 5s..."
@@ -116,5 +116,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "${{ secrets.TELEGRAM_BOT_TOKEN }}" ]; then
-            gh workflow run bot.yml -R "${{ github.repository }}" --ref main || true
+            for _try in 1 2 3; do
+              gh workflow run bot.yml -R "${{ github.repository }}" --ref main && break || sleep 5
+            done
           fi
