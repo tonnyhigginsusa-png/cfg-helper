@@ -37,7 +37,11 @@ CREATE TABLE IF NOT EXISTS users (
     priority    INTEGER NOT NULL DEFAULT 0,
     wins_helped INTEGER NOT NULL DEFAULT 0,
     bonus_points INTEGER NOT NULL DEFAULT 0,
-    last_nudge_at INTEGER NOT NULL DEFAULT 0
+    last_nudge_at INTEGER NOT NULL DEFAULT 0,
+    referred_by INTEGER NOT NULL DEFAULT 0,
+    ref_credited INTEGER NOT NULL DEFAULT 0,
+    referrals_ok INTEGER NOT NULL DEFAULT 0,
+    last_share_nudge_at INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS targets (
@@ -213,6 +217,14 @@ def init_db() -> None:
             c.execute("ALTER TABLE users ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0")
         if "last_nudge_at" not in ucols:
             c.execute("ALTER TABLE users ADD COLUMN last_nudge_at INTEGER NOT NULL DEFAULT 0")
+        if "referred_by" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER NOT NULL DEFAULT 0")
+        if "ref_credited" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN ref_credited INTEGER NOT NULL DEFAULT 0")
+        if "referrals_ok" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN referrals_ok INTEGER NOT NULL DEFAULT 0")
+        if "last_share_nudge_at" not in ucols:
+            c.execute("ALTER TABLE users ADD COLUMN last_share_nudge_at INTEGER NOT NULL DEFAULT 0")
         # One-time recovery of any open links that were prematurely expired by health_sweep/auto-checks
         done = c.execute("SELECT v FROM campaign WHERE k='restored_auto_expired_v1'").fetchone()
         if not done:
@@ -749,9 +761,25 @@ def complete_assignment(assignment_id: int, source: str = "click") -> dict | Non
                 " WHERE target_id=? AND status='pending'",
                 (ts, a["target_id"]),
             )
+        ref_inviter = 0
+        if source == "click":
+            hu = c.execute("SELECT referred_by, ref_credited FROM users WHERE user_id=?", (a["helper_id"],)).fetchone()
+            if hu and int(hu["referred_by"] or 0) > 0 and int(hu["ref_credited"] or 0) == 0:
+                inv = int(hu["referred_by"])
+                if inv != int(a["helper_id"]):
+                    inv_row = c.execute("SELECT banned FROM users WHERE user_id=?", (inv,)).fetchone()
+                    if inv_row and int(inv_row["banned"] or 0) == 0:
+                        c.execute("UPDATE users SET ref_credited=1 WHERE user_id=?", (a["helper_id"],))
+                        c.execute(
+                            "UPDATE users SET referrals_ok=referrals_ok+1, bonus_points=bonus_points+15 WHERE user_id=?",
+                            (inv,),
+                        )
+                        ref_inviter = inv
         out = dict(c.execute("SELECT * FROM targets WHERE id=?", (a["target_id"],)).fetchone())
         out["_assignment_id"] = assignment_id
         out["_helper_id"] = a["helper_id"]
+        if ref_inviter:
+            out["_ref_credited_inviter"] = ref_inviter
         return out
 
 
@@ -1394,6 +1422,60 @@ def empty_queue_wakeup_targets(exclude_uid: int, min_gap_sec: int = 7200) -> lis
             [*admins, exclude_uid, *admins],
         ).fetchall()
         return [dict(r) for r in rows]
+
+
+def set_referrer(user_id: int, inviter_id: int) -> bool:
+    """Attach inviter to a newly joined user if valid, non-banned, and not already set."""
+    if not inviter_id or int(inviter_id) == int(user_id):
+        return False
+    with conn() as c:
+        inv = c.execute("SELECT banned FROM users WHERE user_id=?", (int(inviter_id),)).fetchone()
+        if not inv or int(inv["banned"] or 0) == 1:
+            return False
+        cur = c.execute(
+            "UPDATE users SET referred_by=? WHERE user_id=? AND COALESCE(referred_by,0)=0",
+            (int(inviter_id), int(user_id)),
+        )
+        return cur.rowcount > 0
+
+
+def referral_stats() -> dict:
+    with conn() as c:
+        r = c.execute(
+            "SELECT SUM(CASE WHEN referred_by > 0 THEN 1 ELSE 0 END) AS joined,"
+            " SUM(CASE WHEN ref_credited = 1 THEN 1 ELSE 0 END) AS active"
+            " FROM users"
+        ).fetchone()
+        return {"joined": int(r["joined"] or 0), "active": int(r["active"] or 0)}
+
+
+def due_share_nudges(cooldown_hours: int = 24, limit: int = 12) -> list[dict]:
+    """Return engaged non-admin helpers due for a gentle viral share reminder."""
+    ts = now()
+    cutoff = ts - max(3600, int(cooldown_hours) * 3600)
+    admins = tuple(CONFIG.admin_ids) or (-1,)
+    ph = ",".join("?" * len(admins))
+    with conn() as c:
+        rows = c.execute(
+            f"""
+            SELECT user_id, lang, bonus_points, referrals_ok
+            FROM users
+            WHERE banned = 0
+              AND is_admin = 0
+              AND user_id NOT IN ({ph})
+              AND helps_done >= 1
+              AND COALESCE(last_share_nudge_at, 0) <= ?
+            ORDER BY last_help_at DESC
+            LIMIT ?
+            """,
+            [*admins, cutoff, limit],
+        ).fetchall()
+        out = [dict(r) for r in rows]
+        if out:
+            uids = [int(r["user_id"]) for r in out]
+            uph = ",".join("?" * len(uids))
+            c.execute(f"UPDATE users SET last_share_nudge_at=? WHERE user_id IN ({uph})", [ts, *uids])
+        return out
 
 
 # ── re-export the trust layer so `import db` exposes everything ──
