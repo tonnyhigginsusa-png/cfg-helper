@@ -2857,6 +2857,90 @@ STRINGS: dict[str, dict[str, str]] = {
         "ru": "👍 <b>Ваша ссылка активна ({filled}/{needed})!</b>\nНажмите <b>🤝 Помочь</b> или <b>🚀 Поделиться</b>, чтобы ускорить очередь!",
         "tr": "👍 <b>Linkin şu an aktif ({filled}/{needed})!</b>\nSıranı hızlandırmak için <b>🤝 Yardım Et</b> veya <b>🚀 Botu Paylaş</b>'a dokun!",
     },
+    "btn_ready_scripts": {
+        "en": "📋 3 Ready Posts (FB / WhatsApp / TikTok)",
+        "ar": "📋 3 منشورات جاهزة (فيسبوك / واتساب / تيك توك)",
+        "fr": "📋 3 Messages prêts (FB / WhatsApp / TikTok)",
+        "es": "📋 3 Textos listos (FB / WhatsApp / TikTok)",
+        "zh": "📋 3 条现成推广文案（FB / WhatsApp / TikTok）",
+        "pt": "📋 3 Textos prontos (FB / WhatsApp / TikTok)",
+        "ru": "📋 3 Готовых поста (FB / WhatsApp / TikTok)",
+        "tr": "📋 3 Hazır Paylaşım (FB / WhatsApp / TikTok)",
+    },
+    "share_scripts_pack": {
+        "en": (
+            "📋 <b>TAP ANY TEXT BELOW TO COPY &amp; POST (+30 PTS PER FRIEND!)</b>\n\n"
+            "<b>1️⃣ Facebook / WhatsApp Group Post:</b>\n"
+            "<code>Anyone playing TikTok Slash &amp; Free or TikTok Pro Gifts? Found an active 24/7 Telegram queue where real members help each other's links daily to reach $0 faster: {url}</code>\n\n"
+            "<b>2️⃣ Short TikTok Comment (under Slash/Pro videos):</b>\n"
+            "<code>Active Slash 4 Slash + Pro Gifts swap queue here 👉 {url}</code>\n\n"
+            "<b>3️⃣ Quick Friend DM:</b>\n"
+            "<code>Hey! Drop your TikTok Slash/Pro link in this bot so we can both get clicks faster: {url}</code>"
+        ),
+        "ar": (
+            "📋 <b>اضغط على أي نص بالأسفل للنسخ والنشر (+30 نقطة لكل صديق!)</b>\n\n"
+            "<b>1️⃣ منشور لمجموعات فيسبوك وواتساب:</b>\n"
+            "<code>شباب اللي يلعب تحدي تيك توك سلاش أو هدايا TikTok Pro هذا بوت تيليجرام شغال 24 ساعة الكل يتبادل فيه الضغطات الحقيقية يومياً عشان نخلص أسرع: {url}</code>\n\n"
+            "<b>2️⃣ تعليق قصير لفيديوهات تيك توك:</b>\n"
+            "<code>تبادل ضغطات تيك توك سلاش وبرو حقيقي 24 ساعة هنا 👇 {url}</code>\n\n"
+            "<b>3️⃣ رسالة سريعة لصديق:</b>\n"
+            "<code>هلا! حط رابط تيك توك سلاش حقك في هذا البوت عشان نجمع الضغطات أسرع: {url}</code>"
+        ),
+        "fr": (
+            "📋 <b>COPIEZ ET PUBLIEZ (+30 PTS PAR AMI ACTIF !)</b>\n\n"
+            "<b>1️⃣ Groupe Facebook / WhatsApp :</b>\n"
+            "<code>Qui joue à TikTok Slash &amp; Free ou TikTok Pro ? Voici une file Telegram active 24/7 pour échanger de vrais clics et finir plus vite : {url}</code>\n\n"
+            "<b>2️⃣ Commentaire TikTok court :</b>\n"
+            "<code>Échange de clics Slash &amp; Pro 24/7 ici 👉 {url}</code>\n\n"
+            "<b>3️⃣ Message privé à un ami :</b>\n"
+            "<code>Salut ! Mets ton lien TikTok dans ce bot, on s'entraide plus vite : {url}</code>"
+        ),
+        "es": (
+            "📋 <b>TOCA PARA COPIAR Y PUBLICAR (+30 PTS POR AMIGO!)</b>\n\n"
+            "<b>1️⃣ Grupo Facebook / WhatsApp:</b>\n"
+            "<code>¿Alguien jugando TikTok Slash &amp; Free o TikTok Pro? Aquí hay una fila en Telegram 24/7 donde nos ayudamos con clics reales todos los días: {url}</code>\n\n"
+            "<b>2️⃣ Comentario corto en TikTok:</b>\n"
+            "<code>Fila activa 24/7 para Slash y Pro Gifts aquí 👉 {url}</code>\n\n"
+            "<b>3️⃣ Mensaje directo a un amigo:</b>\n"
+            "<code>¡Oye! Pon tu enlace de TikTok aquí para ayudarnos más rápido: {url}</code>"
+        ),
+        "zh": (
+            "📋 <b>点击下方任意文案即可复制发布（每位好友 +30 优先分！）</b>\n\n"
+            "<b>1️⃣ Facebook / WhatsApp 群组文案：</b>\n"
+            "<code>有人在玩 TikTok 砍价或 TikTok Pro 领礼物吗？推荐这个 24 小时真实互助队列，大家每天互点更快拿奖励：{url}</code>\n\n"
+            "<b>2️⃣ TikTok 视频短评论：</b>\n"
+            "<code>24 小时真实 Slash / Pro 互助队列 👉 {url}</code>\n\n"
+            "<b>3️⃣ 好友私信：</b>\n"
+            "<code>把你的 TikTok 链接也放到这个互助队列里吧，大家一起点更快：{url}</code>"
+        ),
+        "pt": (
+            "📋 <b>TOQUE PARA COPIAR E POSTAR (+30 PTS POR AMIGO!)</b>\n\n"
+            "<b>1️⃣ Grupo Facebook / WhatsApp:</b>\n"
+            "<code>Alguém jogando TikTok Slash &amp; Free ou TikTok Pro? Tem uma fila 24h no Telegram com cliques reais todo dia para completar mais rápido: {url}</code>\n\n"
+            "<b>2️⃣ Comentário curto no TikTok:</b>\n"
+            "<code>Fila ativa 24h de Slash &amp; TikTok Pro aqui 👉 {url}</code>\n\n"
+            "<b>3️⃣ DM para amigo:</b>\n"
+            "<code>Ei! Coloca seu link do TikTok nesse bot pra gente completar bem mais rápido: {url}</code>"
+        ),
+        "ru": (
+            "📋 <b>НАЖМИТЕ ДЛЯ КОПИРОВАНИЯ И ПУБЛИКАЦИИ (+30 БАЛЛОВ ЗА ДРУГА!)</b>\n\n"
+            "<b>1️⃣ Пост для групп Facebook / WhatsApp:</b>\n"
+            "<code>Кто играет в TikTok Slash &amp; Free или TikTok Pro? Вот активная очередь в Telegram 24/7, где реальные участники помогают друг другу быстрее забрать призы: {url}</code>\n\n"
+            "<b>2️⃣ Короткий комментарий в TikTok:</b>\n"
+            "<code>Живая очередь Slash &amp; Pro Gifts 24/7 тут 👉 {url}</code>\n\n"
+            "<b>3️⃣ Личное сообщение другу:</b>\n"
+            "<code>Привет! Вставь свою ссылку TikTok в этого бота, так закроем быстрее: {url}</code>"
+        ),
+        "tr": (
+            "📋 <b>KOPYALAMAK İÇİN DOKUN (+30 ÖNCELİK PUANI!)</b>\n\n"
+            "<b>1️⃣ Facebook / WhatsApp Grubu Paylaşımı:</b>\n"
+            "<code>TikTok Slash &amp; Free veya TikTok Pro oynayan var mı? Gerçek üyelerin 7/24 birbirine tıkladığı aktif Telegram sırası buldum: {url}</code>\n\n"
+            "<b>2️⃣ Kısa TikTok Yorumu:</b>\n"
+            "<code>7/24 aktif Slash &amp; Pro Gifts yardımlaşma sırası 👉 {url}</code>\n\n"
+            "<b>3️⃣ Arkadaşa Kısa Mesaj:</b>\n"
+            "<code>Selam! TikTok linkini bu bota ekle, birlikte çok daha hızlı tamamlayalım: {url}</code>"
+        ),
+    },
 }
 
 
